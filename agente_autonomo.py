@@ -1,13 +1,21 @@
 import os
 import re
 import json
+import math
+import wave
+import struct
 import asyncio
 import textwrap
+import subprocess
+import urllib.parse
+from io import BytesIO
 from datetime import datetime
-from dotenv import load_dotenv
-from PIL import Image, ImageDraw, ImageFont
 
+import requests
 import edge_tts
+from dotenv import load_dotenv
+from PIL import Image, ImageDraw, ImageFont, ImageFilter
+
 from google import genai
 from google.genai import types
 from crewai import Agent, Task, Crew, Process
@@ -18,11 +26,7 @@ from google_auth_oauthlib.flow import InstalledAppFlow
 from googleapiclient.discovery import build
 from googleapiclient.http import MediaFileUpload
 
-# Compatibilidade com MoviePy 1.x e 2.x
-try:
-    from moviepy import ImageClip, AudioFileClip, concatenate_videoclips
-except ImportError:
-    from moviepy.editor import ImageClip, AudioFileClip, concatenate_videoclips
+from moviepy import ImageClip, AudioFileClip, concatenate_videoclips
 
 load_dotenv()
 
@@ -31,12 +35,12 @@ SCOPES = [
     "https://www.googleapis.com/auth/youtube.readonly"
 ]
 MODELO_TEXTO = os.getenv("MODEL", "gemini/gemini-3.5-flash-lite")
-MODELO_IMAGEM = "gemini-3.1-flash-image"
-VOZ_NARRADOR = "pt-BR-AntonioNeural"  # Voz masculina acolhedora e natural
+MODELO_IMAGEM = "gemini-3.1-flash-image-preview"
+VOZ_NARRADOR = "pt-BR-AntonioNeural"
 
 
 def autenticar_youtube():
-    """Autentica no YouTube sem abrir navegador (usando token.json salvo)."""
+    """Autentica no YouTube usando token.json salvo."""
     creds = None
     if os.path.exists("token.json"):
         creds = Credentials.from_authorized_user_file("token.json", SCOPES)
@@ -45,7 +49,6 @@ def autenticar_youtube():
         if creds and creds.expired and creds.refresh_token:
             creds.refresh(Request())
         else:
-            # Só abre o navegador na 1ª vez no seu PC para gerar o token.json
             flow = InstalledAppFlow.from_client_secrets_file("client_secrets.json", SCOPES)
             creds = flow.run_local_server(port=0)
         with open("token.json", "w", encoding="utf-8") as token_file:
@@ -54,8 +57,8 @@ def autenticar_youtube():
     return build("youtube", "v3", credentials=creds)
 
 
-def listar_ultimos_videos(youtube, max_results=10):
-    """Lê os últimos títulos do canal para a IA nunca repetir temas."""
+def listar_ultimos_videos(youtube, max_results=12):
+    """Lê os últimos títulos do canal para não repetir temas."""
     try:
         req = youtube.search().list(
             part="snippet",
@@ -73,10 +76,9 @@ def listar_ultimos_videos(youtube, max_results=10):
 
 
 def criar_roteiro_humanizado(titulos_anteriores):
-    """Executa a equipe de 3 agentes (Roteirista -> Revisor Humanizador -> Diretor/SEO)."""
+    """Equipe de 3 agentes: Roteirista -> Revisor Humanizador -> Diretor Visual/SEO."""
     historico_str = "\n- ".join(titulos_anteriores)
 
-    # AGENTE 1: Roteirista Bíblico e Psicológico
     roteirista = Agent(
         role="Teólogo, Conselheiro Cristão e Psicólogo Clínico",
         goal="Criar roteiros profundos unindo psicologia emocional, sabedoria bíblica e inspiração prática.",
@@ -89,27 +91,26 @@ def criar_roteiro_humanizado(titulos_anteriores):
         verbose=True
     )
 
-    # AGENTE 2: Revisor de Humanização (O Toque Humano)
     humanizador = Agent(
         role="Editor-Chefe de Oratória e Humanização de Texto",
-        goal="Reescrever o roteiro para soar 100% humano, íntimo, falado de coração para coração, eliminando qualquer traço de texto gerado por IA.",
+        goal="Reescrever o roteiro para soar 100% humano, íntimo, falado de coração para coração, sem qualquer traço de IA.",
         backstory=(
-            "Você é especialista em comunicação falada e aconselhamento pastoral. Você odeia frases "
-            "robóticas como 'Neste vídeo vamos explorar', 'Em conclusão', 'É fundamental ressaltar' ou "
-            "listas engessadas. Você usa ritmo natural de conversa, pausas emocionais, perguntas retóricas "
-            "sinceras, variação no tamanho das frases e vocabulário acolhedor em português do Brasil."
+            "Você é especialista em comunicação falada e aconselhamento pastoral. Você elimina frases "
+            "robóticas como 'Neste vídeo vamos explorar', 'Em conclusão' ou listas engessadas. "
+            "Você usa ritmo natural de conversa, pausas emocionais, perguntas sinceras e vocabulário "
+            "caloroso em português do Brasil."
         ),
         llm=MODELO_TEXTO,
         verbose=True
     )
 
-    # AGENTE 3: Diretor Visual e Especialista em SEO do YouTube
     diretor_seo = Agent(
         role="Diretor de Arte Audiovisual e Estrategista de SEO para YouTube",
-        goal="Dividir o roteiro humanizado em cenas visuais e estruturar os metadados finais em JSON válido.",
+        goal="Dividir o roteiro humanizado em 10 cenas visuais cinematográficas e gerar o JSON final.",
         backstory=(
-            "Você transforma roteiros narrados em cenas cinematográficas contemplativas e cria títulos "
-            "magnéticos, descrições acolhedoras com referência bíblica e tags estratégicas."
+            "Você cria prompts visuais altamente detalhados em inglês (paisagens contemplativas, "
+            "luz dourada, natureza serena, silhuetas ao amanhecer, arquitetura histórica bíblica) "
+            "e metadados magnéticos para o YouTube."
         ),
         llm=MODELO_TEXTO,
         verbose=True
@@ -119,47 +120,44 @@ def criar_roteiro_humanizado(titulos_anteriores):
         description=(
             f"Estes são os vídeos já publicados no canal (NÃO repita estes temas):\n- {historico_str}\n\n"
             "Escolha um tema inédito e profundo envolvendo inspiração diária, pregação bíblica "
-            "ou psicologia com base bíblica (ex: cura da alma, medo do futuro, descanso em Deus, "
-            "resiliência emocional na Bíblia, vencer a culpa, propósito na dor).\n"
-            "Escreva um roteiro narrado de aproximadamente 280 a 350 palavras (cerca de 2 minutos de áudio), "
-            "contendo uma abertura que prenda a atenção pela empatia, uma reflexão bíblica contextualizada, "
-            "uma aplicação psicológica prática para o dia de hoje e um encerramento acolhedor."
+            "ou psicologia com base bíblica.\n"
+            "Escreva um roteiro narrado de aproximadamente 260 a 320 palavras (cerca de 2 minutos), "
+            "com abertura empática, reflexão bíblica contextualizada, aplicação psicológica prática "
+            "e encerramento acolhedor."
         ),
-        expected_output="Roteiro completo em português com abertura, desenvolvimento bíblico-psicológico e fechamento.",
+        expected_output="Roteiro completo em português.",
         agent=roteirista
     )
 
     tarefa_humanizacao = Task(
         description=(
-            "Revise completamente o roteiro produzido na etapa anterior para deixá-lo o mais humano possível:\n"
-            "1. Remova qualquer introdução artificial ('Olá pessoal, bem-vindos', 'Neste vídeo vamos ver'). Comece direto no sentimento ou na cena.\n"
-            "2. Substitua palavras rebuscadas ou acadêmicas por linguagem falada, calorosa e autêntica.\n"
-            "3. Adicione vírgulas e pontos estratégicos que criem pausas naturais na leitura em voz alta.\n"
-            "4. Garanta que pareça um mentor sábio conversando pessoalmente com quem está ouvindo num dia difícil."
+            "Revise completamente o roteiro anterior para deixá-lo o mais humano possível:\n"
+            "1. Comece direto no sentimento ou na cena, sem saudações genéricas.\n"
+            "2. Use linguagem falada, natural, íntima e acolhedora.\n"
+            "3. Use pontuação que crie pausas naturais de respiração na narração."
         ),
-        expected_output="Texto final da narração totalmente humanizado, fluido e pronto para ser falado.",
+        expected_output="Texto final da narração totalmente humanizado.",
         agent=humanizador,
         context=[tarefa_roteiro]
     )
 
     tarefa_json = Task(
         description=(
-            "Com base EXCLUSIVAMENTE no roteiro humanizado da etapa anterior, divida a narração em 6 cenas sequenciais "
-            "e gere os metadados do YouTube.\n"
-            "Responda APENAS com um objeto JSON válido (sem texto antes ou depois) seguindo exatamente esta estrutura:\n"
+            "Divida o roteiro humanizado em EXATAMENTE 10 cenas curtas e sequenciais e gere os metadados.\n"
+            "Responda APENAS com um objeto JSON válido (sem markdown ou texto extra) nesta estrutura:\n"
             "{\n"
             '  "titulo": "Título magnético com até 68 caracteres",\n'
-            '  "descricao": "Descrição acolhedora com o versículo-chave, reflexão e chamada para inscrição",\n'
+            '  "descricao": "Descrição acolhedora com versículo-chave e convite para inscrição",\n'
             '  "tags": ["tag1", "tag2", "tag3", "tag4", "tag5", "tag6", "tag7", "tag8"],\n'
             '  "cenas": [\n'
             '    {\n'
-            '      "narracao": "Trecho exato da narração desta cena em português",\n'
-            '      "prompt_imagem": "Descrição visual cinematográfica em inglês, sem texto na imagem, iluminação dourada contemplativa, estilo fotografia realista 16:9"\n'
+            '      "narracao": "Trecho exato da narração desta cena em português (1 a 2 frases)",\n'
+            '      "prompt_imagem": "Cinematic photorealistic wide shot, golden hour sunlight, peaceful atmospheric landscape, shallow depth of field, 8k, no text, no watermark"\n'
             "    }\n"
             "  ]\n"
             "}"
         ),
-        expected_output="JSON válido contendo titulo, descricao, tags e a lista de 6 cenas.",
+        expected_output="JSON válido com titulo, descricao, tags e 10 cenas.",
         agent=diretor_seo,
         context=[tarefa_humanizacao]
     )
@@ -173,79 +171,226 @@ def criar_roteiro_humanizado(titulos_anteriores):
     resultado = str(crew.kickoff())
     match = re.search(r"\{.*\}", resultado, re.DOTALL)
     if not match:
-        raise ValueError(f"Não foi possível extrair JSON da resposta dos agentes:\n{resultado}")
+        raise ValueError(f"Não foi possível extrair JSON:\n{resultado}")
     return json.loads(match.group(0))
 
 
 async def sintetizar_voz(texto, caminho_mp3):
-    """Gera o áudio narrado de cada cena usando Edge-TTS."""
-    comunicador = edge_tts.Communicate(texto, VOZ_NARRADOR, rate="-4%")
+    """Gera a narração com voz masculina calorosa e cadência pausada."""
+    comunicador = edge_tts.Communicate(texto, VOZ_NARRADOR, rate="-6%", pitch="-2Hz")
     await comunicador.save(caminho_mp3)
 
 
-def gerar_imagem_cena(client, prompt_imagem, texto_fallback, caminho_png):
-    """Gera imagem via Gemini; se houver limite de cota, cria um slide cinematográfico elegante."""
+def carregar_fonte(tamanho):
+    """Carrega fonte TrueType grande no Linux ou Windows."""
+    caminhos = [
+        "/usr/share/fonts/truetype/dejavu/DejaVuSans-Bold.ttf",
+        "/usr/share/fonts/truetype/liberation/LiberationSans-Bold.ttf",
+        "C:/Windows/Fonts/arialbd.ttf"
+    ]
+    for caminho in caminhos:
+        if os.path.exists(caminho):
+            return ImageFont.truetype(caminho, tamanho)
+    return ImageFont.load_default()
+
+
+def gerar_imagem_base(client, prompt_imagem, caminho_png):
+    """Gera imagem HD via Gemini ou Pollinations (Flux) gratuito; fallback atmosférico."""
+    prompt_enriquecido = (
+        f"{prompt_imagem}, cinematic lighting, warm golden tones, serene atmosphere, "
+        "photorealistic 16:9 widescreen, no text, no letters, no words"
+    )
+
+    # Camada 1: Gemini Image
     try:
         response = client.models.generate_content(
             model=MODELO_IMAGEM,
-            contents=prompt_imagem,
+            contents=prompt_enriquecido,
             config=types.GenerateContentConfig(response_modalities=["IMAGE"])
         )
         for part in response.candidates[0].content.parts:
             if part.inline_data:
-                with open(caminho_png, "wb") as f:
-                    f.write(part.inline_data.data)
-                img = Image.open(caminho_png).convert("RGB").resize((1920, 1080))
-                img.save(caminho_png)
+                img = Image.open(BytesIO(part.inline_data.data)).convert("RGB").resize((1920, 1080), Image.LANCZOS)
+                img.save(caminho_png, quality=95)
+                print("  -> Imagem gerada via Gemini.")
                 return
     except Exception as e:
-        print(f"Usando fundo contemplativo alternativo ({e})")
+        print(f"  -> Gemini Image indisponível ({e}), usando gerador Flux gratuito...")
 
-    # Fallback elegante em degradê escuro e dourado (identidade do canal)
-    img = Image.new("RGB", (1920, 1080), color=(18, 22, 30))
+    # Camada 2: Pollinations AI (Flux) 100% gratuito e sem chave
+    try:
+        prompt_url = urllib.parse.quote(prompt_enriquecido[:400])
+        seed = abs(hash(prompt_imagem)) % 999999
+        url = f"https://image.pollinations.ai/prompt/{prompt_url}?width=1920&height=1080&model=flux&seed={seed}&nologo=true"
+        resp = requests.get(url, timeout=45)
+        if resp.status_code == 200 and len(resp.content) > 15000:
+            img = Image.open(BytesIO(resp.content)).convert("RGB").resize((1920, 1080), Image.LANCZOS)
+            img.save(caminho_png, quality=95)
+            print("  -> Imagem cinematográfica gerada via Flux.")
+            return
+    except Exception as e:
+        print(f"  -> Flux indisponível ({e}), aplicando fundo atmosférico...")
+
+    # Camada 3: Fundo atmosférico com brilho dourado (sem texto minúsculo)
+    img = Image.new("RGB", (1920, 1080), color=(14, 18, 28))
     draw = ImageDraw.Draw(img)
     for y in range(1080):
-        r = int(18 + (y / 1080) * 14)
-        g = int(22 + (y / 1080) * 16)
-        b = int(30 + (y / 1080) * 22)
+        fator = y / 1080
+        r = int(16 + fator * 38)
+        g = int(20 + fator * 28)
+        b = int(34 + fator * 18)
         draw.line([(0, y), (1920, y)], fill=(r, g, b))
+    glow = Image.new("RGBA", (1920, 1080), (0, 0, 0, 0))
+    gdraw = ImageDraw.Draw(glow)
+    gdraw.ellipse([560, 140, 1360, 940], fill=(212, 168, 86, 45))
+    glow = glow.filter(ImageFilter.GaussianBlur(120))
+    img = Image.alpha_composite(img.convert("RGBA"), glow).convert("RGB")
+    img.save(caminho_png, quality=95)
 
-    draw.rectangle([140, 140, 1780, 940], outline=(184, 155, 94), width=3)
-    linhas = textwrap.wrap(texto_fallback, width=48)[:4]
-    y_texto = 420
+
+def dividir_em_legendas(texto, max_chars=82):
+    """Divide a narração da cena em blocos curtos de até 2 linhas para legenda."""
+    palavras = texto.strip().split()
+    blocos = []
+    atual = []
+    tamanho = 0
+    for palavra in palavras:
+        if tamanho + len(palavra) + 1 > max_chars and atual:
+            blocos.append(" ".join(atual))
+            atual = [palavra]
+            tamanho = len(palavra)
+        else:
+            atual.append(palavra)
+            tamanho += len(palavra) + 1
+    if atual:
+        blocos.append(" ".join(atual))
+    return blocos if blocos else [texto]
+
+
+def aplicar_legenda_e_zoom(img_base, texto_legenda, escala, caminho_frame):
+    """Aplica zoom suave (Ken Burns) e desenha legenda grande cinematográfica na base."""
+    largura, altura = 1920, 1080
+    nova_w = int(largura * escala)
+    nova_h = int(altura * escala)
+    img_zoom = img_base.resize((nova_w, nova_h), Image.LANCZOS)
+    left = (nova_w - largura) // 2
+    top = (nova_h - altura) // 2
+    frame = img_zoom.crop((left, top, left + largura, top + altura)).convert("RGBA")
+
+    # Tarja escura translúcida na parte inferior para contraste perfeito
+    overlay = Image.new("RGBA", (largura, altura), (0, 0, 0, 0))
+    draw = ImageDraw.Draw(overlay)
+    fonte = carregar_fonte(44)
+    linhas = textwrap.wrap(texto_legenda, width=44)[:2]
+
+    altura_caixa = 44 + len(linhas) * 58
+    y_caixa = altura - altura_caixa - 65
+    draw.rounded_rectangle(
+        [210, y_caixa, largura - 210, y_caixa + altura_caixa],
+        radius=22,
+        fill=(10, 13, 20, 195),
+        outline=(212, 175, 95, 130),
+        width=2
+    )
+
+    y_texto = y_caixa + 20
     for linha in linhas:
-        draw.text((220, y_texto), linha, fill=(235, 225, 200))
-        y_texto += 65
-    img.save(caminho_png)
+        bbox = draw.textbbox((0, 0), linha, font=fonte)
+        w_texto = bbox[2] - bbox[0]
+        x_texto = (largura - w_texto) // 2
+        draw.text((x_texto + 2, y_texto + 2), linha, font=fonte, fill=(0, 0, 0, 220))
+        draw.text((x_texto, y_texto), linha, font=fonte, fill=(250, 246, 238, 255))
+        y_texto += 56
+
+    final = Image.alpha_composite(frame, overlay).convert("RGB")
+    final.save(caminho_frame, quality=92)
+
+
+def gerar_trilha_ambiente(duracao_segundos, caminho_wav):
+    """Sintetiza uma trilha instrumental ambiente calma e meditativa (acorde Fmaj9)."""
+    sample_rate = 22050
+    total_samples = int((duracao_segundos + 2) * sample_rate)
+    frequencias = [174.61, 220.00, 261.63, 329.63, 392.00]  # F3, A3, C4, E4, G4
+
+    with wave.open(caminho_wav, "w") as wav_file:
+        wav_file.setnchannels(1)
+        wav_file.setsampwidth(2)
+        wav_file.setframerate(sample_rate)
+
+        chunk_size = 22050
+        for start in range(0, total_samples, chunk_size):
+            end = min(start + chunk_size, total_samples)
+            buffer = bytearray()
+            for i in range(start, end):
+                t = i / sample_rate
+                envelope = min(1.0, t / 3.0) * min(1.0, max(0.0, (duracao_segundos + 1.5 - t) / 3.0))
+                respiracao = 0.75 + 0.25 * math.sin(2 * math.pi * 0.12 * t)
+                onda = sum(
+                    math.sin(2 * math.pi * f * t + idx * 0.7) * (1.0 / (idx + 1.3))
+                    for idx, f in enumerate(frequencias)
+                )
+                valor = int(max(-32767, min(32767, onda * 5200 * envelope * respiracao)))
+                buffer.extend(struct.pack("<h", valor))
+            wav_file.writeframes(buffer)
 
 
 def montar_video(dados_roteiro, arquivo_saida="video_diario.mp4"):
-    """Sincroniza áudio e imagens de todas as cenas e renderiza o MP4 Full HD."""
+    """Monta o vídeo Full HD com imagens IA, movimento suave, legendas e trilha."""
     os.makedirs("temp_build", exist_ok=True)
     client_genai = genai.Client()
     clipes = []
 
     for idx, cena in enumerate(dados_roteiro["cenas"], start=1):
         mp3_path = f"temp_build/cena_{idx}.mp3"
-        png_path = f"temp_build/cena_{idx}.png"
+        base_png = f"temp_build/cena_{idx}_base.png"
 
         print(f"Produzindo cena {idx}/{len(dados_roteiro['cenas'])}...")
         asyncio.run(sintetizar_voz(cena["narracao"], mp3_path))
-        gerar_imagem_cena(client_genai, cena["prompt_imagem"], cena["narracao"], png_path)
+        gerar_imagem_base(client_genai, cena["prompt_imagem"], base_png)
 
         audio = AudioFileClip(mp3_path)
-        img_clip = ImageClip(png_path)
+        duracao_total = audio.duration
+        img_base = Image.open(base_png).convert("RGB")
 
-        # Compatibilidade MoviePy 1.x e 2.x
-        if hasattr(img_clip, "with_duration"):
-            clipe = img_clip.with_duration(audio.duration).with_audio(audio)
-        else:
-            clipe = img_clip.set_duration(audio.duration).set_audio(audio)
+        blocos_legenda = dividir_em_legendas(cena["narracao"])
+        total_chars = max(1, sum(len(b) for b in blocos_legenda))
+        subclipes = []
+        progresso_tempo = 0.0
 
-        clipes.append(clipe)
+        for sub_idx, bloco in enumerate(blocos_legenda, start=1):
+            dur_sub = duracao_total * (len(bloco) / total_chars)
+            escala = 1.0 + 0.07 * ((progresso_tempo + dur_sub / 2) / max(duracao_total, 0.1))
+            frame_png = f"temp_build/cena_{idx}_sub_{sub_idx}.png"
+            aplicar_legenda_e_zoom(img_base, bloco, escala, frame_png)
+            subclipes.append(ImageClip(frame_png).with_duration(dur_sub))
+            progresso_tempo += dur_sub
 
+        clipe_cena = concatenate_videoclips(subclipes, method="compose").with_audio(audio)
+        clipes.append(clipe_cena)
+
+    video_bruto = "temp_build/video_sem_trilha.mp4"
     video_final = concatenate_videoclips(clipes, method="compose")
-    video_final.write_videofile(arquivo_saida, fps=24, codec="libx264", audio_codec="aac")
+    duracao_video = video_final.duration
+    video_final.write_videofile(video_bruto, fps=24, codec="libx264", audio_codec="aac")
+
+    print("Adicionando trilha instrumental ambiente...")
+    trilha_wav = "temp_build/trilha_ambiente.wav"
+    gerar_trilha_ambiente(duracao_video, trilha_wav)
+
+    subprocess.run([
+        "ffmpeg", "-y",
+        "-i", video_bruto,
+        "-i", trilha_wav,
+        "-filter_complex",
+        "[0:a]volume=1.0[voz];[1:a]volume=0.11[musica];[voz][musica]amix=inputs=2:duration=first:dropout_transition=2[aout]",
+        "-map", "0:v",
+        "-map", "[aout]",
+        "-c:v", "copy",
+        "-c:a", "aac",
+        "-b:a", "192k",
+        arquivo_saida
+    ], check=True)
+
     return arquivo_saida
 
 
@@ -256,7 +401,7 @@ def publicar_no_youtube(youtube, arquivo_video, dados_roteiro):
             "title": dados_roteiro["titulo"][:95],
             "description": dados_roteiro["descricao"],
             "tags": dados_roteiro["tags"],
-            "categoryId": "22"  # Pessoas e Blogs / Desenvolvimento Pessoal
+            "categoryId": "22"
         },
         "status": {
             "privacyStatus": "public",
