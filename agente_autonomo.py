@@ -26,7 +26,10 @@ from google_auth_oauthlib.flow import InstalledAppFlow
 from googleapiclient.discovery import build
 from googleapiclient.http import MediaFileUpload
 
-from moviepy import ImageClip, AudioFileClip, concatenate_videoclips
+try:
+    from moviepy import ImageClip, AudioFileClip, concatenate_videoclips
+except ImportError:
+    from moviepy.editor import ImageClip, AudioFileClip, concatenate_videoclips
 
 load_dotenv()
 
@@ -37,6 +40,16 @@ SCOPES = [
 MODELO_TEXTO = os.getenv("MODEL", "gemini/gemini-3.5-flash-lite")
 MODELO_IMAGEM = "gemini-3.1-flash-image-preview"
 VOZ_NARRADOR = "pt-BR-AntonioNeural"
+
+
+def definir_duracao(clipe, duracao):
+    """Compatibilidade entre MoviePy 1.x e 2.x para duração."""
+    return clipe.with_duration(duracao) if hasattr(clipe, "with_duration") else clipe.set_duration(duracao)
+
+
+def definir_audio(clipe, audio):
+    """Compatibilidade entre MoviePy 1.x e 2.x para áudio."""
+    return clipe.with_audio(audio) if hasattr(clipe, "with_audio") else clipe.set_audio(audio)
 
 
 def autenticar_youtube():
@@ -217,13 +230,14 @@ def gerar_imagem_base(client, prompt_imagem, caminho_png):
     except Exception as e:
         print(f"  -> Gemini Image indisponível ({e}), usando gerador Flux gratuito...")
 
-    # Camada 2: Pollinations AI (Flux) 100% gratuito e sem chave
+    # Camada 2: Pollinations AI (Flux) gratuito
     try:
         prompt_url = urllib.parse.quote(prompt_enriquecido[:400])
         seed = abs(hash(prompt_imagem)) % 999999
         url = f"https://image.pollinations.ai/prompt/{prompt_url}?width=1920&height=1080&model=flux&seed={seed}&nologo=true"
-        resp = requests.get(url, timeout=45)
-        if resp.status_code == 200 and len(resp.content) > 15000:
+        resp = requests.get(url, headers={"User-Agent": "Mozilla/5.0"}, timeout=45)
+        tipo_conteudo = resp.headers.get("content-type", "")
+        if resp.status_code == 200 and tipo_conteudo.startswith("image/") and len(resp.content) > 15000:
             img = Image.open(BytesIO(resp.content)).convert("RGB").resize((1920, 1080), Image.LANCZOS)
             img.save(caminho_png, quality=95)
             print("  -> Imagem cinematográfica gerada via Flux.")
@@ -231,7 +245,7 @@ def gerar_imagem_base(client, prompt_imagem, caminho_png):
     except Exception as e:
         print(f"  -> Flux indisponível ({e}), aplicando fundo atmosférico...")
 
-    # Camada 3: Fundo atmosférico com brilho dourado (sem texto minúsculo)
+    # Camada 3: Fundo atmosférico com brilho dourado
     img = Image.new("RGB", (1920, 1080), color=(14, 18, 28))
     draw = ImageDraw.Draw(img)
     for y in range(1080):
@@ -277,7 +291,6 @@ def aplicar_legenda_e_zoom(img_base, texto_legenda, escala, caminho_frame):
     top = (nova_h - altura) // 2
     frame = img_zoom.crop((left, top, left + largura, top + altura)).convert("RGBA")
 
-    # Tarja escura translúcida na parte inferior para contraste perfeito
     overlay = Image.new("RGBA", (largura, altura), (0, 0, 0, 0))
     draw = ImageDraw.Draw(overlay)
     fonte = carregar_fonte(44)
@@ -310,7 +323,7 @@ def gerar_trilha_ambiente(duracao_segundos, caminho_wav):
     """Sintetiza uma trilha instrumental ambiente calma e meditativa (acorde Fmaj9)."""
     sample_rate = 22050
     total_samples = int((duracao_segundos + 2) * sample_rate)
-    frequencias = [174.61, 220.00, 261.63, 329.63, 392.00]  # F3, A3, C4, E4, G4
+    frequencias = [174.61, 220.00, 261.63, 329.63, 392.00]
 
     with wave.open(caminho_wav, "w") as wav_file:
         wav_file.setnchannels(1)
@@ -362,10 +375,10 @@ def montar_video(dados_roteiro, arquivo_saida="video_diario.mp4"):
             escala = 1.0 + 0.07 * ((progresso_tempo + dur_sub / 2) / max(duracao_total, 0.1))
             frame_png = f"temp_build/cena_{idx}_sub_{sub_idx}.png"
             aplicar_legenda_e_zoom(img_base, bloco, escala, frame_png)
-            subclipes.append(ImageClip(frame_png).with_duration(dur_sub))
+            subclipes.append(definir_duracao(ImageClip(frame_png), dur_sub))
             progresso_tempo += dur_sub
 
-        clipe_cena = concatenate_videoclips(subclipes, method="compose").with_audio(audio)
+        clipe_cena = definir_audio(concatenate_videoclips(subclipes, method="compose"), audio)
         clipes.append(clipe_cena)
 
     video_bruto = "temp_build/video_sem_trilha.mp4"
