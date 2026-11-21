@@ -41,10 +41,14 @@ SCOPES = [
 ]
 
 MODELO_TEXTO = os.getenv("MODEL", "gemini/gemini-3.5-flash-lite")
+MODELO_OMNI = os.getenv("MODELO_OMNI", "gemini-omni-1.2-flash")
 MODELO_VEO = "veo-2.0-generate-001"
 MODELO_IMAGEN = "imagen-3.0-generate-002"
 MODELO_GEMINI_IMG = "gemini-3.1-flash-image-preview"
-MAX_CENAS_VEO = 10
+
+# Limites seguros por execução para evitar estourar tempo do workflow ou cotas de API
+MAX_CENAS_OMNI = 2
+MAX_CENAS_VEO = 4
 USER_AGENT = "MentesInspiradorasStudio/3.0 (contact@mentesinspiradoras.local)"
 
 
@@ -176,7 +180,7 @@ def criar_roteiro_humanizado(titulos_anteriores, relatorio_analytics):
 
     diretor_seo = Agent(
         role="Diretor de Cinema IA e Estrategista de CTR/SEO para YouTube",
-        goal="Criar prompts de vídeo em movimento (Veo), prompt de capa de alto contraste (Imagen 3) e metadados.",
+        goal="Criar prompts de vídeo em movimento (Omni/Veo), prompt de capa de alto contraste (Imagen 3) e metadados.",
         backstory=(
             "Você cria prompts cinematográficos em inglês descrevendo movimentos de câmera e cenas vivas "
             "(nuvens passando, ondas quebrando, luz atravessando árvores, velas tremulando) e títulos "
@@ -339,6 +343,59 @@ def sintetizar_voz_cloud_tts(texto, creds, caminho_mp3):
     _gerar_audio_emergencia_mp3(texto_limpo, caminho_mp3)
 
 
+def _salvar_video_de_operacao(client, operacao, caminho_mp4):
+    """Tenta extrair e salvar o arquivo de vídeo de uma operação assíncrona concluída."""
+    resp = getattr(operacao, "response", None)
+    if not resp:
+        return False
+
+    videos = getattr(resp, "generated_videos", None) or []
+    for item in videos:
+        video_obj = getattr(item, "video", item)
+        if video_obj is not None:
+            try:
+                client.files.download(file=video_obj)
+                if hasattr(video_obj, "save"):
+                    video_obj.save(caminho_mp4)
+                elif hasattr(video_obj, "video_bytes") and video_obj.video_bytes:
+                    with open(caminho_mp4, "wb") as f:
+                        f.write(video_obj.video_bytes)
+                if os.path.exists(caminho_mp4) and os.path.getsize(caminho_mp4) > 50000:
+                    return True
+            except Exception:
+                continue
+    return False
+
+
+def gerar_video_gemini_omni(client, prompt_video, caminho_mp4):
+    """Tenta gerar clipe de vídeo usando Gemini Omni Flash com fallback seguro."""
+    prompt_completo = (
+        f"{prompt_video}, fluid cinematic camera motion, rich atmospheric lighting, "
+        "peaceful contemplative mood, photorealistic, no text, no watermarks"
+    )
+    try:
+        operacao = client.models.generate_videos(
+            model=MODELO_OMNI,
+            prompt=prompt_completo,
+            config=types.GenerateVideosConfig(
+                aspect_ratio="16:9",
+                person_generation="dont_allow"
+            )
+        )
+        tentativas = 0
+        while not operacao.done and tentativas < 20:
+            time.sleep(5)
+            operacao = client.operations.get(operacao)
+            tentativas += 1
+
+        if operacao.done and _salvar_video_de_operacao(client, operacao, caminho_mp4):
+            print(f"  -> Clipe visual gerado via {MODELO_OMNI}!")
+            return True
+    except Exception as e:
+        print(f"  -> {MODELO_OMNI} indisponível nesta cena ({e}), aplicando fallback...")
+    return False
+
+
 def gerar_video_veo(client, prompt_video, caminho_mp4):
     """Gera clipe de vídeo real em movimento usando Google Veo via Gemini API."""
     prompt_completo = (
@@ -361,15 +418,9 @@ def gerar_video_veo(client, prompt_video, caminho_mp4):
                 operacao = client.operations.get(operacao)
                 tentativas += 1
 
-            if operacao.done and getattr(operacao, "response", None):
-                videos = getattr(operacao.response, "generated_videos", None)
-                if videos:
-                    video_obj = videos[0]
-                    client.files.download(file=video_obj.video)
-                    video_obj.video.save(caminho_mp4)
-                    if os.path.exists(caminho_mp4) and os.path.getsize(caminho_mp4) > 50000:
-                        print("  -> Vídeo em movimento gerado via Google Veo!")
-                        return True
+            if operacao.done and _salvar_video_de_operacao(client, operacao, caminho_mp4):
+                print("  -> Vídeo em movimento gerado via Google Veo!")
+                return True
         except Exception as e:
             print(f"  -> Veo ({modelo}) indisponível nesta cena ({e}), usando Imagen 3...")
             break
@@ -629,14 +680,16 @@ def obter_trilha_sonora_emocional(duracao_segundos):
 
 
 def montar_video(dados_roteiro, creds, arquivo_saida="video_diario.mp4"):
-    """Monta vídeo Full HD com Google Veo, Imagen 3, Cloud TTS e trilha de piano."""
+    """Monta vídeo Full HD com Gemini Omni Flash (limitado), Veo, Imagen 3, TTS e trilha de piano."""
     os.makedirs("temp_build", exist_ok=True)
     client_genai = genai.Client()
     clipes = []
+    cenas_omni_usadas = 0
     cenas_veo_usadas = 0
 
     for idx, cena in enumerate(dados_roteiro["cenas"], start=1):
         mp3_path = f"temp_build/cena_{idx}.mp3"
+        omni_mp4 = f"temp_build/cena_{idx}_omni.mp4"
         veo_mp4 = f"temp_build/cena_{idx}_veo.mp4"
         base_png = f"temp_build/cena_{idx}_base.png"
 
@@ -646,14 +699,20 @@ def montar_video(dados_roteiro, creds, arquivo_saida="video_diario.mp4"):
         audio = AudioFileClip(mp3_path)
         duracao_total = audio.duration
 
-        usou_veo = False
-        if cenas_veo_usadas < MAX_CENAS_VEO:
-            usou_veo = gerar_video_veo(client_genai, cena["prompt_video"], veo_mp4)
-            if usou_veo:
-                cenas_veo_usadas += 1
+        clipe_video_gerado = None
 
-        if usou_veo:
-            clipe_raw = redimensionar_clipe(sem_audio(VideoFileClip(veo_mp4)), (1920, 1080))
+        if cenas_omni_usadas < MAX_CENAS_OMNI:
+            if gerar_video_gemini_omni(client_genai, cena["prompt_video"], omni_mp4):
+                cenas_omni_usadas += 1
+                clipe_video_gerado = omni_mp4
+
+        if clipe_video_gerado is None and cenas_veo_usadas < MAX_CENAS_VEO:
+            if gerar_video_veo(client_genai, cena["prompt_video"], veo_mp4):
+                cenas_veo_usadas += 1
+                clipe_video_gerado = veo_mp4
+
+        if clipe_video_gerado is not None:
+            clipe_raw = redimensionar_clipe(sem_audio(VideoFileClip(clipe_video_gerado)), (1920, 1080))
             if clipe_raw.duration < duracao_total:
                 repeticoes = int(math.ceil(duracao_total / max(clipe_raw.duration, 0.5)))
                 clipe_raw = concatenate_videoclips([clipe_raw] * repeticoes, method="compose")
@@ -708,64 +767,4 @@ def montar_video(dados_roteiro, creds, arquivo_saida="video_diario.mp4"):
         "[voz][musica]amix=inputs=2:duration=first:dropout_transition=3[aout]"
     )
 
-    subprocess.run([
-        "ffmpeg", "-y",
-        "-i", video_bruto,
-        "-stream_loop", "-1", "-i", trilha_arquivo,
-        "-filter_complex", filtro_audio,
-        "-map", "0:v",
-        "-map", "[aout]",
-        "-c:v", "copy",
-        "-c:a", "aac",
-        "-b:a", "192k",
-        arquivo_saida
-    ], check=True)
-
-    return arquivo_saida, client_genai
-
-
-def publicar_no_youtube(youtube, arquivo_video, dados_roteiro, caminho_thumbnail):
-    """Envia o vídeo e aplica a capa personalizada via YouTube Thumbnails API."""
-    corpo = {
-        "snippet": {
-            "title": dados_roteiro["titulo"][:95],
-            "description": dados_roteiro["descricao"],
-            "tags": dados_roteiro["tags"],
-            "categoryId": "22"
-        },
-        "status": {
-            "privacyStatus": "public",
-            "selfDeclaredMadeForKids": False
-        }
-    }
-
-    media = MediaFileUpload(arquivo_video, chunksize=-1, resumable=True, mimetype="video/mp4")
-    request = youtube.videos().insert(part="snippet,status", body=corpo, media_body=media)
-
-    response = None
-    while response is None:
-        status, response = request.next_chunk()
-        if status:
-            print(f"Enviando vídeo: {int(status.progress() * 100)}%")
-
-    video_id = response["id"]
-    print(f"Vídeo publicado com sucesso! ID: {video_id}")
-
-    try:
-        youtube.thumbnails().set(
-            videoId=video_id,
-            media_body=MediaFileUpload(caminho_thumbnail, mimetype="image/jpeg")
-        ).execute()
-        print("Capa personalizada (Thumbnail) aplicada com sucesso!")
-    except Exception as e:
-        print(f"Aviso ao aplicar capa: {e}")
-
-
-if __name__ == "__main__":
-    print(f"[{datetime.now()}] Iniciando produção autônoma avançada...")
-    yt, credenciais = autenticar_google()
-    ultimos, analytics_info = obter_inteligencia_canal(yt, credenciais)
-    roteiro = criar_roteiro_humanizado(ultimos, analytics_info)
-    video_mp4, client_ai = montar_video(roteiro, credenciais)
-    capa_jpg = criar_thumbnail_personalizada(client_ai, roteiro)
-    publicar_no_youtube(yt, video_mp4, roteiro, capa_jpg)
+    subprocess.run
