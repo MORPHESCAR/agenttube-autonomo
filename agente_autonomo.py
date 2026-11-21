@@ -49,7 +49,11 @@ MODELO_GEMINI_IMG = "gemini-3.1-flash-image-preview"
 # Limites seguros por execução para evitar estourar tempo do workflow ou cotas de API
 MAX_CENAS_OMNI = 2
 MAX_CENAS_VEO = 4
-USER_AGENT = "MentesInspiradorasStudio/3.0 (contact@mentesinspiradoras.local)"
+USER_AGENT = "MentesInspiradorasStudio/4.0 (contact@mentesinspiradoras.local)"
+
+
+def log(msg):
+    print(f"[{datetime.now().strftime('%H:%M:%S')}] {msg}", flush=True)
 
 
 def definir_duracao(clipe, duracao):
@@ -74,6 +78,7 @@ def cortar_clipe(clipe, inicio, fim):
 
 def autenticar_google():
     """Autentica no YouTube, YouTube Analytics e Google Cloud usando token.json."""
+    log("Autenticando credenciais Google...")
     creds = None
     if os.path.exists("token.json"):
         creds = Credentials.from_authorized_user_file("token.json", SCOPES)
@@ -88,11 +93,13 @@ def autenticar_google():
             token_file.write(creds.to_json())
 
     youtube = build("youtube", "v3", credentials=creds)
+    log("Autenticação Google concluída.")
     return youtube, creds
 
 
 def obter_inteligencia_canal(youtube, creds, max_results=12):
     """Consulta últimos vídeos e métricas reais do YouTube Analytics API."""
+    log("Consultando histórico e métricas do canal...")
     titulos = []
     mapa_titulos = {}
     try:
@@ -110,7 +117,7 @@ def obter_inteligencia_canal(youtube, creds, max_results=12):
             titulos.append(titulo)
             mapa_titulos[vid_id] = titulo
     except Exception as e:
-        print(f"Aviso ao listar vídeos: {e}")
+        log(f"Aviso ao listar vídeos: {e}")
 
     relatorio_analytics = "Sem métricas suficientes ainda; foque em abertura magnética nos primeiros 5 segundos."
     try:
@@ -144,15 +151,16 @@ def obter_inteligencia_canal(youtube, creds, max_results=12):
                 "Desempenho real dos últimos 30 dias no canal:\n"
                 + "\n".join(linhas_metricas)
             )
-            print("Relatório do YouTube Analytics carregado com sucesso.")
+            log("Relatório do YouTube Analytics carregado com sucesso.")
     except Exception as e:
-        print(f"Aviso YouTube Analytics (usando histórico básico): {e}")
+        log(f"Aviso YouTube Analytics (usando histórico básico): {e}")
 
     return (titulos if titulos else ["Nenhum vídeo anterior encontrado."]), relatorio_analytics
 
 
 def criar_roteiro_humanizado(titulos_anteriores, relatorio_analytics):
     """Equipe de 3 agentes orientados por dados reais de retenção do YouTube Analytics."""
+    log("Iniciando equipe de agentes para criação do roteiro e cenas...")
     historico_str = "\n- ".join(titulos_anteriores)
 
     roteirista = Agent(
@@ -180,7 +188,7 @@ def criar_roteiro_humanizado(titulos_anteriores, relatorio_analytics):
 
     diretor_seo = Agent(
         role="Diretor de Cinema IA e Estrategista de CTR/SEO para YouTube",
-        goal="Criar prompts de vídeo em movimento (Omni/Veo), prompt de capa de alto contraste (Imagen 3) e metadados.",
+        goal="Criar prompts de vídeo em movimento (Gemini Omni / Veo), capa de alto contraste (Imagen 3) e metadados.",
         backstory=(
             "Você cria prompts cinematográficos em inglês descrevendo movimentos de câmera e cenas vivas "
             "(nuvens passando, ondas quebrando, luz atravessando árvores, velas tremulando) e títulos "
@@ -249,7 +257,9 @@ def criar_roteiro_humanizado(titulos_anteriores, relatorio_analytics):
     match = re.search(r"\{.*\}", resultado, re.DOTALL)
     if not match:
         raise ValueError(f"Não foi possível extrair JSON:\n{resultado}")
-    return json.loads(match.group(0))
+    dados = json.loads(match.group(0))
+    log(f"Roteiro gerado com {len(dados.get('cenas', []))} cenas. Título: {dados.get('titulo')}")
+    return dados
 
 
 def _gerar_audio_emergencia_mp3(texto, caminho_mp3):
@@ -299,10 +309,10 @@ def sintetizar_voz_cloud_tts(texto, creds, caminho_mp3):
                 if len(audio_bytes) > 1000:
                     with open(caminho_mp3, "wb") as f:
                         f.write(audio_bytes)
-                    print(f"  -> Narração gerada via Google Cloud TTS ({nome_voz}).")
+                    log(f"  -> Narração gerada via Google Cloud TTS ({nome_voz}).")
                     return
         except Exception as e:
-            print(f"  -> Cloud TTS ({nome_voz}) indisponível: {e}")
+            log(f"  -> Cloud TTS ({nome_voz}) indisponível: {e}")
 
     configs_edge = [
         ("pt-BR-FabioNeural", None, None),
@@ -323,10 +333,10 @@ def sintetizar_voz_cloud_tts(texto, creds, caminho_mp3):
 
                 asyncio.run(_gerar_edge())
                 if os.path.exists(caminho_mp3) and os.path.getsize(caminho_mp3) > 1000:
-                    print(f"  -> Narração gerada via voz neural ({voz}).")
+                    log(f"  -> Narração gerada via voz neural ({voz}).")
                     return
             except Exception as e:
-                print(f"  -> edge-tts ({voz}, tentativa {tentativa}) falhou: {e}")
+                log(f"  -> edge-tts ({voz}, tentativa {tentativa}) falhou: {e}")
                 time.sleep(2 * tentativa)
 
     try:
@@ -334,12 +344,12 @@ def sintetizar_voz_cloud_tts(texto, creds, caminho_mp3):
         tts = gTTS(text=texto_limpo, lang="pt", slow=False)
         tts.save(caminho_mp3)
         if os.path.exists(caminho_mp3) and os.path.getsize(caminho_mp3) > 1000:
-            print("  -> Narração gerada via gTTS (fallback).")
+            log("  -> Narração gerada via gTTS (fallback).")
             return
     except Exception as e:
-        print(f"  -> gTTS indisponível: {e}")
+        log(f"  -> gTTS indisponível: {e}")
 
-    print("  -> Provedores de voz bloqueados temporariamente; gerando faixa de áudio de contingência.")
+    log("  -> Provedores de voz bloqueados temporariamente; gerando faixa de áudio de contingência.")
     _gerar_audio_emergencia_mp3(texto_limpo, caminho_mp3)
 
 
@@ -368,7 +378,7 @@ def _salvar_video_de_operacao(client, operacao, caminho_mp4):
 
 
 def gerar_video_gemini_omni(client, prompt_video, caminho_mp4):
-    """Tenta gerar clipe de vídeo usando Gemini Omni Flash com fallback seguro."""
+    """Tenta gerar clipe visual via Gemini Omni Flash com fallback seguro."""
     prompt_completo = (
         f"{prompt_video}, fluid cinematic camera motion, rich atmospheric lighting, "
         "peaceful contemplative mood, photorealistic, no text, no watermarks"
@@ -389,10 +399,10 @@ def gerar_video_gemini_omni(client, prompt_video, caminho_mp4):
             tentativas += 1
 
         if operacao.done and _salvar_video_de_operacao(client, operacao, caminho_mp4):
-            print(f"  -> Clipe visual gerado via {MODELO_OMNI}!")
+            log(f"  -> Clipe visual gerado via {MODELO_OMNI}!")
             return True
     except Exception as e:
-        print(f"  -> {MODELO_OMNI} indisponível nesta cena ({e}), aplicando fallback...")
+        log(f"  -> {MODELO_OMNI} indisponível nesta cena ({e}), aplicando fallback...")
     return False
 
 
@@ -419,10 +429,10 @@ def gerar_video_veo(client, prompt_video, caminho_mp4):
                 tentativas += 1
 
             if operacao.done and _salvar_video_de_operacao(client, operacao, caminho_mp4):
-                print("  -> Vídeo em movimento gerado via Google Veo!")
+                log("  -> Vídeo em movimento gerado via Google Veo!")
                 return True
         except Exception as e:
-            print(f"  -> Veo ({modelo}) indisponível nesta cena ({e}), usando Imagen 3...")
+            log(f"  -> Veo ({modelo}) indisponível nesta cena ({e}), usando Imagen 3...")
             break
     return False
 
@@ -456,10 +466,10 @@ def gerar_imagem_imagen3(client, prompt_imagem, caminho_png, largura=1920, altur
             img = Image.open(BytesIO(img_bytes)).convert("RGB").resize((largura, altura), Image.LANCZOS)
             img = ImageEnhance.Contrast(img).enhance(1.06)
             img.save(caminho_png, quality=95)
-            print("  -> Imagem gerada via Google Imagen 3.")
+            log("  -> Imagem gerada via Google Imagen 3.")
             return True
     except Exception as e:
-        print(f"  -> Imagen 3 indisponível ({e}), tentando Gemini Image...")
+        log(f"  -> Imagen 3 indisponível ({e}), tentando Gemini Image...")
 
     try:
         response = client.models.generate_content(
@@ -471,7 +481,7 @@ def gerar_imagem_imagen3(client, prompt_imagem, caminho_png, largura=1920, altur
             if part.inline_data:
                 img = Image.open(BytesIO(part.inline_data.data)).convert("RGB").resize((largura, altura), Image.LANCZOS)
                 img.save(caminho_png, quality=95)
-                print("  -> Imagem gerada via Gemini Image.")
+                log("  -> Imagem gerada via Gemini Image.")
                 return True
     except Exception:
         pass
@@ -493,7 +503,7 @@ def gerar_imagem_imagen3(client, prompt_imagem, caminho_png, largura=1920, altur
                 if ir.status_code == 200 and len(ir.content) > 30000:
                     img = Image.open(BytesIO(ir.content)).convert("RGB").resize((largura, altura), Image.LANCZOS)
                     img.save(caminho_png, quality=95)
-                    print("  -> Fotografia real HD carregada.")
+                    log("  -> Fotografia real HD carregada.")
                     return True
     except Exception:
         pass
@@ -521,7 +531,7 @@ def carregar_fonte(tamanho, negrito=False):
 
 def criar_thumbnail_personalizada(client, dados_roteiro, caminho_jpg="temp_build/thumbnail_diaria.jpg"):
     """Gera capa 1280x720 de alto contraste com Imagen 3 e tipografia magnética."""
-    print("Gerando capa personalizada (Thumbnail 1280x720)...")
+    log("Gerando capa personalizada (Thumbnail 1280x720)...")
     base_capa = "temp_build/capa_base.png"
     gerar_imagem_imagen3(
         client,
@@ -633,7 +643,7 @@ def obter_trilha_sonora_emocional(duracao_segundos):
                     if audio_resp.status_code == 200 and len(audio_resp.content) > 350000:
                         with open(caminho_trilha, "wb") as f:
                             f.write(audio_resp.content)
-                        print("  -> Trilha instrumental real de piano carregada!")
+                        log("  -> Trilha instrumental real de piano carregada!")
                         return caminho_trilha
         except Exception:
             continue
@@ -693,7 +703,7 @@ def montar_video(dados_roteiro, creds, arquivo_saida="video_diario.mp4"):
         veo_mp4 = f"temp_build/cena_{idx}_veo.mp4"
         base_png = f"temp_build/cena_{idx}_base.png"
 
-        print(f"Produzindo cena {idx}/{len(dados_roteiro['cenas'])}...")
+        log(f"Produzindo cena {idx}/{len(dados_roteiro['cenas'])}...")
         sintetizar_voz_cloud_tts(cena["narracao"], creds, mp3_path)
 
         audio = AudioFileClip(mp3_path)
@@ -756,7 +766,7 @@ def montar_video(dados_roteiro, creds, arquivo_saida="video_diario.mp4"):
     duracao_video = video_final.duration
     video_final.write_videofile(video_bruto, fps=24, codec="libx264", audio_codec="aac")
 
-    print("Masterizando narração de estúdio e trilha de piano...")
+    log("Masterizando narração e trilha de piano...")
     trilha_arquivo = obter_trilha_sonora_emocional(duracao_video)
 
     filtro_audio = (
@@ -767,4 +777,86 @@ def montar_video(dados_roteiro, creds, arquivo_saida="video_diario.mp4"):
         "[voz][musica]amix=inputs=2:duration=first:dropout_transition=3[aout]"
     )
 
-    subprocess.run
+    subprocess.run([
+        "ffmpeg", "-y",
+        "-i", video_bruto,
+        "-stream_loop", "-1", "-i", trilha_arquivo,
+        "-filter_complex", filtro_audio,
+        "-map", "0:v",
+        "-map", "[aout]",
+        "-c:v", "copy",
+        "-c:a", "aac",
+        "-b:a", "192k",
+        arquivo_saida
+    ], check=True)
+
+    return arquivo_saida, client_genai
+
+
+def validar_midia_pre_postagem(arquivo_video, caminho_thumbnail):
+    """Valida integridade básica do vídeo e da capa antes da publicação no YouTube."""
+    log("Validando mídia final antes da publicação...")
+    if not os.path.exists(arquivo_video) or os.path.getsize(arquivo_video) < 100000:
+        raise RuntimeError(f"Arquivo de vídeo inválido ou vazio: {arquivo_video}")
+
+    clipe_check = VideoFileClip(arquivo_video)
+    try:
+        duracao = clipe_check.duration or 0
+        if duracao < 10:
+            raise RuntimeError(f"Duração do vídeo inesperada ({duracao}s).")
+    finally:
+        clipe_check.close()
+
+    if caminho_thumbnail and os.path.exists(caminho_thumbnail):
+        with Image.open(caminho_thumbnail) as img_capa:
+            if img_capa.width < 640 or img_capa.height < 360:
+                raise RuntimeError("Resolução da capa insuficiente para o YouTube.")
+
+
+def publicar_no_youtube(youtube, arquivo_video, dados_roteiro, caminho_thumbnail):
+    """Envia o vídeo e aplica a capa personalizada via YouTube Thumbnails API."""
+    validar_midia_pre_postagem(arquivo_video, caminho_thumbnail)
+
+    corpo = {
+        "snippet": {
+            "title": dados_roteiro["titulo"][:95],
+            "description": dados_roteiro["descricao"],
+            "tags": dados_roteiro["tags"],
+            "categoryId": "22"
+        },
+        "status": {
+            "privacyStatus": "public",
+            "selfDeclaredMadeForKids": False
+        }
+    }
+
+    media = MediaFileUpload(arquivo_video, chunksize=-1, resumable=True, mimetype="video/mp4")
+    request = youtube.videos().insert(part="snippet,status", body=corpo, media_body=media)
+
+    response = None
+    while response is None:
+        status, response = request.next_chunk()
+        if status:
+            log(f"Enviando vídeo: {int(status.progress() * 100)}%")
+
+    video_id = response["id"]
+    log(f"Vídeo publicado com sucesso! ID: {video_id}")
+
+    try:
+        youtube.thumbnails().set(
+            videoId=video_id,
+            media_body=MediaFileUpload(caminho_thumbnail, mimetype="image/jpeg")
+        ).execute()
+        log("Capa personalizada (Thumbnail) aplicada com sucesso!")
+    except Exception as e:
+        log(f"Aviso ao aplicar capa: {e}")
+
+
+if __name__ == "__main__":
+    log("Iniciando produção autônoma com Gemini Omni...")
+    yt, credenciais = autenticar_google()
+    ultimos, analytics_info = obter_inteligencia_canal(yt, credenciais)
+    roteiro = criar_roteiro_humanizado(ultimos, analytics_info)
+    video_mp4, client_ai = montar_video(roteiro, credenciais)
+    capa_jpg = criar_thumbnail_personalizada(client_ai, roteiro)
+    publicar_no_youtube(yt, video_mp4, roteiro, capa_jpg)
