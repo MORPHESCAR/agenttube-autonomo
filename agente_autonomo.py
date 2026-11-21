@@ -1,577 +1,485 @@
-#!/usr/bin/env python3
-# -*- coding: utf-8 -*-
+from pathlib import Path
+import shutil, zipfile, textwrap, re, os
+
+work = Path("/mnt/data/mentes_inspiradoras_4")
+work.mkdir(exist_ok=True)
+
+src_path = Path("/mnt/data/Texto colado.txt")
+base_code = src_path.read_text(encoding="utf-8")
+
+# Improve prompt quality and make key settings configurable without changing the core pipeline.
+base_code = base_code.replace(
+    'MODELO_VEO = "veo-2.0-generate-001"',
+    'MODELO_VEO = os.getenv("MODELO_VEO", "veo-2.0-generate-001")'
+)
+base_code = base_code.replace(
+    'MODELO_IMAGEN = "imagen-3.0-generate-002"',
+    'MODELO_IMAGEN = os.getenv("MODELO_IMAGEN", "imagen-3.0-generate-002")'
+)
+base_code = base_code.replace(
+    'MODELO_GEMINI_IMG = "gemini-3.1-flash-image-preview"',
+    'MODELO_GEMINI_IMG = os.getenv("MODELO_GEMINI_IMG", "gemini-3.1-flash-image-preview")'
+)
+base_code = base_code.replace(
+    'MAX_CENAS_VEO = 10',
+    'MAX_CENAS_VEO = int(os.getenv("MAX_CENAS_VEO", "10"))'
+)
+base_code = base_code.replace(
+    '"Escreva um roteiro narrado de aproximadamente 270 a 320 palavras (cerca de 2 minutos), "\n'
+    '            "com gancho emocional forte nos primeiros 5 segundos, reflexão bíblica contextualizada, "\n'
+    '            "aplicação psicológica prática e encerramento sereno."',
+    '"Escreva um roteiro narrado de 270 a 320 palavras, com uma ideia central clara e progressão narrativa. "\n'
+    '            "Abra com uma situação humana específica e um gancho forte nos primeiros 5 segundos; "\n'
+    '            "evite saudações, clichês, frases genéricas e repetição da mesma ideia. "\n'
+    '            "Desenvolva uma reflexão bíblica contextualizada sem inventar versículos ou atribuições; "\n'
+    '            "apresente uma aplicação prática, concreta e responsável, sem prometer cura ou resultados. "\n'
+    '            "Use linguagem oral natural, imagens mentais e transições suaves. Termine com uma conclusão "\n'
+    '            "memorável e um convite discreto, sem pedidos insistentes de inscrição."'
+)
+base_code = base_code.replace(
+    '"Divida o roteiro humanizado em EXATAMENTE 10 cenas curtas e sequenciais e gere os metadados e dados da capa.\\n"',
+    '"Divida o roteiro humanizado em EXATAMENTE 10 cenas sequenciais e gere os metadados e dados da capa. "\n'
+    '            "Cada cena deve ilustrar visualmente o trecho narrado correspondente; varie ambientes, escala, "\n'
+    '            "composição, iluminação e movimento de câmera. Não repita a mesma paisagem genérica. "\n'
+    '            "Crie continuidade estética entre as cenas (paleta, atmosfera e linguagem cinematográfica), "\n'
+    '            "mas use enquadramentos diferentes. Evite texto dentro das imagens, logotipos, marcas d’água, "\n'
+    '            "rostos deformados e cenas sem relação com a narração. Os prompts visuais devem descrever "\n'
+    '            "sujeito, ambiente, ação, enquadramento, movimento de câmera, luz e atmosfera.\\n"'
+)
+base_code = base_code.replace(
+    '"privacyStatus": "public",\n'
+    '            "selfDeclaredMadeForKids": False',
+    '"privacyStatus": os.getenv("YOUTUBE_PRIVACY_STATUS", "public"),\n'
+    '            "selfDeclaredMadeForKids": False,\n'
+    '            "containsSyntheticMedia": True'
+)
+
+(work / "studio_base.py").write_text(base_code, encoding="utf-8")
+
+runner = r'''"""
+Mentes Inspiradoras Studio 4.0
+Agendador persistente: gera, valida e publica um vídeo a cada 12 horas.
+
+Este módulo chama as funções de produção do studio_base.py (código original
+melhorado nos prompts e na declaração de mídia sintética).
 """
-Estúdio autônomo de vídeos para YouTube (v5.2).
 
-Mudanças principais em relação à v4:
-  - Planos visuais curtos (3 a 5 s) em vez de uma imagem por 12 s.
-  - Guia de estilo único injetado em todos os prompts + arco visual (tenso -> sereno).
-  - Crossfade entre planos, grão de filme, vinheta e color grading único no final.
-  - Legendas sincronizadas com a voz (edge-tts WordBoundary) e palavra-chave em dourado.
-  - Fallback melhor: sem foto aleatória; reaproveita planos do próprio vídeo.
-  - Música com ducking (abaixa quando a voz fala), ambiente opcional e loudnorm.
-  - Capa: 3 variações, escolhida por um juiz Gemini (ou por contraste local).
-  - Circuit breaker por gerador, geração em paralelo e relatório de qual gerador foi usado.
-  - Execução autônoma: --loop (a cada 12 h) ou via GitHub Actions (veja video_12h.yml).
+from __future__ import annotations
 
-Uso:
-  python agente_autonomo.py            # roda um ciclo e sai
-  python agente_autonomo.py --loop     # roda a cada 12 horas, sem parar
-  python agente_autonomo.py --teste    # gera tudo, mas NÃO publica
-"""
-
-import os
-import re
-import sys
-import ast
 import json
-import math
-import time
-import base64
-import random
-import shutil
-import asyncio
-import argparse
-import textwrap
-import threading
-import traceback
+import logging
+import os
 import subprocess
-from io import BytesIO
-from collections import Counter
-from datetime import datetime, timedelta
-from concurrent.futures import ThreadPoolExecutor
+import time
+from datetime import datetime
+from difflib import SequenceMatcher
+from logging.handlers import RotatingFileHandler
+from pathlib import Path
 
-import numpy as np
-import requests
-import edge_tts
 from dotenv import load_dotenv
-from PIL import Image, ImageDraw, ImageFont, ImageEnhance, ImageFilter, ImageOps
-
-from google import genai
-from google.genai import types
-from crewai import Agent, Task, Crew, Process
-
-from google.oauth2.credentials import Credentials
-from google.auth.transport.requests import Request
-from google_auth_oauthlib.flow import InstalledAppFlow
-from googleapiclient.discovery import build
-from googleapiclient.errors import HttpError
-from googleapiclient.http import MediaFileUpload
-
-try:
-    from moviepy import (
-        ImageClip, VideoClip, VideoFileClip, AudioFileClip,
-        CompositeVideoClip, CompositeAudioClip, concatenate_videoclips,
-    )
-except ImportError:
-    from moviepy.editor import (
-        ImageClip, VideoClip, VideoFileClip, AudioFileClip,
-        CompositeVideoClip, CompositeAudioClip, concatenate_videoclips,
-    )
+from filelock import FileLock, Timeout
+from apscheduler.schedulers.blocking import BlockingScheduler
+from apscheduler.jobstores.sqlalchemy import SQLAlchemyJobStore
+from apscheduler.triggers.interval import IntervalTrigger
 
 load_dotenv()
 
-# --------------------------------------------------------------------------
-# Configuração
-# --------------------------------------------------------------------------
+ROOT = Path(__file__).resolve().parent
+LOG_DIR = ROOT / "logs"
+LOG_DIR.mkdir(exist_ok=True)
+LOCK_PATH = ROOT / "pipeline.lock"
+DB_PATH = ROOT / "scheduler.sqlite"
 
-SCOPES = [
-    "https://www.googleapis.com/auth/youtube.upload",
-    "https://www.googleapis.com/auth/youtube.readonly",
-    "https://www.googleapis.com/auth/yt-analytics.readonly",
-    "https://www.googleapis.com/auth/cloud-platform",
-]
+LOG_FILE = LOG_DIR / "studio.log"
+logger = logging.getLogger("mentes_inspiradoras")
+logger.setLevel(logging.INFO)
 
+formatter = logging.Formatter(
+    "%(asctime)s | %(levelname)s | %(message)s",
+    datefmt="%Y-%m-%d %H:%M:%S",
+)
+file_handler = RotatingFileHandler(
+    LOG_FILE, maxBytes=5_000_000, backupCount=5, encoding="utf-8"
+)
+file_handler.setFormatter(formatter)
+stream_handler = logging.StreamHandler()
+stream_handler.setFormatter(formatter)
+if not logger.handlers:
+    logger.addHandler(file_handler)
+    logger.addHandler(stream_handler)
 
-def _env_int(nome, padrao):
-    try:
-        return int(os.getenv(nome, str(padrao)))
-    except (TypeError, ValueError):
-        return padrao
-
-
-def _env_float(nome, padrao):
-    try:
-        return float(os.getenv(nome, str(padrao)))
-    except (TypeError, ValueError):
-        return padrao
-
-
-def _env_bool(nome, padrao=False):
-    val = os.getenv(nome)
-    if val is None:
-        return padrao
-    return val.strip().lower() in ("1", "true", "sim", "yes", "on")
+# Importar depois de carregar .env, pois o módulo base lê as configurações.
+import studio_base as studio  # noqa: E402
 
 
-MODELO_TEXTO = os.getenv("MODEL", "gemini/gemini-3.5-flash-lite")
-MODELO_OMNI = os.getenv("MODELO_OMNI", "gemini-omni-1.2-flash")
-MODELO_JUIZ = os.getenv("MODELO_JUIZ", "gemini-2.5-flash")
+INTERVAL_HOURS = int(os.getenv("INTERVAL_HOURS", "12"))
+MAX_TENTATIVAS_ROTEIRO = int(os.getenv("MAX_TENTATIVAS_ROTEIRO", "2"))
+MIN_DURACAO_SEGUNDOS = int(os.getenv("MIN_DURACAO_SEGUNDOS", "60"))
+MAX_DURACAO_SEGUNDOS = int(os.getenv("MAX_DURACAO_SEGUNDOS", "240"))
+YOUTUBE_PRIVACY_STATUS = os.getenv("YOUTUBE_PRIVACY_STATUS", "public").lower()
 
-# Modelos visuais: se a variável de ambiente existir, ela manda. Se não, o script
-# descobre sozinho o melhor modelo disponível para a sua chave (configurar_modelos).
-_FIXO = {
-    "imagen": bool(os.getenv("MODELO_IMAGEN")),
-    "veo": bool(os.getenv("MODELO_VEO")),
-    "gemini_img": bool(os.getenv("MODELO_GEMINI_IMG")),
-}
-MODELO_IMAGEN = os.getenv("MODELO_IMAGEN", "imagen-4.0-generate-001")
-MODELO_VEO = os.getenv("MODELO_VEO", "veo-3.0-fast-generate-001")
-MODELO_GEMINI_IMG = os.getenv("MODELO_GEMINI_IMG", "gemini-2.5-flash-image")
-
-DECLARAR_MIDIA_SINTETICA = _env_bool("DECLARAR_MIDIA_SINTETICA", False)
-
-LARGURA, ALTURA, FPS = 1920, 1080, 24
-
-# Orçamento de clipes de vídeo por execução (o restante vira imagem com movimento de câmera)
-MAX_CLIPES_OMNI = _env_int("MAX_CLIPES_OMNI", 2)
-MAX_CLIPES_VEO = _env_int("MAX_CLIPES_VEO", 6)
-VEO_DURACAO = _env_int("VEO_DURACAO", 5)
-VISUAL_WORKERS = _env_int("VISUAL_WORKERS", 3)
-
-# Ritmo do vídeo
-DUR_PLANO_ALVO = _env_float("DUR_PLANO_ALVO", 4.5)
-DUR_PLANO_MIN = 3.0
-OVERLAP = 0.7            # duração do crossfade entre planos
-PAUSA_CENA = 0.35        # respiro após cada cena de narração
-ATRASO_INICIAL = 0.5     # a voz entra 0,5 s depois do fade in
-DUR_OUTRO = 4.5
-ALT_LEGENDA = 300
-
-# Voz: "edge" (legenda sincronizada exata) ou "google" (Chirp3 HD, legenda estimada)
-VOZ_PREFERIDA = os.getenv("VOZ_PREFERIDA", "edge").lower()
-VOZ_EDGE = os.getenv("VOZ_EDGE", "pt-BR-AntonioNeural")
-
-CANAL_NOME = os.getenv("CANAL_NOME", "Mentes Inspiradoras")
-INTERVALO_HORAS = _env_float("INTERVALO_HORAS", 12)
-
-PASTA_TEMP = "temp_build"
-PASTA_MUSICAS = "musicas"      # coloque aqui 15 a 20 faixas de piano/ambient livres de direitos
-PASTA_AMBIENTE = "ambiente"    # opcional: chuva.mp3, vento.mp3, fogo.mp3, ondas.mp3, floresta.mp3
-EXT_AUDIO = (".mp3", ".wav", ".ogg", ".m4a", ".flac")
-USER_AGENT = "MentesInspiradorasStudio/5.2 (contact@mentesinspiradoras.local)"
-
-FILTROS_GRADE = {
-    "quente": (
-        "eq=contrast=1.07:saturation=1.12:gamma=0.97,"
-        "colorbalance=rs=0.05:gs=0.01:bs=-0.06:rm=0.04:bm=-0.04:rh=0.03:bh=-0.03"
-    ),
-    "frio": (
-        "eq=contrast=1.07:saturation=1.05:gamma=0.98,"
-        "colorbalance=rs=-0.04:bs=0.06:rm=-0.03:bm=0.04:bh=0.03"
-    ),
-    "neutro": "eq=contrast=1.05:saturation=1.06",
-}
-
-VARIANTES_KB = ["zoom_in", "pan_dir", "zoom_out", "pan_esq", "tilt_cima"]
+if INTERVAL_HOURS < 1:
+    raise ValueError("INTERVAL_HOURS precisa ser pelo menos 1.")
+if YOUTUBE_PRIVACY_STATUS not in {"public", "unlisted", "private"}:
+    raise ValueError("YOUTUBE_PRIVACY_STATUS deve ser public, unlisted ou private.")
 
 
-def log(msg):
-    print(f"[{datetime.now().strftime('%H:%M:%S')}] {msg}", flush=True)
+def validar_roteiro(dados: dict) -> None:
+    """Impede que roteiros incompletos ou visualmente repetitivos cheguem à edição."""
+    obrigatorios = {"titulo", "texto_capa", "prompt_capa", "descricao", "tags", "cenas"}
+    faltando = obrigatorios - set(dados)
+    if faltando:
+        raise ValueError(f"Roteiro sem campos obrigatórios: {sorted(faltando)}")
 
+    titulo = str(dados["titulo"]).strip()
+    if not titulo or len(titulo) > 95:
+        raise ValueError("Título vazio ou maior que 95 caracteres.")
+    if not isinstance(dados["tags"], list) or not dados["tags"]:
+        raise ValueError("As tags precisam ser uma lista não vazia.")
+    if not isinstance(dados["cenas"], list) or len(dados["cenas"]) != 10:
+        raise ValueError("O roteiro precisa conter exatamente 10 cenas.")
 
-# --------------------------------------------------------------------------
-# Diagnóstico de API e descoberta automática de modelos
-# --------------------------------------------------------------------------
+    narracoes = []
+    prompts = []
+    for numero, cena in enumerate(dados["cenas"], start=1):
+        if not isinstance(cena, dict):
+            raise ValueError(f"Cena {numero} não é um objeto válido.")
+        narracao = str(cena.get("narracao", "")).strip()
+        prompt = str(cena.get("prompt_video", "")).strip()
+        if len(narracao.split()) < 8:
+            raise ValueError(f"Narração da cena {numero} muito curta.")
+        if len(prompt) < 70:
+            raise ValueError(f"Prompt visual da cena {numero} é superficial.")
+        narracoes.append(narracao)
+        prompts.append(prompt)
 
-ERROS_API = Counter()
-_ERROS_LOCK = threading.Lock()
-
-
-def _registrar_erro(e):
-    """Classifica o erro da API para o diagnóstico final."""
-    s = str(e)
-    with _ERROS_LOCK:
-        if "429" in s or "RESOURCE_EXHAUSTED" in s:
-            ERROS_API["429"] += 1
-        elif "404" in s or "NOT_FOUND" in s:
-            ERROS_API["404"] += 1
-        elif "403" in s or "PERMISSION_DENIED" in s:
-            ERROS_API["403"] += 1
-        elif "400" in s or "INVALID_ARGUMENT" in s:
-            ERROS_API["400"] += 1
-        else:
-            ERROS_API["outro"] += 1
-
-
-def dica_de_erros():
-    dicas = []
-    with _ERROS_LOCK:
-        if ERROS_API["429"]:
-            dicas.append("429 = sem cota: ative o faturamento no projeto da chave (Google AI Studio) ou espere a cota renovar.")
-        if ERROS_API["404"]:
-            dicas.append(
-                "404 = modelo inexistente para esta chave: veja a lista 'Modelos visuais disponíveis' no início do log "
-                "e ajuste MODELO_IMAGEN, MODELO_VEO ou MODELO_GEMINI_IMG."
-            )
-        if ERROS_API["403"]:
-            dicas.append("403 = chave sem permissão ou região sem acesso a esses modelos.")
-        if ERROS_API["400"]:
-            dicas.append("400 = parâmetro recusado pelo modelo (veja a mensagem acima no log).")
-    return " ".join(dicas) or "Veja as mensagens de erro acima no log."
-
-
-def _versao(nome):
-    m = re.search(r"(\d+(?:\.\d+)*)", nome)
-    return tuple(int(x) for x in m.group(1).split(".")) if m else (0,)
-
-
-def _melhor(nomes, preferir=(), evitar=()):
-    """Escolhe o nome com maior versão, favorecendo/evitando certas palavras."""
-    def chave(n):
-        baixo = n.lower()
-        return (
-            -sum(p in baixo for p in preferir),
-            sum(e in baixo for e in evitar),
-            tuple(-x for x in _versao(n)),
-        )
-    return sorted(nomes, key=chave)[0]
-
-
-def configurar_modelos(client):
-    """Descobre quais modelos a chave realmente enxerga e escolhe os melhores automaticamente."""
-    global MODELO_IMAGEN, MODELO_VEO, MODELO_GEMINI_IMG, MAX_CLIPES_OMNI, MAX_CLIPES_VEO
-    MAX_CLIPES_OMNI = _env_int("MAX_CLIPES_OMNI", 2)
-    MAX_CLIPES_VEO = _env_int("MAX_CLIPES_VEO", 6)
-    try:
-        disp = {}
-        for m in client.models.list():
-            disp[str(m.name).replace("models/", "")] = list(getattr(m, "supported_actions", None) or [])
-    except Exception as e:
-        log(f"Aviso: não consegui listar os modelos da chave ({str(e)[:140]}); usando os nomes padrão.")
-        return
-    if not disp:
-        log("Aviso: a lista de modelos veio vazia; usando os nomes padrão.")
-        return
-
-    def com(acao, filtro):
-        return [n for n, a in disp.items() if acao in a and filtro(n.lower())]
-
-    imagens = com("predict", lambda n: "imagen" in n)
-    videos = com("predictLongRunning", lambda n: "veo" in n)
-    gemini_imgs = com("generateContent", lambda n: "image" in n and "imagen" not in n)
-
-    log("Modelos visuais disponíveis nesta chave:")
-    log(f"  Imagen: {imagens or 'nenhum'}")
-    log(f"  Veo: {videos or 'nenhum'}")
-    log(f"  Gemini Image: {gemini_imgs or 'nenhum'}")
-
-    if not _FIXO["imagen"]:
-        MODELO_IMAGEN = _melhor(imagens, evitar=("ultra", "fast")) if imagens else None
-    if not _FIXO["veo"]:
-        if videos:
-            MODELO_VEO = _melhor(videos, preferir=("fast",))
-        else:
-            MAX_CLIPES_VEO = 0
-    if not _FIXO["gemini_img"]:
-        MODELO_GEMINI_IMG = _melhor(gemini_imgs, preferir=("flash",)) if gemini_imgs else None
-    if MODELO_OMNI not in disp:
-        log(f"  Modelo Omni '{MODELO_OMNI}' não existe nesta chave; desativado.")
-        MAX_CLIPES_OMNI = 0
-
-    log(
-        f"Modelos escolhidos: Imagen={MODELO_IMAGEN} | Gemini Image={MODELO_GEMINI_IMG} | "
-        f"Veo={MODELO_VEO if MAX_CLIPES_VEO else 'desativado'} | Omni={MODELO_OMNI if MAX_CLIPES_OMNI else 'desativado'}"
-    )
-    if not MODELO_IMAGEN and not MODELO_GEMINI_IMG:
-        raise RuntimeError(
-            "Nenhum modelo de geração de imagem está disponível para esta chave. "
-            "Ative o faturamento no projeto da chave no Google AI Studio ou use outra chave."
+    total_palavras = len(" ".join(narracoes).split())
+    if not 230 <= total_palavras <= 390:
+        raise ValueError(
+            f"Roteiro tem {total_palavras} palavras; esperado entre 230 e 390."
         )
 
+    # Evita prompts praticamente iguais em cenas diferentes.
+    for i in range(len(prompts)):
+        for j in range(i + 1, len(prompts)):
+            similaridade = SequenceMatcher(
+                None, prompts[i].lower(), prompts[j].lower()
+            ).ratio()
+            if similaridade >= 0.88:
+                raise ValueError(
+                    f"Prompts visuais das cenas {i + 1} e {j + 1} são repetitivos."
+                )
 
-# --------------------------------------------------------------------------
-# Compatibilidade moviepy 1.x / 2.x
-# --------------------------------------------------------------------------
+    if len(str(dados["texto_capa"]).split()) > 6:
+        raise ValueError("Texto da thumbnail muito longo; limite recomendado: 3 a 6 palavras.")
 
-def definir_duracao(clipe, duracao):
-    return clipe.with_duration(duracao) if hasattr(clipe, "with_duration") else clipe.set_duration(duracao)
-
-
-def definir_inicio(clipe, inicio):
-    return clipe.with_start(inicio) if hasattr(clipe, "with_start") else clipe.set_start(inicio)
-
-
-def definir_posicao(clipe, posicao):
-    return clipe.with_position(posicao) if hasattr(clipe, "with_position") else clipe.set_position(posicao)
-
-
-def redimensionar_clipe(clipe, tamanho):
-    return clipe.resized(tamanho) if hasattr(clipe, "resized") else clipe.resize(tamanho)
+    logger.info("Roteiro aprovado: %s palavras, 10 cenas.", total_palavras)
 
 
-def cortar_clipe(clipe, inicio, fim):
-    return clipe.subclipped(inicio, fim) if hasattr(clipe, "subclipped") else clipe.subclip(inicio, fim)
+def validar_video(caminho: str) -> dict:
+    """Confere integridade, duração, resolução e presença de áudio com ffprobe."""
+    arquivo = Path(caminho)
+    if not arquivo.exists() or arquivo.stat().st_size < 3_000_000:
+        raise ValueError("Vídeo inexistente ou pequeno demais; possível renderização incompleta.")
 
-
-def crossfade_in(clipe, duracao):
-    try:
-        from moviepy import vfx
-        return clipe.with_effects([vfx.CrossFadeIn(duracao)])
-    except Exception:
-        return clipe.crossfadein(duracao)
-
-
-def fechar_clipe(clipe):
-    if clipe is None:
-        return
-    try:
-        clipe.close()
-    except Exception:
-        pass
-
-
-# --------------------------------------------------------------------------
-# Autenticação e inteligência do canal
-# --------------------------------------------------------------------------
-
-def _ambiente_headless():
-    return (
-        os.getenv("CI") == "true"
-        or os.getenv("GITHUB_ACTIONS") == "true"
-        or not sys.stdin.isatty()
+    comando = [
+        "ffprobe", "-v", "error",
+        "-show_entries", "format=duration:stream=codec_type,width,height",
+        "-of", "json", str(arquivo),
+    ]
+    resultado = subprocess.run(
+        comando, capture_output=True, text=True, check=True, timeout=60
     )
+    info = json.loads(resultado.stdout)
+    duracao = float(info.get("format", {}).get("duration", 0))
+    streams = info.get("streams", [])
+    videos = [s for s in streams if s.get("codec_type") == "video"]
+    audios = [s for s in streams if s.get("codec_type") == "audio"]
+
+    if not videos:
+        raise ValueError("O arquivo final não contém uma faixa de vídeo.")
+    if not audios:
+        raise ValueError("O arquivo final não contém uma faixa de áudio.")
+    largura = int(videos[0].get("width", 0))
+    altura = int(videos[0].get("height", 0))
+    if largura < 1280 or altura < 720:
+        raise ValueError(f"Resolução abaixo do mínimo: {largura}x{altura}.")
+    if not MIN_DURACAO_SEGUNDOS <= duracao <= MAX_DURACAO_SEGUNDOS:
+        raise ValueError(
+            f"Duração fora do intervalo: {duracao:.1f}s "
+            f"(esperado {MIN_DURACAO_SEGUNDOS}-{MAX_DURACAO_SEGUNDOS}s)."
+        )
+
+    logger.info(
+        "Vídeo aprovado: %.1fs, %sx%s, %.1f MB.",
+        duracao, largura, altura, arquivo.stat().st_size / 1_000_000
+    )
+    return {"duration": duracao, "width": largura, "height": altura}
 
 
-def autenticar_google():
-    """Autentica no YouTube, YouTube Analytics e Google Cloud usando token.json."""
-    log("Autenticando credenciais Google...")
-    creds = None
-    if os.path.exists("token.json"):
-        creds = Credentials.from_authorized_user_file("token.json", SCOPES)
+def validar_thumbnail(caminho: str) -> None:
+    from PIL import Image
 
-    if creds and not creds.valid and creds.expired and creds.refresh_token:
-        try:
-            creds.refresh(Request())
-            try:
-                with open("token.json", "w", encoding="utf-8") as f:
-                    f.write(creds.to_json())
-            except OSError:
-                pass
-        except Exception as e:
-            log(f"Falha ao renovar token: {e}")
-            creds = None
-
-    if not creds or not creds.valid:
-        if _ambiente_headless():
-            raise RuntimeError(
-                "token.json ausente, inválido ou expirado e não há navegador disponível. "
-                "Gere um novo token.json no seu computador (python agente_autonomo.py --teste) "
-                "e atualize o segredo TOKEN_JSON."
-            )
-        flow = InstalledAppFlow.from_client_secrets_file("client_secrets.json", SCOPES)
-        creds = flow.run_local_server(port=0)
-        with open("token.json", "w", encoding="utf-8") as f:
-            f.write(creds.to_json())
-
-    youtube = build("youtube", "v3", credentials=creds)
-    log("Autenticação Google concluída.")
-    return youtube, creds
+    with Image.open(caminho) as img:
+        if img.size != (1280, 720):
+            raise ValueError(f"Thumbnail precisa ser 1280x720; recebida: {img.size}.")
+        if img.mode not in {"RGB", "RGBA"}:
+            raise ValueError("Formato de cor da thumbnail inválido.")
+    logger.info("Thumbnail aprovada: 1280x720.")
 
 
-def obter_inteligencia_canal(youtube, creds, max_results=12):
-    """Consulta últimos vídeos e métricas reais do YouTube Analytics API."""
-    log("Consultando histórico e métricas do canal...")
-    titulos = []
-    mapa_titulos = {}
-    try:
-        res = youtube.search().list(
-            part="snippet", forMine=True, type="video", order="date", maxResults=max_results
-        ).execute()
-        for item in res.get("items", []):
-            vid_id = item["id"]["videoId"]
-            titulo = item["snippet"]["title"]
-            titulos.append(titulo)
-            mapa_titulos[vid_id] = titulo
-    except Exception as e:
-        log(f"Aviso ao listar vídeos: {e}")
-
-    relatorio = "Sem métricas suficientes ainda; foque em abertura magnética nos primeiros 5 segundos."
-    try:
-        analytics = build("youtubeAnalytics", "v2", credentials=creds)
-        hoje = datetime.now().strftime("%Y-%m-%d")
-        inicio = (datetime.now() - timedelta(days=30)).strftime("%Y-%m-%d")
-        query = analytics.reports().query(
-            ids="channel==MINE",
-            startDate=inicio,
-            endDate=hoje,
-            metrics="views,estimatedMinutesWatched,averageViewDuration,averageViewPercentage,likes",
-            dimensions="video",
-            sort="-views",
-            maxResults=8,
-        ).execute()
-        linhas = []
-        for row in query.get("rows", []):
-            vid_id, views, _min, dur_media, retencao, likes = row
-            nome = mapa_titulos.get(vid_id, vid_id)
-            linhas.append(
-                f"- '{nome}': {int(views)} views | Retenção média: {retencao:.1f}% | "
-                f"Tempo médio: {int(dur_media)}s | Likes: {int(likes)}"
-            )
-        if linhas:
-            relatorio = "Desempenho real dos últimos 30 dias no canal:\n" + "\n".join(linhas)
-            log("Relatório do YouTube Analytics carregado com sucesso.")
-    except Exception as e:
-        log(f"Aviso YouTube Analytics (usando histórico básico): {e}")
-
-    return (titulos if titulos else ["Nenhum vídeo anterior encontrado."]), relatorio
-
-
-# --------------------------------------------------------------------------
-# Roteiro: equipe de agentes
-# --------------------------------------------------------------------------
-
-def _garantir_dict(valor):
-    if isinstance(valor, dict):
-        return valor
-    if isinstance(valor, str):
-        s = valor.strip()
-        if s.startswith("{") and s.endswith("}"):
-            try:
-                parsed = json.loads(s)
-                if isinstance(parsed, dict):
-                    return parsed
-            except Exception:
-                pass
-    return {}
-
-
-def _extrair_json(texto):
-    limpo = re.sub(r"```(?:json)?|```", "", str(texto or ""), flags=re.IGNORECASE).strip()
-    ini, fim = limpo.find("{"), limpo.rfind("}")
-    if ini == -1 or fim == -1 or fim <= ini:
-        raise ValueError(f"Não foi possível extrair JSON:\n{limpo[:600]}")
-    bloco = limpo[ini:fim + 1]
-    try:
-        return json.loads(bloco)
-    except json.JSONDecodeError:
-        sem_virgula = re.sub(r",\s*([}\]])", r"\1", bloco)
-        try:
-            return json.loads(sem_virgula)
-        except Exception:
-            avaliado = ast.literal_eval(sem_virgula)
-            if isinstance(avaliado, dict):
-                return avaliado
-            raise
-
-
-def normalizar_roteiro(dados):
-    """Valida e completa o JSON devolvido pelos agentes sem quebrar por tipos inesperados."""
-    dados = _garantir_dict(dados)
-    guia = dict(_garantir_dict(dados.get("guia_estilo")))
-
-    padroes = {
-        "metafora_central": "dawn light slowly breaking through storm clouds",
-        "locacao": "a calm coastline with distant mountains",
-        "paleta": "deep blue shadows with warm golden highlights",
-        "horario": "pre-dawn blue hour turning into sunrise",
-        "lente": "35mm cinematic lens, shallow depth of field",
-        "textura": "subtle film grain, soft atmospheric haze",
-        "grade": "quente",
-        "ambiente": "nenhum",
-    }
-    for chave, valor in padroes.items():
-        if not str(guia.get(chave, "")).strip():
-            guia[chave] = valor
-    if guia.get("grade") not in FILTROS_GRADE:
-        guia["grade"] = "neutro"
-    dados["guia_estilo"] = guia
-
-    cenas_raw = dados.get("cenas")
-    if not isinstance(cenas_raw, list):
-        cenas_raw = []
-
-    cenas = []
-    for c in cenas_raw:
-        if isinstance(c, str):
-            c = {"narracao": c.strip()}
-        elif not isinstance(c, dict):
-            continue
-
-        narracao = str(c.get("narracao", "")).strip()
-        if not narracao:
-            continue
-
-        brutos = c.get("planos")
-        if not isinstance(brutos, list):
-            brutos = [c["prompt_video"]] if c.get("prompt_video") else []
-
-        planos = []
-        for p in brutos:
-            if isinstance(p, dict):
-                p = p.get("prompt") or p.get("prompt_video") or ""
-            p = str(p).strip()
-            if p:
-                planos.append(p)
-
-        if not planos:
-            planos = [guia["metafora_central"]]
-        while len(planos) < 3:
-            planos.append(planos[len(planos) % len(planos)] + ", different framing, closer detail")
-        cenas.append({"narracao": narracao, "planos": planos[:4]})
-
-    if len(cenas) < 5:
-        raise ValueError(f"Roteiro com poucas cenas ({len(cenas)}).")
-
-    dados["cenas"] = cenas
-    dados["titulo"] = str(dados.get("titulo", "Reflexão do dia")).strip()[:95]
-    dados["texto_capa"] = str(dados.get("texto_capa", "DESCANSE A SUA ALMA")).strip()
-    dados["prompt_capa"] = str(dados.get("prompt_capa", guia["metafora_central"])).strip()
-    dados["descricao"] = str(dados.get("descricao", "")).strip()
-
-    tags, total = [], 0
-    tags_raw = dados.get("tags") if isinstance(dados.get("tags"), list) else []
-    for t in tags_raw:
-        t = str(t).strip()
-        if t and total + len(t) + 1 <= 450:
-            tags.append(t)
-            total += len(t) + 1
-    dados["tags"] = tags
-    return dados
-
-
-def criar_roteiro_humanizado(titulos_anteriores, relatorio_analytics, tentativas=3):
-    """Equipe de 3 agentes orientados por dados reais de retenção do YouTube Analytics."""
-    historico_str = "\n- ".join(titulos_anteriores)
+def gerar_roteiro_validado(ultimos, analytics_info) -> dict:
     ultimo_erro = None
+    for tentativa in range(1, MAX_TENTATIVAS_ROTEIRO + 1):
+        try:
+            logger.info("Criando roteiro (tentativa %s/%s).", tentativa, MAX_TENTATIVAS_ROTEIRO)
+            roteiro = studio.criar_roteiro_humanizado(ultimos, analytics_info)
+            validar_roteiro(roteiro)
+            return roteiro
+        except Exception as exc:
+            ultimo_erro = exc
+            logger.exception("Roteiro reprovado na tentativa %s.", tentativa)
+            time.sleep(5 * tentativa)
+    raise RuntimeError(f"Não foi possível obter roteiro aprovado: {ultimo_erro}")
 
-    for tentativa in range(1, tentativas + 1):
-        log(f"Iniciando equipe de agentes (tentativa {tentativa}/{tentativas})...")
 
-        roteirista = Agent(
-            role="Teólogo, Conselheiro Cristão e Psicólogo Clínico",
-            goal="Criar roteiros profundos e magnéticos unindo psicologia emocional, sabedoria bíblica e dados de audiência.",
-            backstory=(
-                "Você domina a psicologia humana (regulação emocional, ansiedade, propósito, cura interior) "
-                "e as Escrituras Sagradas. Você analisa o desempenho real do canal para escolher temas "
-                "que geram alta retenção desde o primeiro segundo."
-            ),
-            llm=MODELO_TEXTO, verbose=True, allow_delegation=False,
-        )
-        humanizador = Agent(
-            role="Editor-Chefe de Oratória e Humanização de Texto",
-            goal="Reescrever o roteiro para soar 100% humano, íntimo, sereno e falado de coração para coração.",
-            backstory=(
-                "Você elimina qualquer frase robótica ou introdução genérica. Você escreve com cadência "
-                "natural de voz humana, criando conexão emocional imediata nos primeiros 5 segundos."
-            ),
-            llm=MODELO_TEXTO, verbose=True, allow_delegation=False,
-        )
-        diretor = Agent(
-            role="Diretor de Fotografia IA e Estrategista de CTR/SEO para YouTube",
-            goal="Transformar o roteiro em um filme visualmente coerente, com ritmo de cortes e uma única metáfora visual.",
-            backstory=(
-                "Você pensa como diretor de fotografia: uma locação, uma paleta, uma metáfora central, "
-                "e um arco visual que acompanha a emoção da narração. Você escreve prompts em inglês "
-                "com enquadramento, elemento em movimento e movimento de câmera."
-            ),
-            llm=MODELO_TEXTO, verbose=True, allow_delegation=False,
-        )
+def executar_pipeline() -> None:
+    """Executa uma produção completa; o lock impede execuções simultâneas."""
+    logger.info("========== INÍCIO DA PRODUÇÃO ==========")
+    try:
+        with FileLock(str(LOCK_PATH), timeout=1):
+            logger.info("Autenticando nas APIs Google/YouTube.")
+            youtube, credenciais = studio.autenticar_google()
 
-        t_roteiro = Task(
-            description=(
-                f"Vídeos já publicados no canal (NÃO repita estes temas):\n- {historico_str}\n\n"
-                f"Dados reais de audiência:\n{relatorio_analytics}\n\n"
-                "Escolha um tema inédito e profundo envolvendo inspiração diária, sabedoria bíblica "
-                "ou psicologia emocional com base bíblica.\n"
-                "Escreva um roteiro narrado de 280 a 330 palavras (cerca de 2 minutos e meio), com
+            ultimos, analytics_info = studio.obter_inteligencia_canal(
+                youtube, credenciais
+            )
+            roteiro = gerar_roteiro_validado(ultimos, analytics_info)
+
+            logger.info("Renderizando vídeo.")
+            video_mp4, client_ai = studio.montar_video(roteiro, credenciais)
+            validar_video(video_mp4)
+
+            logger.info("Criando thumbnail.")
+            thumbnail = studio.criar_thumbnail_personalizada(client_ai, roteiro)
+            validar_thumbnail(thumbnail)
+
+            logger.info("Publicando no YouTube (privacidade: %s).", YOUTUBE_PRIVACY_STATUS)
+            # O upload é tentado uma única vez para evitar duplicar vídeos caso
+            # a conexão caia depois que o YouTube já tenha recebido o arquivo.
+            studio.publicar_no_youtube(
+                youtube, video_mp4, roteiro, thumbnail
+            )
+            logger.info("========== PRODUÇÃO CONCLUÍDA ==========")
+
+    except Timeout:
+        logger.warning("Outra produção já está em andamento; execução ignorada.")
+    except Exception:
+        logger.exception("Falha na produção. O agendador continuará ativo e tentará no próximo ciclo.")
+
+
+def iniciar_agendador() -> None:
+    """Agenda uma execução a cada 12h e persiste o agendamento em SQLite."""
+    jobstores = {
+        "default": SQLAlchemyJobStore(url=f"sqlite:///{DB_PATH.as_posix()}")
+    }
+    scheduler = BlockingScheduler(
+        jobstores=jobstores,
+        timezone=os.getenv("TIMEZONE", "America/Sao_Paulo"),
+    )
+
+    if scheduler.get_job("producao_12h") is None:
+        scheduler.add_job(
+            executar_pipeline,
+            trigger=IntervalTrigger(hours=INTERVAL_HOURS),
+            id="producao_12h",
+            name=f"Produção automática a cada {INTERVAL_HOURS} horas",
+            max_instances=1,
+            coalesce=True,
+            misfire_grace_time=None,
+            replace_existing=False,
+        )
+        logger.info("Primeira execução agendada para agora.")
+        # Executa imediatamente na primeira instalação.
+        scheduler.add_job(
+            executar_pipeline,
+            trigger="date",
+            run_date=datetime.now(),
+            id="producao_inicial",
+            name="Primeira produção",
+            replace_existing=True,
+        )
+    else:
+        logger.info("Agendamento existente recuperado do banco SQLite.")
+
+    logger.info(
+        "Agendador iniciado. Intervalo: %s horas. Fuso: %s.",
+        INTERVAL_HOURS, os.getenv("TIMEZONE", "America/Sao_Paulo")
+    )
+    scheduler.start()
+
+
+if __name__ == "__main__":
+    iniciar_agendador()
+'''
+(work / "automacao_12h.py").write_text(runner, encoding="utf-8")
+
+requirements = """# Python 3.10+
+requests>=2.31
+edge-tts>=6.1
+python-dotenv>=1.0
+Pillow>=10.0
+google-genai
+crewai
+google-auth
+google-auth-oauthlib
+google-api-python-client
+google-api-python-client-stubs
+moviepy>=2.0
+imageio-ffmpeg
+APScheduler>=3.10,<4
+SQLAlchemy>=2.0
+filelock>=3.13
+"""
+(work / "requirements.txt").write_text(requirements, encoding="utf-8")
+
+env_example = """# Chave da Gemini API (necessária para o cliente genai)
+GEMINI_API_KEY=COLOQUE_SUA_CHAVE_AQUI
+
+# Modelo usado pelo CrewAI (confira o modelo habilitado na sua conta)
+MODEL=gemini/gemini-3.5-flash-lite
+
+# Modelos de geração visual. Mantenha somente IDs disponíveis no seu projeto Google.
+MODELO_VEO=veo-2.0-generate-001
+MODELO_IMAGEN=imagen-3.0-generate-002
+MODELO_GEMINI_IMG=gemini-3.1-flash-image-preview
+
+# Produção automática
+INTERVAL_HOURS=12
+TIMEZONE=America/Sao_Paulo
+MAX_TENTATIVAS_ROTEIRO=2
+MAX_CENAS_VEO=10
+MIN_DURACAO_SEGUNDOS=60
+MAX_DURACAO_SEGUNDOS=240
+
+# public publica diretamente; use unlisted para validar os primeiros testes
+YOUTUBE_PRIVACY_STATUS=public
+"""
+(work / ".env.example").write_text(env_example, encoding="utf-8")
+
+readme = """# Mentes Inspiradoras Studio 4.0 — produção automática a cada 12 horas
+
+Esta versão reaproveita o motor de produção original e adiciona:
+- agendamento persistente em SQLite;
+- primeira execução automática na instalação;
+- execução recorrente a cada 12 horas;
+- bloqueio contra duas produções simultâneas;
+- logs rotativos;
+- validação do roteiro (10 cenas, tamanho, prompts repetidos);
+- validação do MP4 (áudio, vídeo, resolução e duração);
+- validação da thumbnail (1280x720);
+- nova tentativa quando o roteiro não passa na validação;
+- declaração de conteúdo sintético na publicação do YouTube;
+- privacidade configurável por variável de ambiente.
+
+## 1. Estrutura
+
+Mantenha estes arquivos na mesma pasta:
+
+- `automacao_12h.py`
+- `studio_base.py`
+- `requirements.txt`
+- `.env` (criado a partir de `.env.example`)
+- `client_secrets.json` (OAuth Desktop do Google, não incluído)
+- `token.json` (gerado no primeiro login, não incluído)
+
+## 2. Instalação no Windows
+
+Instale Python 3.10 ou superior e FFmpeg (incluindo `ffmpeg` e `ffprobe` no PATH).
+
+Abra o terminal nesta pasta e execute:
+
+```powershell
+py -m venv .venv
+.\\.venv\\Scripts\\Activate.ps1
+python -m pip install --upgrade pip
+pip install -r requirements.txt
+copy .env.example .env
+```
+
+Edite `.env` e coloque sua `GEMINI_API_KEY`.
+
+No Google Cloud:
+1. Ative YouTube Data API v3 e YouTube Analytics API.
+2. Configure OAuth 2.0 como aplicativo Desktop.
+3. Baixe o JSON OAuth e salve como `client_secrets.json`.
+4. Garanta que a conta Google autenticada seja a do canal correto.
+
+Na primeira execução, o navegador será aberto para autorizar o canal. Depois, o token será reutilizado.
+
+## 3. Executar
+
+```powershell
+python automacao_12h.py
+```
+
+Na primeira instalação, o programa inicia uma produção imediatamente e agenda as próximas para cada 12 horas. Mantenha o computador ligado, conectado à internet e o processo aberto.
+
+Para iniciar automaticamente com o Windows, crie uma tarefa no Agendador de Tarefas do Windows:
+- Disparador: ao iniciar sessão ou ao iniciar o computador;
+- Ação: iniciar `CAMINHO\\DA\\PASTA\\.venv\\Scripts\\python.exe`;
+- Argumento: `CAMINHO\\DA\\PASTA\\automacao_12h.py`;
+- Iniciar em: a pasta do projeto;
+- Marque para reiniciar em caso de falha.
+
+O SQLite preserva o agendamento entre reinicializações. O bloqueio impede execuções simultâneas.
+
+## 4. Publicação e segurança
+
+`YOUTUBE_PRIVACY_STATUS=public` publica diretamente. Para testar sem expor vídeos, altere para `unlisted` ou `private`.
+
+O código marca `containsSyntheticMedia=True` porque utiliza conteúdo audiovisual gerado por IA. Confira também as regras atuais do YouTube para divulgação de conteúdo sintético/alterado.
+
+Não compartilhe `.env`, `client_secrets.json`, `token.json`, `scheduler.sqlite` ou logs com tokens. Não coloque esses arquivos em repositórios públicos.
+
+## 5. Limites importantes
+
+- O programa não consegue garantir viralização nem qualidade artística perfeita. As verificações automáticas detectam problemas técnicos e sinais simples de roteiro repetitivo, mas não substituem uma avaliação humana.
+- A produção a cada 12 horas pode gerar custos relevantes de Gemini, Veo, Imagen e Text-to-Speech. Configure limites e alertas de faturamento no Google Cloud/AI Studio.
+- O Veo pode falhar ou ter limites de disponibilidade; confira se os IDs de modelo definidos no `.env` continuam habilitados na sua conta.
+- A primeira autenticação OAuth exige intervenção humana. Depois disso, a execução é automática enquanto o token continuar válido e renovável.
+- Se a máquina ficar desligada, nenhuma produção ocorre enquanto estiver desligada. Use um servidor/VM sempre ligado para disponibilidade contínua.
+- O upload é tentado uma vez por ciclo para reduzir o risco de duplicidade quando a conexão cai após o YouTube receber o vídeo.
+
+## 6. Diagnóstico
+
+Consulte `logs/studio.log`. O agendador usa `scheduler.sqlite`; não apague esse arquivo enquanto o serviço estiver rodando.
+"""
+(work / "README.md").write_text(readme, encoding="utf-8")
+
+# Small Windows launcher for manual startup/testing.
+bat = r"""@echo off
+cd /d "%~dp0"
+if not exist ".venv\Scripts\python.exe" (
+  echo Ambiente virtual nao encontrado. Consulte README.md.
+  pause
+  exit /b 1
+)
+".venv\Scripts\python.exe" "automacao_12h.py"
+pause
+"""
+(work / "iniciar_windows.bat").write_text(bat, encoding="utf-8")
+
+# Compile-check the generated Python modules.
+import py_compile
+py_compile.compile(str(work / "studio_base.py"), doraise=True)
+py_compile.compile(str(work / "automacao_12h.py"), doraise=True)
+
+zip_path = Path("/mnt/data/Mentes_Inspiradoras_Studio_4_0.zip")
+with zipfile.ZipFile(zip_path, "w", zipfile.ZIP_DEFLATED) as zf:
+    for p in work.iterdir():
+        zf.write(p, arcname=f"Mentes_Inspiradoras_Studio_4_0/{p.name}")
+
+print("Pacote criado e arquivos Python passaram na verificação de sintaxe.")
+print(f"ZIP: {zip_path}")
+print("Arquivos:", ", ".join(p.name for p in work.iterdir()))
