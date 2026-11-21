@@ -1,5 +1,25 @@
 #!/usr/bin/env python3
 # -*- coding: utf-8 -*-
+"""
+Estúdio autônomo de vídeos para YouTube (v5).
+
+Mudanças principais em relação à v4:
+  - Planos visuais curtos (3 a 5 s) em vez de uma imagem por 12 s.
+  - Guia de estilo único injetado em todos os prompts + arco visual (tenso -> sereno).
+  - Crossfade entre planos, grão de filme, vinheta e color grading único no final.
+  - Legendas sincronizadas com a voz (edge-tts WordBoundary) e palavra-chave em dourado.
+  - Fallback melhor: sem foto aleatória; reaproveita planos do próprio vídeo.
+  - Música com ducking (abaixa quando a voz fala), ambiente opcional e loudnorm.
+  - Capa: 3 variações, escolhida por um juiz Gemini (ou por contraste local).
+  - Circuit breaker por gerador, geração em paralelo e relatório de qual gerador foi usado.
+  - Execução autônoma: --loop (a cada 12 h) ou via GitHub Actions (veja video_12h.yml).
+
+Uso:
+  python gerar_video_youtube.py            # roda um ciclo e sai
+  python gerar_video_youtube.py --loop     # roda a cada 12 horas, sem parar
+  python gerar_video_youtube.py --teste    # gera tudo, mas NÃO publica
+"""
+
 import os
 import re
 import sys
@@ -78,10 +98,18 @@ def _env_float(nome, padrao):
 
 MODELO_TEXTO = os.getenv("MODEL", "gemini/gemini-3.5-flash-lite")
 MODELO_OMNI = os.getenv("MODELO_OMNI", "gemini-omni-1.2-flash")
-MODELO_VEO = os.getenv("MODELO_VEO", "veo-2.0-generate-001")
-MODELO_IMAGEN = os.getenv("MODELO_IMAGEN", "imagen-3.0-generate-002")
-MODELO_GEMINI_IMG = os.getenv("MODELO_GEMINI_IMG", "gemini-3.1-flash-image-preview")
 MODELO_JUIZ = os.getenv("MODELO_JUIZ", "gemini-2.5-flash")
+
+# Modelos visuais: se a variável de ambiente existir, ela manda. Se não, o script
+# descobre sozinho o melhor modelo disponível para a sua chave (configurar_modelos).
+_FIXO = {
+    "imagen": bool(os.getenv("MODELO_IMAGEN")),
+    "veo": bool(os.getenv("MODELO_VEO")),
+    "gemini_img": bool(os.getenv("MODELO_GEMINI_IMG")),
+}
+MODELO_IMAGEN = os.getenv("MODELO_IMAGEN", "imagen-4.0-generate-001")
+MODELO_VEO = os.getenv("MODELO_VEO", "veo-3.0-fast-generate-001")
+MODELO_GEMINI_IMG = os.getenv("MODELO_GEMINI_IMG", "gemini-2.5-flash-image")
 
 LARGURA, ALTURA, FPS = 1920, 1080, 24
 
@@ -126,6 +154,108 @@ VARIANTES_KB = ["zoom_in", "pan_dir", "zoom_out", "pan_esq", "tilt_cima"]
 
 def log(msg):
     print(f"[{datetime.now().strftime('%H:%M:%S')}] {msg}", flush=True)
+
+
+# --------------------------------------------------------------------------
+# Diagnóstico de API e descoberta automática de modelos
+# --------------------------------------------------------------------------
+
+ERROS_API = Counter()
+
+
+def _registrar_erro(e):
+    """Classifica o erro da API para o diagnóstico final."""
+    s = str(e)
+    if "429" in s or "RESOURCE_EXHAUSTED" in s:
+        ERROS_API["429"] += 1
+    elif "404" in s or "NOT_FOUND" in s:
+        ERROS_API["404"] += 1
+    elif "403" in s or "PERMISSION_DENIED" in s:
+        ERROS_API["403"] += 1
+    elif "400" in s or "INVALID_ARGUMENT" in s:
+        ERROS_API["400"] += 1
+    else:
+        ERROS_API["outro"] += 1
+
+
+def dica_de_erros():
+    dicas = []
+    if ERROS_API["429"]:
+        dicas.append("429 = sem cota: ative o faturamento no projeto da chave (Google AI Studio) ou espere a cota renovar.")
+    if ERROS_API["404"]:
+        dicas.append("404 = modelo inexistente para esta chave: veja a lista 'Modelos visuais disponíveis' no início do log "
+                     "e ajuste MODELO_IMAGEN, MODELO_VEO ou MODELO_GEMINI_IMG.")
+    if ERROS_API["403"]:
+        dicas.append("403 = chave sem permissão ou região sem acesso a esses modelos.")
+    if ERROS_API["400"]:
+        dicas.append("400 = parâmetro recusado pelo modelo (veja a mensagem acima no log).")
+    return " ".join(dicas) or "Veja as mensagens de erro acima no log."
+
+
+def _versao(nome):
+    m = re.search(r"(\d+(?:\.\d+)*)", nome)
+    return tuple(int(x) for x in m.group(1).split(".")) if m else (0,)
+
+
+def _melhor(nomes, preferir=(), evitar=()):
+    """Escolhe o nome com maior versão, favorecendo/evitando certas palavras."""
+    def chave(n):
+        baixo = n.lower()
+        return (-sum(p in baixo for p in preferir), sum(e in baixo for e in evitar),
+                tuple(-x for x in _versao(n)))
+    return sorted(nomes, key=chave)[0]
+
+
+def configurar_modelos(client):
+    """Descobre quais modelos a chave realmente enxerga e escolhe os melhores automaticamente."""
+    global MODELO_IMAGEN, MODELO_VEO, MODELO_GEMINI_IMG, MAX_CLIPES_OMNI, MAX_CLIPES_VEO
+    MAX_CLIPES_OMNI = _env_int("MAX_CLIPES_OMNI", 2)  # restaura o orçamento a cada ciclo (modo --loop)
+    MAX_CLIPES_VEO = _env_int("MAX_CLIPES_VEO", 6)
+    try:
+        disp = {}
+        for m in client.models.list():
+            disp[str(m.name).replace("models/", "")] = list(getattr(m, "supported_actions", None) or [])
+    except Exception as e:
+        log(f"Aviso: não consegui listar os modelos da chave ({str(e)[:140]}); usando os nomes padrão.")
+        return
+    if not disp:
+        log("Aviso: a lista de modelos veio vazia; usando os nomes padrão.")
+        return
+
+    def com(acao, filtro):
+        return [n for n, a in disp.items() if acao in a and filtro(n.lower())]
+
+    imagens = com("predict", lambda n: "imagen" in n)
+    videos = com("predictLongRunning", lambda n: "veo" in n)
+    gemini_imgs = com("generateContent", lambda n: "image" in n and "imagen" not in n)
+
+    log("Modelos visuais disponíveis nesta chave:")
+    log(f"  Imagen: {imagens or 'nenhum'}")
+    log(f"  Veo: {videos or 'nenhum'}")
+    log(f"  Gemini Image: {gemini_imgs or 'nenhum'}")
+
+    if not _FIXO["imagen"]:
+        MODELO_IMAGEN = _melhor(imagens, evitar=("ultra", "fast")) if imagens else None
+    if not _FIXO["veo"]:
+        if videos:
+            MODELO_VEO = _melhor(videos, preferir=("fast",))
+        else:
+            MAX_CLIPES_VEO = 0
+    if not _FIXO["gemini_img"]:
+        MODELO_GEMINI_IMG = _melhor(gemini_imgs, preferir=("flash",)) if gemini_imgs else None
+    if MODELO_OMNI not in disp:
+        log(f"  Modelo Omni '{MODELO_OMNI}' não existe nesta chave; desativado.")
+        MAX_CLIPES_OMNI = 0
+
+    log(
+        f"Modelos escolhidos: Imagen={MODELO_IMAGEN} | Gemini Image={MODELO_GEMINI_IMG} | "
+        f"Veo={MODELO_VEO if MAX_CLIPES_VEO else 'desativado'} | Omni={MODELO_OMNI if MAX_CLIPES_OMNI else 'desativado'}"
+    )
+    if not MODELO_IMAGEN and not MODELO_GEMINI_IMG:
+        raise RuntimeError(
+            "Nenhum modelo de geração de imagem está disponível para esta chave. "
+            "Ative o faturamento no projeto da chave no Google AI Studio ou use outra chave."
+        )
 
 
 # --------------------------------------------------------------------------
@@ -685,15 +815,23 @@ def _salvar_video_de_operacao(client, operacao, caminho_mp4):
 def gerar_video_ia(client, modelo, prompt, caminho_mp4, max_polls=48):
     """Gera um clipe curto via Veo/Omni. Retorna True se salvou o arquivo."""
     operacao = None
-    base = {"aspect_ratio": "16:9", "person_generation": "dont_allow"}
-    for kwargs in ({**base, "duration_seconds": VEO_DURACAO}, base):
+    # Tenta do mais específico ao mais simples: cada versão do Veo aceita parâmetros diferentes
+    variantes = (
+        {"aspect_ratio": "16:9", "person_generation": "dont_allow", "duration_seconds": VEO_DURACAO},
+        {"aspect_ratio": "16:9", "person_generation": "dont_allow"},
+        {"aspect_ratio": "16:9"},
+    )
+    for kwargs in variantes:
         try:
             operacao = client.models.generate_videos(
                 model=modelo, prompt=prompt, config=types.GenerateVideosConfig(**kwargs)
             )
             break
         except Exception as e:
+            _registrar_erro(e)
             log(f"  -> {modelo}: falha ao iniciar ({str(e)[:160]})")
+            if "404" in str(e) or "429" in str(e) or "RESOURCE_EXHAUSTED" in str(e):
+                break  # trocar parâmetros não resolve modelo inexistente nem falta de cota
     if operacao is None:
         return False
     try:
@@ -707,6 +845,7 @@ def gerar_video_ia(client, modelo, prompt, caminho_mp4, max_polls=48):
             return True
         log(f"  -> {modelo}: sem arquivo final (timeout ou bloqueio de segurança).")
     except Exception as e:
+        _registrar_erro(e)
         log(f"  -> {modelo}: erro no polling ({str(e)[:160]})")
     return False
 
@@ -718,6 +857,8 @@ def _salvar_imagem(img, caminho, largura, altura):
 
 
 def _imagen3(client, prompt, caminho, largura, altura):
+    if not MODELO_IMAGEN:
+        return False
     for tentativa in range(2):
         try:
             resp = client.models.generate_images(
@@ -734,13 +875,18 @@ def _imagen3(client, prompt, caminho, largura, altura):
             log("  -> Imagen 3 não devolveu imagem (provável filtro de segurança).")
             return False
         except Exception as e:
-            log(f"  -> Imagen 3 falhou ({str(e)[:140]})")
+            _registrar_erro(e)
+            log(f"  -> Imagen ({MODELO_IMAGEN}) falhou ({str(e)[:140]})")
+            if "404" in str(e) or "NOT_FOUND" in str(e):
+                return False  # repetir não adianta
             if tentativa == 0:
                 time.sleep(6)
     return False
 
 
 def _gemini_imagem(client, prompt, caminho, largura, altura):
+    if not MODELO_GEMINI_IMG:
+        return False
     try:
         resp = client.models.generate_content(
             model=MODELO_GEMINI_IMG,
@@ -752,7 +898,8 @@ def _gemini_imagem(client, prompt, caminho, largura, altura):
                 _salvar_imagem(Image.open(BytesIO(part.inline_data.data)), caminho, largura, altura)
                 return True
     except Exception as e:
-        log(f"  -> Gemini Image falhou ({str(e)[:140]})")
+        _registrar_erro(e)
+        log(f"  -> Gemini Image ({MODELO_GEMINI_IMG}) falhou ({str(e)[:140]})")
     return False
 
 
@@ -780,8 +927,8 @@ def produzir_visuais(client, planos, guia):
     geradores = {
         "omni": Gerador("omni", MAX_CLIPES_OMNI, 3),
         "veo": Gerador("veo", MAX_CLIPES_VEO, 3),
-        "imagen": Gerador("imagen", 10 ** 6, 4),
-        "gemini_img": Gerador("gemini_img", 10 ** 6, 4),
+        "imagen": Gerador("imagen", 10 ** 6 if MODELO_IMAGEN else 0, 4),
+        "gemini_img": Gerador("gemini_img", 10 ** 6 if MODELO_GEMINI_IMG else 0, 4),
     }
 
     def tarefa(plano):
@@ -822,7 +969,7 @@ def produzir_visuais(client, planos, guia):
     if len(geradas) < max(1, len(planos) // 2):
         raise RuntimeError(
             f"Só {len(geradas)} de {len(planos)} planos foram gerados por IA. "
-            "Abortando para não publicar um vídeo ruim (verifique chave de API, cotas e nomes de modelos)."
+            "Abortando para não publicar um vídeo ruim. " + dica_de_erros()
         )
 
     for p in planos:
@@ -1152,9 +1299,8 @@ def masterizar(video_bruto, narracao, trilha, ambiente, saida, duracao, grade):
 # Montagem do vídeo
 # --------------------------------------------------------------------------
 
-def montar_video(dados, creds, arquivo_saida="video_diario.mp4"):
+def montar_video(dados, creds, client, arquivo_saida="video_diario.mp4"):
     os.makedirs(PASTA_TEMP, exist_ok=True)
-    client = genai.Client()
     guia = dados["guia_estilo"]
 
     # 1) Narração e tempos
@@ -1461,11 +1607,16 @@ def executar_ciclo(publicar=True):
     verificar_ambiente()
     shutil.rmtree(PASTA_TEMP, ignore_errors=True)
     os.makedirs(PASTA_TEMP, exist_ok=True)
+    ERROS_API.clear()
+
+    # Descobre os modelos ANTES de gastar tempo com roteiro e narração
+    client = genai.Client()
+    configurar_modelos(client)
 
     yt, credenciais = autenticar_google()
     ultimos, analytics_info = obter_inteligencia_canal(yt, credenciais)
     roteiro = criar_roteiro_humanizado(ultimos, analytics_info)
-    video_mp4, client_ai = montar_video(roteiro, credenciais)
+    video_mp4, client_ai = montar_video(roteiro, credenciais, client)
     capa_jpg = criar_thumbnail_personalizada(client_ai, roteiro)
 
     if publicar:
