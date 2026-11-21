@@ -1,25 +1,5 @@
 #!/usr/bin/env python3
 # -*- coding: utf-8 -*-
-"""
-Estúdio autônomo de vídeos para YouTube (v5).
-
-Mudanças principais em relação à v4:
-  - Planos visuais curtos (3 a 5 s) em vez de uma imagem por 12 s.
-  - Guia de estilo único injetado em todos os prompts + arco visual (tenso -> sereno).
-  - Crossfade entre planos, grão de filme, vinheta e color grading único no final.
-  - Legendas sincronizadas com a voz (edge-tts WordBoundary) e palavra-chave em dourado.
-  - Fallback melhor: sem foto aleatória; reaproveita planos do próprio vídeo.
-  - Música com ducking (abaixa quando a voz fala), ambiente opcional e loudnorm.
-  - Capa: 3 variações, escolhida por um juiz Gemini (ou por contraste local).
-  - Circuit breaker por gerador, geração em paralelo e relatório de qual gerador foi usado.
-  - Execução autônoma: --loop (a cada 12 h) ou via GitHub Actions (veja video_12h.yml).
-
-Uso:
-  python gerar_video_youtube.py            # roda um ciclo e sai
-  python gerar_video_youtube.py --loop     # roda a cada 12 horas, sem parar
-  python gerar_video_youtube.py --teste    # gera tudo, mas NÃO publica
-"""
-
 import os
 import re
 import sys
