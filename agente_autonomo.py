@@ -17,7 +17,7 @@ from PIL import Image, ImageDraw, ImageFont
 BASE = Path(__file__).resolve().parent
 SAIDA = BASE / "saida"
 VOZ = "pt-BR-AntonioNeural"
-PRIVACIDADE = os.getenv("PRIVACIDADE", "private")  # troque para "public" após testar
+PRIVACIDADE = "public"
 LARGURA, ALTURA = 1080, 1920
 
 # (referência, versículo, reflexão, cor de cima, cor de baixo)
@@ -118,7 +118,12 @@ def publicar(video, ref, verso, reflexao):
     resposta = None
     while resposta is None:
         _, resposta = envio.next_chunk(num_retries=3)
-    print(f"Publicado ({PRIVACIDADE}): https://youtu.be/{resposta['id']}")
+
+    link = f"https://youtu.be/{resposta['id']}"
+    situacao = resposta.get("status", {}).get("privacyStatus")
+    if situacao != "public":
+        raise RuntimeError(f"Vídeo enviado, mas não ficou público (status: {situacao}): {link}")
+    print(f"Publicado no canal: {link}")
 
 
 def main():
