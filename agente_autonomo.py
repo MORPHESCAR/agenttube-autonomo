@@ -1,9 +1,7 @@
-"""Publica no YouTube um Short (vertical) e um vídeo completo (horizontal).
+"""Publica no YouTube o vídeo completo do dia, lido do mensagens.json.
 
-python agente_autonomo.py             Short e vídeo completo
-python agente_autonomo.py --short     só o Short
-python agente_autonomo.py --completo  só o vídeo completo (usa mensagens.json)
-Acrescente --teste para gerar sem publicar.
+python agente_autonomo.py          gera e publica
+python agente_autonomo.py --teste  só gera o vídeo
 """
 import asyncio
 import json
@@ -22,38 +20,6 @@ BASE = Path(__file__).resolve().parent
 SAIDA = BASE / "saida"
 VOZ = "pt-BR-AntonioNeural"
 PRIVACIDADE = "public"
-LARGURA, ALTURA = 1080, 1920
-
-# (referência, versículo, reflexão, cor de cima, cor de baixo)
-TEMAS = [
-    ("Salmos 23:1", "O Senhor é o meu pastor; nada me faltará.",
-     "Quem é cuidado pelo Pastor não precisa caminhar com medo. Em que área você precisa confiar nele hoje?",
-     (14, 40, 65), (40, 110, 100)),
-    ("Salmos 46:1", "Deus é o nosso refúgio e fortaleza, socorro bem presente na angústia.",
-     "A angústia pode chegar, mas você não está sozinho. Corra para Deus antes de correr para o desespero.",
-     (35, 20, 60), (120, 60, 90)),
-    ("Salmos 37:5", "Entrega o teu caminho ao Senhor; confia nele, e ele tudo fará.",
-     "Entregar é soltar o controle. O que você ainda está segurando sozinho?",
-     (60, 30, 20), (160, 100, 40)),
-    ("Provérbios 3:5", "Confia no Senhor de todo o teu coração e não te estribes no teu próprio entendimento.",
-     "Nem tudo vai fazer sentido agora. Confie assim mesmo e dê o próximo passo.",
-     (10, 30, 50), (60, 80, 140)),
-    ("Josué 1:9", "Esforça-te e tem bom ânimo; não pasmes, nem te espantes, porque o Senhor, teu Deus, é contigo, por onde quer que andares.",
-     "Coragem não é ausência de medo. É avançar sabendo quem vai com você.",
-     (20, 45, 30), (110, 130, 50)),
-    ("Mateus 11:28", "Vinde a mim, todos os que estais cansados e oprimidos, e eu vos aliviarei.",
-     "Jesus não pede que você se arrume antes. Ele convida você do jeito que está, cansado.",
-     (25, 25, 55), (90, 90, 130)),
-    ("Filipenses 4:13", "Posso todas as coisas em Cristo que me fortalece.",
-     "Paulo escreveu isso aprendendo a viver na fartura e na falta. A força de Cristo sustenta você nos dois.",
-     (55, 15, 25), (150, 70, 50)),
-]
-
-
-def escolher_tema():
-    # muda a cada 12 horas, sem precisar guardar estado entre execuções
-    periodo = int(datetime.now(timezone.utc).timestamp() // (12 * 3600))
-    return TEMAS[periodo % len(TEMAS)]
 
 
 def fonte(tamanho):
@@ -64,33 +30,8 @@ def fonte(tamanho):
     raise FileNotFoundError("Fonte não encontrada (instale fonts-dejavu-core).")
 
 
-def criar_imagem(ref, verso, cor1, cor2, destino):
-    faixa = Image.new("RGB", (1, ALTURA))
-    for y in range(ALTURA):
-        t = y / (ALTURA - 1)
-        faixa.putpixel((0, y), tuple(int(a + (b - a) * t) for a, b in zip(cor1, cor2)))
-    img = faixa.resize((LARGURA, ALTURA))
-    d = ImageDraw.Draw(img)
-    texto = textwrap.fill(f"“{verso}”", width=24)
-    centro = (LARGURA / 2, ALTURA / 2 - 80)
-    d.multiline_text(centro, texto, font=fonte(62), fill="white", anchor="mm",
-                     align="center", spacing=24, stroke_width=2, stroke_fill="black")
-    base = d.multiline_textbbox(centro, texto, font=fonte(62), anchor="mm", spacing=24)[3]
-    d.text((LARGURA / 2, base + 100), ref, font=fonte(46), fill=(255, 215, 120), anchor="mm")
-    img.save(destino)
-
-
 async def narrar(texto, destino):
     await edge_tts.Communicate(texto, VOZ, rate="-5%").save(str(destino))
-
-
-def renderizar(imagem, audio, destino):
-    zoom = ("scale=2160:3840,zoompan=z='min(zoom+0.0003,1.15)':d=1:"
-            "x='iw/2-(iw/zoom/2)':y='ih/2-(ih/zoom/2)':s=1080x1920:fps=30,format=yuv420p")
-    subprocess.run(["ffmpeg", "-y", "-loglevel", "error", "-loop", "1", "-framerate", "30",
-                    "-i", str(imagem), "-i", str(audio), "-vf", zoom,
-                    "-c:v", "libx264", "-preset", "veryfast", "-c:a", "aac",
-                    "-shortest", str(destino)], check=True)
 
 
 def publicar(video, titulo, descricao):
@@ -160,17 +101,6 @@ def criar_tela(texto, rodape, destino):
     img.save(destino)
 
 
-def gerar_short(teste):
-    ref, verso, reflexao, cor1, cor2 = escolher_tema()
-    imagem, audio, video = SAIDA / "fundo.png", SAIDA / "voz.mp3", SAIDA / "short.mp4"
-    print(f"Short: {ref}")
-    criar_imagem(ref, verso, cor1, cor2, imagem)
-    asyncio.run(narrar(f"{verso} {ref.replace(':', ', versículo ')}. {reflexao}", audio))
-    renderizar(imagem, audio, video)
-    if not teste:
-        publicar(video, f"{ref} | Palavra para hoje #Shorts", f"{verso} ({ref})\n\n{reflexao}")
-
-
 def gerar_completo(teste):
     m = mensagem_de_hoje()
     print(f"Vídeo completo: {m['titulo']}")
@@ -198,12 +128,7 @@ def gerar_completo(teste):
 
 def main():
     SAIDA.mkdir(exist_ok=True)
-    teste = "--teste" in sys.argv
-    so_short, so_completo = "--short" in sys.argv, "--completo" in sys.argv
-    if not so_completo:
-        gerar_short(teste)
-    if not so_short:
-        gerar_completo(teste)
+    gerar_completo("--teste" in sys.argv)
 
 
 if __name__ == "__main__":
