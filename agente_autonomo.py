@@ -1,10 +1,9 @@
-"""Publica no YouTube o vídeo completo do dia, lido do mensagens.json.
+"""Publica no YouTube o vídeo completo do dia (lista MENSAGENS).
 
 python agente_autonomo.py          gera e publica
 python agente_autonomo.py --teste  só gera o vídeo
 """
 import asyncio
-import json
 import os
 import re
 import subprocess
@@ -20,6 +19,22 @@ BASE = Path(__file__).resolve().parent
 SAIDA = BASE / "saida"
 VOZ = "pt-BR-AntonioNeural"
 PRIVACIDADE = "public"
+
+# Uma mensagem por data. Para novos dias, copie o bloco { ... }, e separe com vírgula.
+MENSAGENS = [
+    {
+        "data": "2026-11-25",
+        "titulo": "Salmo 23: quem cuida de você",
+        "referencia": "Salmos 23",
+        "paragrafos": [
+            "O Senhor é o meu pastor; nada me faltará. É assim que Davi começa o Salmo 23, e ele sabia do que estava falando, porque antes de ser rei cuidou de ovelhas.",
+            "Ovelha não se guia sozinha. Ela precisa de alguém que conheça o caminho, que saiba onde há pasto e água. Davi olha para a própria vida e reconhece que também precisa ser conduzido.",
+            "Repare que o salmo não promete uma estrada sem vale. Davi fala do vale da sombra da morte. O que muda é a companhia: ele diz que não temerá mal algum, porque o Senhor está com ele.",
+            "Talvez você esteja atravessando um vale agora. Pode ser uma conta que não fecha, um diagnóstico, uma briga dentro de casa. Onde você tem procurado direção?",
+            "Hoje, antes de dormir, converse com o seu Pastor. Conte a ele o que está pesando. E descanse sabendo que você não caminha sozinho.",
+        ],
+    },
+]
 
 
 def fonte(tamanho):
@@ -72,11 +87,10 @@ def publicar(video, titulo, descricao):
 
 def mensagem_de_hoje():
     hoje = datetime.now(timezone(timedelta(hours=-3))).date().isoformat()  # Brasília
-    mensagens = json.loads((BASE / "mensagens.json").read_text(encoding="utf-8-sig"))
-    for m in mensagens:
+    for m in MENSAGENS:
         if m["data"] == hoje:
             return m
-    raise RuntimeError(f"Não há mensagem com a data {hoje} no mensagens.json.")
+    raise RuntimeError(f"Não há mensagem com a data {hoje} na lista MENSAGENS.")
 
 
 def dividir(texto, limite=220):
