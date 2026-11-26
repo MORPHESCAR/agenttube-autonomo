@@ -2,12 +2,17 @@ name: Publicar Video Diario
 
 on:
   schedule:
-    - cron: '0 13 * * *' # Roda todo dia às 10:00 da manhã (Horário de Brasília)
-  workflow_dispatch:      # Permite disparar manualmente com 1 clique
+    - cron: '0 1,13 * * *' # 22:00 e 10:00 no horário de Brasília
+  workflow_dispatch:       # Permite disparar manualmente com 1 clique
+
+concurrency:
+  group: video-youtube
+  cancel-in-progress: false
 
 jobs:
   produzir-e-postar:
     runs-on: ubuntu-latest
+    timeout-minutes: 30
 
     steps:
       - name: Baixar código
@@ -20,8 +25,8 @@ jobs:
 
       - name: Instalar FFmpeg e bibliotecas
         run: |
-          sudo apt-get update && sudo apt-get install -y ffmpeg
-          pip install crewai[google-genai] google-genai edge-tts moviepy pillow google-api-python-client google-auth-oauthlib python-dotenv
+          sudo apt-get update && sudo apt-get install -y ffmpeg fonts-dejavu-core
+          pip install edge-tts gTTS pillow google-api-python-client google-auth-oauthlib
 
       - name: Restaurar credenciais secretas
         env:
@@ -34,5 +39,8 @@ jobs:
       - name: Executar Agentes Autônomos e Postar
         env:
           GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
-          MODEL: "gemini/gemini-3.5-flash-lite"
         run: python agente_autonomo.py
+
+      - name: Apagar credenciais
+        if: always()
+        run: rm -f token.json client_secrets.json
