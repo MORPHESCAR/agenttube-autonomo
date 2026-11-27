@@ -1,13 +1,17 @@
 """Gera e publica no YouTube um vídeo com uma mensagem nova, sem nenhuma intervenção.
 
-Cada execução cria uma mensagem inédita que une a Bíblia e a psicologia, narra com voz
-neural, monta o vídeo e publica no canal. Agende a cada 12 horas (veja video_12h.yml).
+Cada execução cria uma mensagem inédita que une a Bíblia e a psicologia, escolhe vídeos
+de fundo que representam o tema (Pixabay), narra com voz neural, monta o vídeo e publica
+no canal. Agende a cada 12 horas (veja o workflow).
 
 python agente_autonomo.py          gera e publica
 python agente_autonomo.py --teste  só gera o vídeo
 
 Variáveis de ambiente:
   GEMINI_API_KEY      chave do Gemini (obrigatória)
+  PIXABAY_API_KEY     chave gratuita do Pixabay (vídeos de fundo)
+  PEXELS_API_KEY      opcional: chave do Pexels, usada se o Pixabay não tiver resultado
+                      (sem nenhuma das duas, o fundo fica estático)
   GOOGLE_TOKEN_JSON   conteúdo do token.json do YouTube (ou um token.json ao lado do script)
   MODELO_TEXTO        opcional, força um modelo de texto específico
 """
@@ -21,6 +25,7 @@ import subprocess
 import sys
 import textwrap
 import time
+import urllib.parse
 import urllib.request
 from datetime import datetime
 from pathlib import Path
@@ -32,6 +37,7 @@ BASE = Path(__file__).resolve().parent
 SAIDA = BASE / "saida"
 VOZ = "pt-BR-AntonioNeural"
 PRIVACIDADE = "public"
+UA = "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120 Safari/537.36"
 
 # Temas sorteados a cada execução para manter a variedade (a IA adapta se o tema já foi usado).
 TEMAS = [
@@ -43,6 +49,12 @@ TEMAS = [
     "paciência e espera", "decisões difíceis", "propósito e sentido",
     "ser forte o tempo todo", "pedir ajuda sem se sentir fraco", "esperança quando nada muda",
     "autocobrança e perfeccionismo", "rejeição e abandono", "tristeza que não passa",
+]
+
+# Usadas só se a IA não devolver termos de busca para os vídeos de fundo.
+BUSCAS_PADRAO = [
+    "sunrise over mountains", "calm ocean waves", "sunlight through forest", "clouds moving sky",
+    "rain on window", "candle flame", "foggy road", "wheat field wind",
 ]
 
 
@@ -176,7 +188,8 @@ def _validar_mensagem(m):
     referencia = _limpar(m.get("referencia", ""))
     if not (titulo and referencia and 5 <= len(paragrafos) <= 10):
         raise ValueError("mensagem incompleta")
-    return {"titulo": titulo[:95], "referencia": referencia, "paragrafos": paragrafos}
+    buscas = [_limpar(b) for b in (m.get("buscas") or []) if isinstance(b, str) and _limpar(b)][:12]
+    return {"titulo": titulo[:95], "referencia": referencia, "paragrafos": paragrafos, "buscas": buscas}
 
 
 def _chamar_json(modelo, chave, prompt, temperatura):
@@ -193,7 +206,8 @@ def _chamar_json(modelo, chave, prompt, temperatura):
 FORMATO_JSON = (
     'Responda APENAS com JSON neste formato: {"titulo": "até 70 caracteres, que desperte '
     'curiosidade sem prometer o que o vídeo não entrega", "referencia": "Livro capítulo:versículos", '
-    '"paragrafos": ["...", "..."]}'
+    '"paragrafos": ["...", "..."], "buscas": ["...", "..."]}. O campo "buscas" tem um termo para cada '
+    'parágrafo, na mesma ordem, para procurar vídeos de fundo (veja as regras acima).'
 )
 
 
@@ -227,6 +241,12 @@ def prompt_rascunho(tema, ja_usados):
         "'não só X, mas também Y' e enumerações sempre de três itens.\n"
         "- Não prometa cura, não diga que a fé substitui tratamento e não diagnostique ninguém.\n"
         "- Versículos: só reais. Se não tiver certeza da redação exata, parafraseie sem aspas e cite a referência.\n\n"
+        "Vídeos de fundo (campo \"buscas\"): para CADA parágrafo, escreva um termo de busca em INGLÊS, de 2 a 4 "
+        "palavras, que descreva uma cena de vídeo de arquivo que represente o clima daquele parágrafo, em ordem "
+        "progressiva (do mais tenso ao mais sereno, se a mensagem seguir esse caminho). Prefira cenas concretas "
+        "e bonitas da natureza e do cotidiano, como 'stormy ocean waves', 'rain on window', 'foggy forest path', "
+        "'sunrise over mountains', 'candle flame', 'person walking alone', 'open bible'. Sem nomes de pessoas, "
+        "marcas, texto na tela nem cenas perturbadoras.\n\n"
         "Tamanho: de 6 a 8 parágrafos curtos, de 300 a 400 palavras no total.\n\n"
         f"Já publicados no canal (não repita tema nem passagem):\n{evitar}\n\n" + FORMATO_JSON
     )
@@ -239,7 +259,8 @@ def prompt_humanizar(rascunho):
         "troque qualquer expressão que pareça texto de IA ou frase pronta, e não deixe o texto perfeito demais. "
         "Preserve as ideias, o texto bíblico, a referência e o passo prático. Não invente fatos, estudos, "
         "citações nem versículos. Mantenha: sem travessão, sem listas, sem emojis, sem resumo no final, com "
-        "pelo menos uma pergunta direta ao ouvinte, de 6 a 8 parágrafos curtos.\n\n"
+        "pelo menos uma pergunta direta ao ouvinte, de 6 a 8 parágrafos curtos. Mantenha também o campo "
+        "\"buscas\" com um termo em inglês para cada parágrafo, na mesma ordem dos parágrafos.\n\n"
         f"Rascunho:\n{json.dumps(rascunho, ensure_ascii=False)}\n\n" + FORMATO_JSON
     )
 
@@ -256,7 +277,9 @@ def gerar_mensagem(ja_usados):
                 rascunho = _chamar_json(modelo, chave, prompt_rascunho(tema, ja_usados), 0.9)
                 try:
                     log("Humanizando o texto...")
-                    return _chamar_json(modelo, chave, prompt_humanizar(rascunho), 0.8)
+                    final = _chamar_json(modelo, chave, prompt_humanizar(rascunho), 0.8)
+                    final["buscas"] = final["buscas"] or rascunho["buscas"]
+                    return final
                 except Exception as e:
                     log(f"  -> humanização falhou ({str(e)[:100]}); usando o rascunho.")
                     return rascunho
@@ -264,6 +287,89 @@ def gerar_mensagem(ja_usados):
                 ultimo = e
                 log(f"  -> falhou: {str(e)[:160]}")
     raise RuntimeError(f"Não consegui gerar a mensagem com a IA: {ultimo}")
+
+
+# --------------------------------------------------------------------------
+# Vídeos de fundo (Pixabay e, opcionalmente, Pexels)
+# --------------------------------------------------------------------------
+
+def _pixabay_candidatos(termo, chave):
+    """Vídeos reais (não animações) em HD ou Full HD que combinam com o termo: [(id, link)]."""
+    url = "https://pixabay.com/api/videos/?" + urllib.parse.urlencode(
+        {"key": chave, "q": termo[:100], "video_type": "film", "per_page": 20, "min_width": 1280})
+    req = urllib.request.Request(url, headers={"User-Agent": UA})
+    with urllib.request.urlopen(req, timeout=30) as r:
+        dados = json.loads(r.read().decode("utf-8"))
+    candidatos = []
+    for hit in dados.get("hits", []):
+        if hit.get("duration", 0) < 4:
+            continue
+        for nome in ("medium", "small"):  # medium costuma ser 1920x1080; small, 1280x720
+            v = (hit.get("videos") or {}).get(nome) or {}
+            if v.get("url") and v.get("width", 0) >= 1280 and v.get("width", 0) >= v.get("height", 0):
+                candidatos.append((f"pixabay:{hit['id']}", v["url"]))
+                break
+    return candidatos
+
+
+def _candidatos_fundo(termo):
+    """Procura vídeos de fundo nas fontes configuradas, na ordem Pixabay e depois Pexels."""
+    for nome, funcao in (("PIXABAY_API_KEY", _pixabay_candidatos), ("PEXELS_API_KEY", _pexels_candidatos)):
+        chave = os.getenv(nome)
+        if not chave:
+            continue
+        try:
+            achados = funcao(termo, chave)
+            if achados:
+                return achados
+        except Exception as e:
+            log(f"  -> busca ({nome.split('_')[0].title()}) falhou para '{termo}' ({str(e)[:100]})")
+    return []
+
+
+def _pexels_candidatos(termo, chave):
+    """Vídeos horizontais em Full HD que combinam com o termo: [(id, link)]."""
+    url = "https://api.pexels.com/videos/search?" + urllib.parse.urlencode(
+        {"query": termo, "orientation": "landscape", "size": "medium", "per_page": 15})
+    req = urllib.request.Request(url, headers={"Authorization": chave, "User-Agent": UA})
+    with urllib.request.urlopen(req, timeout=30) as r:
+        dados = json.loads(r.read().decode("utf-8"))
+    candidatos = []
+    for v in dados.get("videos", []):
+        if v.get("duration", 0) < 4:
+            continue
+        arquivos = [f for f in v.get("video_files", [])
+                    if f.get("file_type") == "video/mp4" and f.get("width") and 1280 <= f["width"] <= 1920]
+        if arquivos:
+            melhor = min(arquivos, key=lambda f: abs(f["width"] - 1920))
+            candidatos.append((f"pexels:{v['id']}", melhor["link"]))
+    return candidatos
+
+
+def baixar_clipe(termo, destino, usados, cache):
+    """Baixa um vídeo de fundo para o termo, sem repetir vídeos já usados. Devolve True/False."""
+    try:
+        if termo not in cache:
+            cache[termo] = _candidatos_fundo(termo)
+        livres = [c for c in cache[termo] if c[0] not in usados]
+        if not livres:
+            log(f"  -> sem vídeo novo para '{termo}'.")
+            return False
+        vid, link = random.choice(livres[:8])
+        for tentativa in (1, 2):
+            try:
+                req = urllib.request.Request(link, headers={"User-Agent": UA})
+                with urllib.request.urlopen(req, timeout=90) as r, open(destino, "wb") as f:
+                    shutil.copyfileobj(r, f)
+                if Path(destino).stat().st_size > 50000:
+                    usados.add(vid)
+                    return True
+            except Exception as e:
+                log(f"  -> download falhou ({str(e)[:100]}), tentativa {tentativa}")
+                time.sleep(2)
+    except Exception as e:
+        log(f"  -> busca de vídeo falhou para '{termo}' ({str(e)[:120]})")
+    return False
 
 
 # --------------------------------------------------------------------------
@@ -311,8 +417,8 @@ def narrar(texto, destino):
 def verificar_ambiente(teste):
     """Confere tudo o que o script precisa antes de gastar tempo e cota."""
     problemas = []
-    if shutil.which("ffmpeg") is None:
-        problemas.append("ffmpeg não encontrado (no workflow: sudo apt-get install -y ffmpeg).")
+    if shutil.which("ffmpeg") is None or shutil.which("ffprobe") is None:
+        problemas.append("ffmpeg/ffprobe não encontrado (no workflow: sudo apt-get install -y ffmpeg).")
     if not (os.getenv("GEMINI_API_KEY") or os.getenv("GOOGLE_API_KEY")):
         problemas.append("GEMINI_API_KEY vazia ou ausente (cadastre o secret e repasse no 'env' do passo).")
     if not teste and not ((BASE / "token.json").exists()
@@ -324,10 +430,13 @@ def verificar_ambiente(teste):
         problemas.append(str(e))
     if problemas:
         raise RuntimeError("Ambiente incompleto:\n- " + "\n- ".join(problemas))
+    if not (os.getenv("PIXABAY_API_KEY") or os.getenv("PEXELS_API_KEY")):
+        log("AVISO: PIXABAY_API_KEY ausente; o vídeo sairá com fundo estático. "
+            "Crie uma chave gratuita em pixabay.com/api/docs e cadastre como secret.")
 
 
-def dividir(texto, limite=220):
-    """Quebra um parágrafo em trechos que cabem na tela, sem cortar frases curtas."""
+def dividir(texto, limite=150):
+    """Quebra um parágrafo em trechos curtos, um por cena de fundo, sem cortar frases curtas."""
     trechos, atual = [], ""
     for frase in re.split(r"(?<=[.!?;:])\s+", texto.strip()):
         for parte in textwrap.wrap(frase, limite):
@@ -339,13 +448,50 @@ def dividir(texto, limite=220):
     return trechos + [atual] if atual else trechos
 
 
+def criar_fundo_estatico(destino):
+    Image.new("RGB", (1920, 1080), (20, 44, 78)).save(destino)
+
+
 def criar_tela(texto, rodape, destino):
-    img = Image.new("RGB", (1920, 1080), (14, 30, 52))
+    """Camada transparente: escurece o fundo e escreve o texto, legível sobre qualquer vídeo."""
+    img = Image.new("RGBA", (1920, 1080), (0, 0, 0, 0))
     d = ImageDraw.Draw(img)
+    d.rectangle((0, 0, 1920, 1080), fill=(0, 0, 0, 110))
     d.multiline_text((960, 500), textwrap.fill(texto, width=44), font=fonte(58),
-                     fill="white", anchor="mm", align="center", spacing=26)
-    d.text((960, 990), rodape, font=fonte(36), fill=(255, 215, 120), anchor="mm")
+                     fill=(255, 255, 255, 255), anchor="mm", align="center", spacing=26,
+                     stroke_width=3, stroke_fill=(0, 0, 0, 255))
+    d.text((960, 990), rodape, font=fonte(36), fill=(255, 215, 120, 255), anchor="mm",
+           stroke_width=2, stroke_fill=(0, 0, 0, 255))
     img.save(destino)
+
+
+def duracao_audio(caminho):
+    r = subprocess.run(["ffprobe", "-v", "error", "-show_entries", "format=duration",
+                        "-of", "csv=p=0", str(caminho)], capture_output=True, text=True, check=True)
+    return float(r.stdout.strip())
+
+
+def renderizar_parte(fundo, overlay, audio, destino):
+    """Une fundo (vídeo em loop ou imagem), texto e narração, com fade de entrada e de saída."""
+    dur = duracao_audio(audio)
+    tipo, caminho = fundo
+    if tipo == "video":
+        entrada = ["-stream_loop", "-1", "-i", str(caminho)]
+    else:
+        entrada = ["-loop", "1", "-framerate", "30", "-i", str(caminho)]
+    fade = min(0.5, dur / 4)
+    filtro = (
+        "[0:v]scale=1920:1080:force_original_aspect_ratio=increase,crop=1920:1080,fps=30,setsar=1[bg];"
+        f"[bg][1:v]overlay=0:0,fade=t=in:st=0:d={fade:.2f},fade=t=out:st={max(0.0, dur - fade):.2f}:d={fade:.2f},"
+        "format=yuv420p[v]"
+    )
+    subprocess.run(
+        ["ffmpeg", "-y", "-loglevel", "error", *entrada,
+         "-loop", "1", "-framerate", "30", "-i", str(overlay), "-i", str(audio),
+         "-filter_complex", filtro, "-map", "[v]", "-map", "2:a",
+         "-c:v", "libx264", "-preset", "veryfast", "-crf", "23",
+         "-c:a", "aac", "-ar", "48000", "-ac", "2", "-t", f"{dur:.2f}", str(destino)],
+        check=True)
 
 
 def gerar_completo(teste):
@@ -360,19 +506,33 @@ def gerar_completo(teste):
     m = gerar_mensagem(titulos_recentes(youtube))
     print(f"Vídeo completo: {m['titulo']} ({m['referencia']})")
 
-    trechos = [t for paragrafo in m["paragrafos"] for t in dividir(paragrafo)]
+    tem_fundo = bool(os.getenv("PIXABAY_API_KEY") or os.getenv("PEXELS_API_KEY"))
+    buscas = m.get("buscas") or BUSCAS_PADRAO
+    fundo_png = SAIDA / "fundo.png"
+    criar_fundo_estatico(fundo_png)
+    usados, cache, com_video = set(), {}, 0
+
+    trechos = [(pi, t) for pi, par in enumerate(m["paragrafos"]) for t in dividir(par)]
     partes = []
-    for i, trecho in enumerate(trechos):
-        imagem, audio = SAIDA / f"tela{i:03}.png", SAIDA / f"voz{i:03}.mp3"
+    for i, (pi, trecho) in enumerate(trechos):
+        overlay, audio = SAIDA / f"tela{i:03}.png", SAIDA / f"voz{i:03}.mp3"
         parte = SAIDA / f"parte{i:03}.mp4"
-        criar_tela(trecho, m["referencia"], imagem)
+        criar_tela(trecho, m["referencia"], overlay)
         narrar(trecho, audio)
-        subprocess.run(["ffmpeg", "-y", "-loglevel", "error", "-loop", "1", "-framerate", "30",
-                        "-i", str(imagem), "-i", str(audio), "-c:v", "libx264",
-                        "-preset", "veryfast", "-tune", "stillimage", "-pix_fmt", "yuv420p",
-                        "-c:a", "aac", "-ar", "48000", "-ac", "2", "-shortest", str(parte)],
-                       check=True)
+
+        fundo = ("imagem", fundo_png)
+        if tem_fundo:
+            termo = buscas[pi % len(buscas)]
+            clipe = SAIDA / f"clipe{i:03}.mp4"
+            if baixar_clipe(termo, clipe, usados, cache):
+                fundo = ("video", clipe)
+                com_video += 1
+                log(f"Trecho {i + 1}/{len(trechos)}: vídeo de fundo '{termo}'")
+            else:
+                log(f"Trecho {i + 1}/{len(trechos)}: sem vídeo para '{termo}', usando fundo estático.")
+        renderizar_parte(fundo, overlay, audio, parte)
         partes.append(parte)
+    log(f"{com_video} de {len(trechos)} trechos com vídeo de fundo.")
 
     lista, video = SAIDA / "lista.txt", SAIDA / "completo.mp4"
     lista.write_text("".join(f"file '{p.name}'\n" for p in partes), encoding="utf-8")
@@ -384,6 +544,9 @@ def gerar_completo(teste):
     descricao = (f"{m['referencia']}\n\n" + "\n\n".join(m["paragrafos"])
                  + "\n\nNarração em voz sintética. Esta mensagem é um conteúdo de reflexão e não "
                    "substitui o acompanhamento de um psicólogo ou médico.")
+    fontes = sorted({u.split(":")[0].title() for u in usados})
+    if fontes:
+        descricao += "\n\nVídeos de fundo: " + " e ".join(fontes) + "."
     publicar(youtube, video, m["titulo"], descricao)
 
 
