@@ -39,6 +39,7 @@ jobs:
       - name: Executar Agentes Autônomos e Postar
         env:
           GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
+          PIXABAY_API_KEY: ${{ secrets.PIXABAY_API_KEY }}
         run: python agente_autonomo.py
 
       - name: Apagar credenciais
