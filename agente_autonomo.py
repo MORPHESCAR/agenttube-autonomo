@@ -14,11 +14,15 @@ Variáveis de ambiente:
                       (sem nenhuma das duas, o fundo fica estático)
   GOOGLE_TOKEN_JSON   conteúdo do token.json do YouTube (ou um token.json ao lado do script)
   MODELO_TEXTO        opcional, força um modelo de texto específico
+  VOZ_GEMINI          opcional, voz do Gemini TTS (padrão: Charon)
+
+Narração: Gemini TTS; se falhar, o vídeo inteiro é narrado com a voz do Edge (reserva).
 
 Música: coloque arquivos .mp3 (com direito de uso) na pasta "musicas" ao lado do script.
 Sem essa pasta, o script cria sozinho uma trilha suave.
 """
 import asyncio
+import base64
 import json
 import os
 import random
@@ -28,6 +32,7 @@ import subprocess
 import sys
 import textwrap
 import time
+import urllib.error
 import urllib.parse
 import urllib.request
 from datetime import datetime
@@ -40,7 +45,10 @@ BASE = Path(__file__).resolve().parent
 SAIDA = BASE / "saida"
 MUSICAS = BASE / "musicas"
 VOLUME_MUSICA = 0.15  # 0.10 mais discreta, 0.25 mais presente
-VOZ = "pt-BR-AntonioNeural"
+VOZ = "pt-BR-AntonioNeural"  # voz reserva (Edge)
+MODELOS_VOZ = ("gemini-3.8-flash-tts", "gemini-3.8-flash-lite-tts")
+ESTILO_VOZ = ("pastor brasileiro conversando com um amigo, em português do Brasil, "
+              "voz calma e acolhedora, ritmo tranquilo")
 PRIVACIDADE = "public"
 UA = "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120 Safari/537.36"
 
@@ -476,6 +484,52 @@ def narrar(texto, destino):
     raise RuntimeError("Nenhum provedor de voz funcionou (edge-tts e gTTS).")
 
 
+def narrar_gemini(texto, destino, modelo):
+    """Narra um trecho com o Gemini TTS. Em caso de limite de uso (429), espera e tenta de novo."""
+    voz = (os.getenv("VOZ_GEMINI") or "").strip() or "Charon"
+    corpo = {
+        "model": modelo,
+        "input": [{"type": "user_input", "content": [{
+            "type": "text", "text": texto,
+            "annotations": [{"type": "speech_metadata", "style": ESTILO_VOZ}]}]}],
+        "response_format": {"type": "audio"},
+        "generation_config": {"speech_config": [{"voice": voz}]},
+    }
+    for tentativa in (1, 2, 3, 4):
+        try:
+            resp = _http_json("https://generativelanguage.googleapis.com/v1beta/interactions",
+                              _chave_gemini(), corpo)
+            break
+        except urllib.error.HTTPError as e:
+            if e.code not in (429, 500, 503) or tentativa == 4:
+                raise
+            log(f"  -> Gemini TTS ocupado ou no limite ({e.code}); esperando {20 * tentativa}s.")
+            time.sleep(20 * tentativa)
+    audios = [c["data"] for passo in resp.get("steps", []) if passo.get("type") == "model_output"
+              for c in passo.get("content", []) if c.get("type") == "audio"]
+    if not audios:
+        raise ValueError("resposta sem áudio")
+    wav = Path(destino).with_suffix(".wav")
+    wav.write_bytes(base64.b64decode(audios[-1]))
+    subprocess.run(["ffmpeg", "-y", "-loglevel", "error", "-i", str(wav), "-b:a", "192k", str(destino)],
+                   check=True)
+
+
+def narrar_todos(textos, destinos):
+    """Narra o vídeo inteiro com uma única voz: Gemini e, se falhar, Edge para todos os trechos."""
+    for modelo in MODELOS_VOZ:
+        try:
+            log(f"Narrando com {modelo}...")
+            for texto, destino in zip(textos, destinos):
+                narrar_gemini(texto, destino, modelo)
+            return
+        except Exception as e:
+            log(f"  -> {modelo} falhou: {str(e)[:160]}")
+    log("Usando a voz reserva (Edge).")
+    for texto, destino in zip(textos, destinos):
+        narrar(texto, destino)
+
+
 def verificar_ambiente(teste):
     """Confere tudo o que o script precisa antes de gastar tempo e cota."""
     problemas = []
@@ -573,11 +627,11 @@ def gerar_completo(teste):
 
     trechos = [(pi, t) for pi, par in enumerate(m["paragrafos"]) for t in dividir(par)]
     partes = []
+    narrar_todos([t for _, t in trechos], [SAIDA / f"voz{i:03}.mp3" for i in range(len(trechos))])
     for i, (pi, trecho) in enumerate(trechos):
         overlay, audio = SAIDA / f"tela{i:03}.png", SAIDA / f"voz{i:03}.mp3"
         parte = SAIDA / f"parte{i:03}.mp4"
         criar_tela(trecho, m["referencia"], overlay)
-        narrar(trecho, audio)
 
         fundo = ("degrade", None)
         if tem_fundo:
