@@ -1,8 +1,8 @@
 """Gera e publica no YouTube um vídeo com uma mensagem nova, sem nenhuma intervenção.
 
 Cada execução cria uma mensagem inédita que une a Bíblia e a psicologia, escolhe vídeos
-de fundo que representam o tema (Pixabay), narra com voz neural, monta o vídeo e publica
-no canal. Agende a cada 12 horas (veja o workflow).
+de fundo que representam o tema (Pixabay), narra com voz neural, adiciona música de fundo,
+monta o vídeo e publica no canal. Agende a cada 12 horas (veja o workflow).
 
 python agente_autonomo.py          gera e publica
 python agente_autonomo.py --teste  só gera o vídeo
@@ -14,6 +14,9 @@ Variáveis de ambiente:
                       (sem nenhuma das duas, o fundo fica estático)
   GOOGLE_TOKEN_JSON   conteúdo do token.json do YouTube (ou um token.json ao lado do script)
   MODELO_TEXTO        opcional, força um modelo de texto específico
+
+Música: coloque arquivos .mp3 (com direito de uso) na pasta "musicas" ao lado do script.
+Sem essa pasta, o script cria sozinho uma trilha suave.
 """
 import asyncio
 import json
@@ -35,6 +38,8 @@ from PIL import Image, ImageDraw, ImageFont
 
 BASE = Path(__file__).resolve().parent
 SAIDA = BASE / "saida"
+MUSICAS = BASE / "musicas"
+VOLUME_MUSICA = 0.15  # 0.10 mais discreta, 0.25 mais presente
 VOZ = "pt-BR-AntonioNeural"
 PRIVACIDADE = "public"
 UA = "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120 Safari/537.36"
@@ -315,7 +320,7 @@ def _pixabay_candidatos(termo, chave):
 def _candidatos_fundo(termo):
     """Procura vídeos de fundo nas fontes configuradas, na ordem Pixabay e depois Pexels."""
     for nome, funcao in (("PIXABAY_API_KEY", _pixabay_candidatos), ("PEXELS_API_KEY", _pexels_candidatos)):
-        chave = os.getenv(nome)
+        chave = (os.getenv(nome) or "").strip()
         if not chave:
             continue
         try:
@@ -370,6 +375,63 @@ def baixar_clipe(termo, destino, usados, cache):
     except Exception as e:
         log(f"  -> busca de vídeo falhou para '{termo}' ({str(e)[:120]})")
     return False
+
+
+def testar_fontes_de_video():
+    """Faz uma busca de teste. Devolve True se ao menos uma fonte de vídeo responder."""
+    funcionou = False
+    for nome, funcao in (("PIXABAY_API_KEY", _pixabay_candidatos), ("PEXELS_API_KEY", _pexels_candidatos)):
+        chave = (os.getenv(nome) or "").strip()
+        if not chave:
+            log(f"{nome}: vazia ou não repassada ao script.")
+            continue
+        try:
+            total = len(funcao("ocean waves", chave))
+            log(f"{nome}: ok, {total} vídeos na busca de teste.")
+            funcionou = funcionou or total > 0
+        except Exception as e:
+            log(f"{nome}: a busca falhou ({str(e)[:120]}). Confira se a chave está correta.")
+    return funcionou
+
+
+# --------------------------------------------------------------------------
+# Música de fundo
+# --------------------------------------------------------------------------
+
+def criar_trilha_suave(destino):
+    """Trilha instrumental calma gerada pelo ffmpeg (4 acordes de 8 s), sem direitos de terceiros."""
+    acordes = [(130.81, 196.00, 329.63), (110.00, 164.81, 261.63),
+               (87.31, 174.61, 220.00), (98.00, 196.00, 246.94)]
+    blocos = []
+    for i, notas in enumerate(acordes):
+        soma = "+".join(f"sin(2*PI*{f}*t)+0.3*sin(2*PI*{f * 1.003:.3f}*t)" for f in notas)
+        blocos.append(f"between(t,{i * 8},{i * 8 + 8})*sin(PI*(t-{i * 8})/8)*({soma})")
+    expr = "0.12*(" + "+".join(blocos) + ")"
+    subprocess.run(["ffmpeg", "-y", "-loglevel", "error", "-f", "lavfi", "-i",
+                    f"aevalsrc='{expr}':s=48000:d=32", "-af", "lowpass=f=1200,aecho=0.8:0.7:90:0.3",
+                    "-ac", "2", str(destino)], check=True)
+
+
+def adicionar_musica(video, destino):
+    """Mistura a música (em loop) com a narração, sem recodificar a imagem."""
+    faixas = sorted(MUSICAS.glob("*.mp3")) if MUSICAS.is_dir() else []
+    if faixas:
+        musica = random.choice(faixas)
+        log(f"Música de fundo: {musica.name}")
+    else:
+        musica = SAIDA / "trilha.wav"
+        criar_trilha_suave(musica)
+        log("Música de fundo: trilha suave gerada pelo script.")
+    dur = duracao_audio(video)
+    filtro = (
+        f"[1:a]loudnorm=I=-18:TP=-2,aresample=48000,volume={VOLUME_MUSICA * 2:.2f},"
+        f"afade=t=in:d=2,afade=t=out:st={max(0.0, dur - 3):.2f}:d=3[m];"
+        "[0:a][m]amix=inputs=2:duration=first:dropout_transition=0:normalize=0,alimiter=limit=0.95[a]"
+    )
+    subprocess.run(["ffmpeg", "-y", "-loglevel", "error", "-i", str(video), "-stream_loop", "-1",
+                    "-i", str(musica), "-filter_complex", filtro, "-map", "0:v", "-map", "[a]",
+                    "-c:v", "copy", "-c:a", "aac", "-b:a", "192k", "-ar", "48000",
+                    "-t", f"{dur:.2f}", str(destino)], check=True)
 
 
 # --------------------------------------------------------------------------
@@ -431,7 +493,7 @@ def verificar_ambiente(teste):
     if problemas:
         raise RuntimeError("Ambiente incompleto:\n- " + "\n- ".join(problemas))
     if not (os.getenv("PIXABAY_API_KEY") or os.getenv("PEXELS_API_KEY")):
-        log("AVISO: PIXABAY_API_KEY ausente; o vídeo sairá com fundo estático. "
+        log("AVISO: PIXABAY_API_KEY ausente; o vídeo sairá com degradê no fundo. "
             "Crie uma chave gratuita em pixabay.com/api/docs e cadastre como secret.")
 
 
@@ -446,10 +508,6 @@ def dividir(texto, limite=150):
             else:
                 atual = f"{atual} {parte}".strip()
     return trechos + [atual] if atual else trechos
-
-
-def criar_fundo_estatico(destino):
-    Image.new("RGB", (1920, 1080), (20, 44, 78)).save(destino)
 
 
 def criar_tela(texto, rodape, destino):
@@ -477,8 +535,9 @@ def renderizar_parte(fundo, overlay, audio, destino):
     tipo, caminho = fundo
     if tipo == "video":
         entrada = ["-stream_loop", "-1", "-i", str(caminho)]
-    else:
-        entrada = ["-loop", "1", "-framerate", "30", "-i", str(caminho)]
+    else:  # reserva: degradê animado
+        entrada = ["-f", "lavfi", "-i",
+                   "gradients=s=1920x1080:r=30:c0=0x142c4e:c1=0x4a2a5e:c2=0x0f4c5c:n=3:speed=0.01"]
     fade = min(0.5, dur / 4)
     filtro = (
         "[0:v]scale=1920:1080:force_original_aspect_ratio=increase,crop=1920:1080,fps=30,setsar=1[bg];"
@@ -506,10 +565,10 @@ def gerar_completo(teste):
     m = gerar_mensagem(titulos_recentes(youtube))
     print(f"Vídeo completo: {m['titulo']} ({m['referencia']})")
 
-    tem_fundo = bool(os.getenv("PIXABAY_API_KEY") or os.getenv("PEXELS_API_KEY"))
+    tem_fundo = testar_fontes_de_video()
+    if not tem_fundo and not teste:
+        raise RuntimeError("Nenhuma fonte de vídeo funcionou; nada foi publicado. Veja as mensagens acima.")
     buscas = m.get("buscas") or BUSCAS_PADRAO
-    fundo_png = SAIDA / "fundo.png"
-    criar_fundo_estatico(fundo_png)
     usados, cache, com_video = set(), {}, 0
 
     trechos = [(pi, t) for pi, par in enumerate(m["paragrafos"]) for t in dividir(par)]
@@ -520,7 +579,7 @@ def gerar_completo(teste):
         criar_tela(trecho, m["referencia"], overlay)
         narrar(trecho, audio)
 
-        fundo = ("imagem", fundo_png)
+        fundo = ("degrade", None)
         if tem_fundo:
             termo = buscas[pi % len(buscas)]
             clipe = SAIDA / f"clipe{i:03}.mp4"
@@ -529,15 +588,19 @@ def gerar_completo(teste):
                 com_video += 1
                 log(f"Trecho {i + 1}/{len(trechos)}: vídeo de fundo '{termo}'")
             else:
-                log(f"Trecho {i + 1}/{len(trechos)}: sem vídeo para '{termo}', usando fundo estático.")
+                log(f"Trecho {i + 1}/{len(trechos)}: sem vídeo para '{termo}', usando degradê animado.")
         renderizar_parte(fundo, overlay, audio, parte)
         partes.append(parte)
     log(f"{com_video} de {len(trechos)} trechos com vídeo de fundo.")
 
-    lista, video = SAIDA / "lista.txt", SAIDA / "completo.mp4"
+    lista, sem_musica = SAIDA / "lista.txt", SAIDA / "sem_musica.mp4"
     lista.write_text("".join(f"file '{p.name}'\n" for p in partes), encoding="utf-8")
     subprocess.run(["ffmpeg", "-y", "-loglevel", "error", "-f", "concat", "-safe", "0",
-                    "-i", str(lista), "-c", "copy", str(video)], check=True)
+                    "-i", str(lista), "-c", "copy", str(sem_musica)], check=True)
+    if tem_fundo and not com_video and not teste:
+        raise RuntimeError("Nenhum vídeo de fundo foi baixado; nada foi publicado.")
+    video = SAIDA / "completo.mp4"
+    adicionar_musica(sem_musica, video)
     if teste:
         print(f"Modo teste: vídeo gerado em {video} (nada foi publicado).")
         return
