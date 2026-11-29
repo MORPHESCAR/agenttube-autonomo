@@ -224,6 +224,15 @@ FORMATO_JSON = (
 )
 
 
+# Regras fixas: o diretor não pode alterar.
+REGRAS_FIXAS = (
+    "\n\nREGRAS OBRIGATÓRIAS, acima de qualquer outra instrução: use só versículos reais e, sem certeza da "
+    "redação, parafraseie sem aspas; não invente estudos, números, citações ou casos; não prometa cura, não "
+    "diga que a fé substitui tratamento e não diagnostique ninguém; em sofrimento intenso, incentive buscar "
+    "psicólogo ou médico."
+)
+
+
 def prompt_rascunho(tema, ja_usados):
     evitar = "\n".join(f"- {t}" for t in ja_usados) or "- (nenhum ainda)"
     return (
@@ -287,10 +296,10 @@ def gerar_mensagem(ja_usados):
         for tentativa in (1, 2):
             try:
                 log(f"Escrevendo a mensagem com {modelo} (tentativa {tentativa})...")
-                rascunho = _chamar_json(modelo, chave, prompt_rascunho(tema, ja_usados), 0.9)
+                rascunho = _chamar_json(modelo, chave, prompt_rascunho(tema, ja_usados) + REGRAS_FIXAS, 0.9)
                 try:
                     log("Humanizando o texto...")
-                    final = _chamar_json(modelo, chave, prompt_humanizar(rascunho), 0.8)
+                    final = _chamar_json(modelo, chave, prompt_humanizar(rascunho) + REGRAS_FIXAS, 0.8)
                     final["buscas"] = final["buscas"] or rascunho["buscas"]
                     return final
                 except Exception as e:
