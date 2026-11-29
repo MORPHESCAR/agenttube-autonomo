@@ -1,0 +1,240 @@
+"""Editor e diretor do canal: analisa os números e reescreve as partes criativas do agente_autonomo.py.
+
+python diretor.py             analisa e, se valer a pena, altera uma parte do código
+python diretor.py --desfazer  reverte a última alteração do diretor (usado quando a publicação falha)
+
+Só pode reescrever os blocos em EDITAVEIS. Toda alteração passa por validação e teste antes do commit.
+"""
+import ast
+import builtins
+import json
+import os
+import subprocess
+import sys
+import tempfile
+from datetime import datetime, timezone
+from pathlib import Path
+
+BASE = Path(__file__).resolve().parent
+ALVO = BASE / "agente_autonomo.py"
+HISTORICO = BASE / "diretor_historico.json"
+
+MINIMO_VIDEOS = 20        # vídeos com mais de 48 h antes de mexer em algo
+DIAS_ENTRE_MUDANCAS = 1.5  # permite as três análises da semana
+
+CONSTANTES = ("BUSCAS_PADRAO", "ESTILO_VOZ", "VOLUME_MUSICA")
+FUNCOES = ("prompt_rascunho", "prompt_humanizar", "criar_tela", "dividir")
+EDITAVEIS = CONSTANTES + FUNCOES
+
+# O que o código novo de uma função pode usar. Qualquer outra coisa é recusada.
+NOMES = {"len", "range", "enumerate", "zip", "min", "max", "sum", "int", "float", "str", "list", "tuple",
+         "dict", "set", "sorted", "reversed", "round", "abs", "any", "all",
+         "Image", "ImageDraw", "ImageFont", "textwrap", "re", "json", "fonte", "FORMATO_JSON"}
+ATRIBUTOS = {"new", "Draw", "rectangle", "rounded_rectangle", "multiline_text", "text", "textbbox",
+             "multiline_textbbox", "textlength", "line", "ellipse", "polygon", "alpha_composite", "save",
+             "fill", "wrap", "split", "join", "strip", "lstrip", "rstrip", "append", "extend", "upper",
+             "lower", "title", "replace", "count", "startswith", "endswith", "dumps"}
+
+
+def blocos(fonte_codigo):
+    """Mapa nome -> nó, para funções e constantes do nível principal."""
+    achados = {}
+    for no in ast.parse(fonte_codigo).body:
+        if isinstance(no, ast.FunctionDef):
+            achados[no.name] = no
+        elif isinstance(no, ast.Assign) and isinstance(no.targets[0], ast.Name):
+            achados[no.targets[0].id] = no
+    return achados
+
+
+def validar(nome, codigo, atual):
+    """Levanta ValueError se o código proposto sair do permitido."""
+    arvore = ast.parse(codigo)
+    if nome not in EDITAVEIS or len(arvore.body) != 1:
+        raise ValueError("bloco não permitido ou com mais de uma definição")
+    no = arvore.body[0]
+    if nome in CONSTANTES:
+        if not (isinstance(no, ast.Assign) and len(no.targets) == 1
+                and isinstance(no.targets[0], ast.Name) and no.targets[0].id == nome):
+            raise ValueError("a constante deve ser uma única atribuição")
+        valor = ast.literal_eval(no.value)  # só valores literais
+        if nome == "BUSCAS_PADRAO":
+            ok = isinstance(valor, list) and len(valor) >= 5 and all(isinstance(v, str) for v in valor)
+        elif nome == "ESTILO_VOZ":
+            ok = isinstance(valor, str) and 10 <= len(valor) <= 400
+        else:
+            ok = isinstance(valor, float) and 0.05 <= valor <= 0.30
+        if not ok:
+            raise ValueError("valor fora do permitido")
+        return
+    original = blocos(atual)[nome]
+    if not (isinstance(no, ast.FunctionDef) and no.name == nome and not no.decorator_list
+            and not no.returns and ast.dump(no.args) == ast.dump(original.args)):
+        raise ValueError("a função deve manter o nome e os parâmetros")
+    locais = {a.arg for a in ast.walk(no) if isinstance(a, ast.arg)}
+    locais |= {n.id for n in ast.walk(no) if isinstance(n, ast.Name) and isinstance(n.ctx, ast.Store)}
+    if any(l in dir(builtins) and l not in NOMES for l in locais):
+        raise ValueError("nome reservado usado como variável")
+    proibidos = (ast.Import, ast.ImportFrom, ast.Global, ast.Nonlocal, ast.ClassDef, ast.While,
+                 ast.With, ast.AsyncFunctionDef, ast.Await)
+    for n in ast.walk(no):
+        if isinstance(n, proibidos) or (isinstance(n, ast.FunctionDef) and n is not no):
+            raise ValueError(f"construção não permitida: {type(n).__name__}")
+        if isinstance(n, ast.Name) and isinstance(n.ctx, ast.Load) and n.id not in NOMES | locais:
+            raise ValueError(f"nome não permitido: {n.id}")
+        if isinstance(n, ast.Attribute):
+            if n.attr not in ATRIBUTOS or isinstance(n.ctx, ast.Store):
+                raise ValueError(f"atributo não permitido: {n.attr}")
+        if isinstance(n, ast.Call) and isinstance(n.func, ast.Attribute) and n.func.attr == "save":
+            if not (len(n.args) == 1 and isinstance(n.args[0], ast.Name) and n.args[0].id == "destino"):
+                raise ValueError("só é permitido salvar em 'destino'")
+
+
+def substituir(atual, nome, codigo):
+    no = blocos(atual)[nome]
+    linhas = atual.splitlines(keepends=True)
+    return "".join(linhas[:no.lineno - 1]) + codigo.strip("\n") + "\n" + "".join(linhas[no.end_lineno:])
+
+
+TESTE = """
+import sys, tempfile, pathlib
+sys.path.insert(0, sys.argv[1])
+import candidato as a
+texto = "Respire. Deus ouve você mesmo no silêncio; descanse um pouco hoje. " * 5
+trechos = a.dividir(texto)
+assert trechos and " ".join(trechos).split() == texto.split(), "dividir perdeu texto"
+assert max(map(len, trechos)) <= 220, "trechos longos demais"
+p = a.prompt_rascunho("solidão", ["Título antigo"])
+assert a.FORMATO_JSON in p and "solidão" in p and "Título antigo" in p and "buscas" in p
+assert a.FORMATO_JSON in a.prompt_humanizar({"titulo": "x"})
+pasta = pathlib.Path(tempfile.mkdtemp())
+a.criar_tela(trechos[0], "Salmos 23:1", pasta / "t.png")
+from PIL import Image
+img = Image.open(pasta / "t.png")
+assert img.size == (1920, 1080) and img.mode == "RGBA"
+assert img.getchannel("A").getextrema()[0] < 200, "a tela cobre todo o vídeo de fundo"
+"""
+
+
+def testar(codigo):
+    """Executa o código candidato isolado, sem nenhuma chave no ambiente."""
+    with tempfile.TemporaryDirectory() as d:
+        Path(d, "candidato.py").write_text(codigo, encoding="utf-8")
+        Path(d, "teste.py").write_text(TESTE, encoding="utf-8")
+        limpo = {k: v for k, v in os.environ.items() if k in ("PATH", "HOME", "SYSTEMROOT")}
+        r = subprocess.run([sys.executable, "teste.py", d], cwd=d, env=limpo,
+                           capture_output=True, text=True, timeout=120)
+        if r.returncode:
+            raise ValueError(f"teste falhou: {r.stderr.strip()[-300:]}")
+
+
+def coletar_numeros(agente):
+    youtube = agente.conectar_youtube()
+    canal = youtube.channels().list(part="contentDetails", mine=True).execute()
+    lista = canal["items"][0]["contentDetails"]["relatedPlaylists"]["uploads"]
+    itens = youtube.playlistItems().list(part="contentDetails", playlistId=lista, maxResults=50).execute()
+    ids = ",".join(i["contentDetails"]["videoId"] for i in itens["items"])
+    videos = youtube.videos().list(part="snippet,statistics", id=ids).execute()["items"]
+    agora, saida = datetime.now(timezone.utc), []
+    for v in videos:
+        publicado = datetime.fromisoformat(v["snippet"]["publishedAt"].replace("Z", "+00:00"))
+        dias = (agora - publicado).total_seconds() / 86400
+        if dias < 2:
+            continue
+        e = v.get("statistics", {})
+        saida.append({"titulo": v["snippet"]["title"], "publicado": publicado.isoformat(),
+                      "dias": round(dias, 1), "views": int(e.get("viewCount", 0)),
+                      "likes": int(e.get("likeCount", 0)), "comentarios": int(e.get("commentCount", 0))})
+    return saida
+
+
+def pedir_mudanca(agente, atual, numeros, historico):
+    partes = "\n\n".join(ast.get_source_segment(atual, blocos(atual)[n]) for n in EDITAVEIS)
+    prompt = (
+        "Você é o editor e diretor de um canal cristão em português sobre fé e saúde emocional. Analise os "
+        "números e o histórico e proponha NO MÁXIMO UMA mudança para melhorar o interesse do público, sem "
+        "clickbait enganoso. Os temas do canal são fixos: não os troque nem acrescente outros. Considere que vídeos antigos acumulam mais visualizações. Se não houver sinal "
+        "claro, use bloco \"nenhum\".\n"
+        f"Blocos que pode reescrever: {', '.join(EDITAVEIS)}. Devolva o bloco COMPLETO, mantendo nome e "
+        "parâmetros.\n"
+        f"Em funções, só pode usar estes nomes: {', '.join(sorted(NOMES))}; e estes métodos: "
+        f"{', '.join(sorted(ATRIBUTOS))}. Sem import e sem while. VOLUME_MUSICA entre 0.05 e 0.30.\n"
+        "Responda só com JSON: {\"bloco\": \"...\", \"codigo\": \"...\", \"motivo\": \"...\"}\n\n"
+        f"NÚMEROS:\n{json.dumps(numeros, ensure_ascii=False)}\n\n"
+        f"HISTÓRICO DE MUDANÇAS:\n{json.dumps(historico[-8:], ensure_ascii=False)}\n\n"
+        f"CÓDIGO ATUAL:\n{partes}"
+    )
+    chave = agente._chave_gemini()
+    erro = None
+    for modelo in agente.modelos_de_texto(chave):
+        try:
+            r = agente._http_json(
+                f"https://generativelanguage.googleapis.com/v1beta/models/{modelo}:generateContent", chave,
+                {"contents": [{"parts": [{"text": prompt}]}],
+                 "generationConfig": {"responseMimeType": "application/json", "temperature": 0.7}}, timeout=240)
+            return json.loads(r["candidates"][0]["content"]["parts"][0]["text"])
+        except Exception as e:
+            erro = e
+    raise RuntimeError(f"Nenhum modelo respondeu: {erro}")
+
+
+def git(*args):
+    return subprocess.run(["git", *args], cwd=BASE, check=True, capture_output=True, text=True).stdout.strip()
+
+
+def salvar(mensagem, *arquivos):
+    git("config", "user.name", "diretor-do-canal")
+    git("config", "user.email", "diretor@users.noreply.github.com")
+    git("add", *arquivos)
+    git("commit", "-m", mensagem)
+    git("pull", "--rebase")
+    git("push")
+
+
+def desfazer():
+    ultimo = git("log", "-1", "--format=%H %s", "--", ALVO.name)
+    sha, assunto = ultimo.split(" ", 1)
+    if not assunto.startswith("diretor:"):
+        print("A última mudança no script não foi do diretor; nada a desfazer.")
+        return
+    anterior = git("show", f"{sha}~1:{ALVO.name}")
+    ALVO.write_text(anterior + "\n", encoding="utf-8")
+    historico = json.loads(HISTORICO.read_text(encoding="utf-8"))
+    historico[-1]["desfeita"] = "a publicação falhou depois desta mudança"
+    HISTORICO.write_text(json.dumps(historico, ensure_ascii=False, indent=2), encoding="utf-8")
+    salvar("revertido: mudança do diretor após falha na publicação", ALVO.name, HISTORICO.name)
+    print("Mudança desfeita.")
+
+
+def dirigir():
+    import agente_autonomo as agente
+
+    historico = json.loads(HISTORICO.read_text(encoding="utf-8")) if HISTORICO.exists() else []
+    if historico:
+        dias = (datetime.now(timezone.utc) - datetime.fromisoformat(historico[-1]["data"])).total_seconds() / 86400
+        if dias < DIAS_ENTRE_MUDANCAS:
+            print(f"Última mudança há {dias:.1f} dias; aguardando.")
+            return
+    numeros = coletar_numeros(agente)
+    if len(numeros) < MINIMO_VIDEOS:
+        print(f"{len(numeros)} vídeos com mais de 48 h; preciso de {MINIMO_VIDEOS}.")
+        return
+    atual = ALVO.read_text(encoding="utf-8")
+    p = pedir_mudanca(agente, atual, numeros, historico)
+    if p.get("bloco") == "nenhum":
+        print(f"Sem mudança: {p.get('motivo')}")
+        return
+    validar(p["bloco"], p["codigo"], atual)
+    novo = substituir(atual, p["bloco"], p["codigo"])
+    testar(novo)
+    ALVO.write_text(novo, encoding="utf-8")
+    historico.append({"data": datetime.now(timezone.utc).isoformat(), "bloco": p["bloco"],
+                      "motivo": p.get("motivo", ""),
+                      "media_views": round(sum(v["views"] for v in numeros) / len(numeros), 1)})
+    HISTORICO.write_text(json.dumps(historico, ensure_ascii=False, indent=2), encoding="utf-8")
+    salvar(f"diretor: altera {p['bloco']}", ALVO.name, HISTORICO.name)
+    print(f"Alterado: {p['bloco']}. Motivo: {p.get('motivo')}")
+
+
+if __name__ == "__main__":
+    desfazer() if "--desfazer" in sys.argv else dirigir()
