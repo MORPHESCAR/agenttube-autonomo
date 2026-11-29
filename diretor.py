@@ -22,8 +22,9 @@ HISTORICO = BASE / "diretor_historico.json"
 MINIMO_VIDEOS = 20        # vídeos com mais de 48 h antes de mexer em algo
 DIAS_ENTRE_MUDANCAS = 1.5  # permite as três análises da semana
 
-CONSTANTES = ("BUSCAS_PADRAO", "ESTILO_VOZ", "VOLUME_MUSICA")
-FUNCOES = ("prompt_rascunho", "prompt_humanizar", "criar_tela", "dividir")
+CONSTANTES = ("BUSCAS_PADRAO", "ESTILO_VOZ", "VOLUME_MUSICA", "INSTRUCAO_DESTAQUE")
+FUNCOES = ("prompt_rascunho", "prompt_humanizar", "criar_tela", "dividir", "criar_miniatura",
+           "criar_tela_short")
 EDITAVEIS = CONSTANTES + FUNCOES
 
 # O que o código novo de uma função pode usar. Qualquer outra coisa é recusada.
@@ -60,6 +61,8 @@ def validar(nome, codigo, atual):
         valor = ast.literal_eval(no.value)  # só valores literais
         if nome == "BUSCAS_PADRAO":
             ok = isinstance(valor, list) and len(valor) >= 5 and all(isinstance(v, str) for v in valor)
+        elif nome == "INSTRUCAO_DESTAQUE":
+            ok = isinstance(valor, str) and 40 <= len(valor) <= 1200
         elif nome == "ESTILO_VOZ":
             ok = isinstance(valor, str) and 10 <= len(valor) <= 400
         else:
@@ -113,6 +116,11 @@ from PIL import Image
 img = Image.open(pasta / "t.png")
 assert img.size == (1920, 1080) and img.mode == "RGBA"
 assert img.getchannel("A").getextrema()[0] < 200, "a tela cobre todo o vídeo de fundo"
+for funcao, tamanho in ((a.criar_tela_short, (1080, 1920)), (a.criar_miniatura, (1920, 1080))):
+    funcao("Você não está só", "Salmos 23:1", pasta / "x.png")
+    img = Image.open(pasta / "x.png")
+    assert img.size == tamanho and img.mode == "RGBA"
+    assert img.getchannel("A").getextrema()[0] < 200, "a camada cobre todo o fundo"
 """
 
 
@@ -132,9 +140,17 @@ def coletar_numeros(agente):
     youtube = agente.conectar_youtube()
     canal = youtube.channels().list(part="contentDetails", mine=True).execute()
     lista = canal["items"][0]["contentDetails"]["relatedPlaylists"]["uploads"]
-    itens = youtube.playlistItems().list(part="contentDetails", playlistId=lista, maxResults=50).execute()
-    ids = ",".join(i["contentDetails"]["videoId"] for i in itens["items"])
-    videos = youtube.videos().list(part="snippet,statistics", id=ids).execute()["items"]
+    ids, pagina = [], None
+    for _ in range(3):  # até 150 envios (vídeos e Shorts)
+        itens = youtube.playlistItems().list(part="contentDetails", playlistId=lista, maxResults=50,
+                                             pageToken=pagina).execute()
+        ids += [i["contentDetails"]["videoId"] for i in itens["items"]]
+        pagina = itens.get("nextPageToken")
+        if not pagina:
+            break
+    videos = []
+    for i in range(0, len(ids), 50):
+        videos += youtube.videos().list(part="snippet,statistics", id=",".join(ids[i:i + 50])).execute()["items"]
     agora, saida = datetime.now(timezone.utc), []
     for v in videos:
         publicado = datetime.fromisoformat(v["snippet"]["publishedAt"].replace("Z", "+00:00"))
@@ -142,7 +158,8 @@ def coletar_numeros(agente):
         if dias < 2:
             continue
         e = v.get("statistics", {})
-        saida.append({"titulo": v["snippet"]["title"], "publicado": publicado.isoformat(),
+        saida.append({"titulo": v["snippet"]["title"],
+                      "tipo": "short" if "#Shorts" in v["snippet"]["title"] else "video", "publicado": publicado.isoformat(),
                       "dias": round(dias, 1), "views": int(e.get("viewCount", 0)),
                       "likes": int(e.get("likeCount", 0)), "comentarios": int(e.get("commentCount", 0))})
     return saida
@@ -153,7 +170,9 @@ def pedir_mudanca(agente, atual, numeros, historico):
     prompt = (
         "Você é o editor e diretor de um canal cristão em português sobre fé e saúde emocional. Analise os "
         "números e o histórico e proponha NO MÁXIMO UMA mudança para melhorar o interesse do público, sem "
-        "clickbait enganoso. Os temas do canal são fixos: não os troque nem acrescente outros. Considere que vídeos antigos acumulam mais visualizações. Se não houver sinal "
+        "clickbait enganoso. Você também cuida da miniatura (criar_miniatura), do visual do Short "
+        "(criar_tela_short, 1080x1920) e da escolha da capa e do trecho (INSTRUCAO_DESTAQUE). Compare "
+        "vídeos com vídeos e Shorts com Shorts. Os temas do canal são fixos: não os troque nem acrescente outros. Considere que vídeos antigos acumulam mais visualizações. Se não houver sinal "
         "claro, use bloco \"nenhum\".\n"
         f"Blocos que pode reescrever: {', '.join(EDITAVEIS)}. Devolva o bloco COMPLETO, mantendo nome e "
         "parâmetros.\n"
@@ -216,8 +235,9 @@ def dirigir():
             print(f"Última mudança há {dias:.1f} dias; aguardando.")
             return
     numeros = coletar_numeros(agente)
-    if len(numeros) < MINIMO_VIDEOS:
-        print(f"{len(numeros)} vídeos com mais de 48 h; preciso de {MINIMO_VIDEOS}.")
+    longos = sum(v["tipo"] == "video" for v in numeros)
+    if longos < MINIMO_VIDEOS:
+        print(f"{longos} vídeos com mais de 48 h; preciso de {MINIMO_VIDEOS}.")
         return
     atual = ALVO.read_text(encoding="utf-8")
     p = pedir_mudanca(agente, atual, numeros, historico)
