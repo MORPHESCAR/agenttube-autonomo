@@ -2,7 +2,7 @@
 
 Cada execução cria uma mensagem inédita que une a Bíblia e a psicologia, escolhe vídeos
 de fundo que representam o tema (Pixabay), narra com voz neural, adiciona música de fundo,
-monta o vídeo e publica no canal. Agende a cada 12 horas (veja o workflow).
+monta o vídeo e publica no canal, com miniatura e um Short do trecho mais forte. Agende a cada 12 horas (veja o workflow).
 
 python agente_autonomo.py          gera e publica
 python agente_autonomo.py --teste  só gera o vídeo
@@ -97,14 +97,14 @@ def conectar_youtube():
     return build("youtube", "v3", credentials=cred)
 
 
-def titulos_recentes(youtube, quantidade=15):
+def titulos_recentes(youtube, quantidade=30):
     """Títulos dos últimos vídeos do canal (para não repetir tema). Falha em silêncio."""
     if youtube is None:
         return []
     try:
         res = youtube.search().list(part="snippet", forMine=True, type="video",
                                     order="date", maxResults=quantidade).execute()
-        return [i["snippet"]["title"] for i in res.get("items", [])]
+        return [i["snippet"]["title"] for i in res.get("items", []) if "#Shorts" not in i["snippet"]["title"]]
     except Exception as e:
         log(f"Aviso: não consegui ler os vídeos recentes do canal ({str(e)[:120]}). "
             "O token talvez não tenha a permissão youtube.readonly.")
@@ -134,6 +134,7 @@ def publicar(youtube, video, titulo, descricao):
         log(f"ATENÇÃO: o vídeo foi enviado, mas ficou '{situacao}'. Isso acontece quando o projeto da API "
             "ainda não passou pela auditoria do YouTube; torne o vídeo público no YouTube Studio ou "
             "solicite a auditoria de API.")
+    return resposta["id"]
 
 
 # --------------------------------------------------------------------------
@@ -202,7 +203,14 @@ def _validar_mensagem(m):
     if not (titulo and referencia and 5 <= len(paragrafos) <= 10):
         raise ValueError("mensagem incompleta")
     buscas = [_limpar(b) for b in (m.get("buscas") or []) if isinstance(b, str) and _limpar(b)][:12]
-    return {"titulo": titulo[:95], "referencia": referencia, "paragrafos": paragrafos, "buscas": buscas}
+    capa = " ".join(_limpar(m.get("miniatura") or "").split()[:6]) or " ".join(titulo.split()[:5])
+    try:
+        destaque = int(m.get("destaque"))
+    except (TypeError, ValueError):
+        destaque = 1
+    destaque = destaque if 1 <= destaque <= len(paragrafos) else 1
+    return {"titulo": titulo[:95], "referencia": referencia, "paragrafos": paragrafos, "buscas": buscas,
+            "miniatura": capa, "destaque": destaque}
 
 
 def _chamar_json(modelo, chave, prompt, temperatura):
@@ -220,7 +228,15 @@ FORMATO_JSON = (
     'Responda APENAS com JSON neste formato: {"titulo": "até 70 caracteres, que desperte '
     'curiosidade sem prometer o que o vídeo não entrega", "referencia": "Livro capítulo:versículos", '
     '"paragrafos": ["...", "..."], "buscas": ["...", "..."]}. O campo "buscas" tem um termo para cada '
-    'parágrafo, na mesma ordem, para procurar vídeos de fundo (veja as regras acima).'
+    'parágrafo, na mesma ordem, para procurar vídeos de fundo (veja as regras acima). Inclua também '
+    '"miniatura": frase de 2 a 5 palavras para a capa, e "destaque": número (começando em 1) do parágrafo '
+    'mais forte.'
+)
+
+# Orientação da capa e do Short (o diretor pode ajustar).
+INSTRUCAO_DESTAQUE = (
+    "\n\nCapa e Short: a frase da miniatura deve tocar na dor ou na esperança do tema, sem prometer o que o "
+    "vídeo não entrega. O parágrafo de destaque deve fazer sentido sozinho para quem não viu o resto."
 )
 
 
@@ -296,7 +312,7 @@ def gerar_mensagem(ja_usados):
         for tentativa in (1, 2):
             try:
                 log(f"Escrevendo a mensagem com {modelo} (tentativa {tentativa})...")
-                rascunho = _chamar_json(modelo, chave, prompt_rascunho(tema, ja_usados) + REGRAS_FIXAS, 0.9)
+                rascunho = _chamar_json(modelo, chave, prompt_rascunho(tema, ja_usados) + INSTRUCAO_DESTAQUE + REGRAS_FIXAS, 0.9)
                 try:
                     log("Humanizando o texto...")
                     final = _chamar_json(modelo, chave, prompt_humanizar(rascunho) + REGRAS_FIXAS, 0.8)
@@ -586,13 +602,75 @@ def criar_tela(texto, rodape, destino):
     img.save(destino)
 
 
+def criar_tela_short(texto, rodape, destino):
+    """Camada de texto do Short (vertical), fora da área dos botões do YouTube."""
+    img = Image.new("RGBA", (1080, 1920), (0, 0, 0, 0))
+    d = ImageDraw.Draw(img)
+    d.rectangle((0, 0, 1080, 1920), fill=(0, 0, 0, 100))
+    d.multiline_text((540, 860), textwrap.fill(texto, width=24), font=fonte(62),
+                     fill=(255, 255, 255, 255), anchor="mm", align="center", spacing=24,
+                     stroke_width=4, stroke_fill=(0, 0, 0, 255))
+    d.text((540, 1450), rodape, font=fonte(40), fill=(255, 215, 120, 255), anchor="mm",
+           stroke_width=2, stroke_fill=(0, 0, 0, 255))
+    img.save(destino)
+
+
+def criar_miniatura(texto, rodape, destino):
+    """Camada da capa: frase curta e grande sobre a imagem do tema."""
+    img = Image.new("RGBA", (1920, 1080), (0, 0, 0, 0))
+    d = ImageDraw.Draw(img)
+    d.rectangle((0, 0, 1920, 1080), fill=(0, 0, 0, 90))
+    d.multiline_text((960, 500), textwrap.fill(texto.upper(), width=14), font=fonte(150),
+                     fill=(255, 225, 90, 255), anchor="mm", align="center", spacing=30,
+                     stroke_width=9, stroke_fill=(0, 0, 0, 255))
+    d.text((960, 990), rodape, font=fonte(54), fill=(255, 255, 255, 255), anchor="mm",
+           stroke_width=3, stroke_fill=(0, 0, 0, 255))
+    img.save(destino)
+
+
+def montar_miniatura(frase, referencia, fundo, destino):
+    """Une um quadro do vídeo de fundo (ou o degradê) com o texto da capa, em 1280x720."""
+    camada = SAIDA / "capa.png"
+    criar_miniatura(frase, referencia, camada)
+    tipo, caminho = fundo
+    if tipo == "video":
+        entrada = ["-ss", "1", "-i", str(caminho)]
+    else:
+        entrada = ["-f", "lavfi", "-i", "gradients=s=1920x1080:c0=0x142c4e:c1=0x4a2a5e:n=2"]
+    subprocess.run(["ffmpeg", "-y", "-loglevel", "error", *entrada, "-i", str(camada), "-filter_complex",
+                    "[0:v]scale=1920:1080:force_original_aspect_ratio=increase,crop=1920:1080[bg];"
+                    "[bg][1:v]overlay=0:0,scale=1280:720", "-frames:v", "1", "-q:v", "3", str(destino)],
+                   check=True)
+
+
+def montar_short(cenas, referencia, destino, limite=58.0):
+    """Monta o Short com as cenas do parágrafo de destaque, reaproveitando a narração já feita."""
+    partes, total = [], 0.0
+    for n, (trecho, audio, fundo) in enumerate(cenas):
+        dur = duracao_audio(audio)
+        if total + dur > limite:
+            break
+        tela, parte = SAIDA / f"short_tela{n}.png", SAIDA / f"short{n}.mp4"
+        criar_tela_short(trecho, referencia, tela)
+        renderizar_parte(fundo, tela, audio, parte, 1080, 1920)
+        partes.append(parte)
+        total += dur
+    if not partes:
+        raise ValueError("trecho de destaque longo demais para um Short")
+    lista, junto = SAIDA / "lista_short.txt", SAIDA / "short_sem_musica.mp4"
+    lista.write_text("".join(f"file '{p.name}'\n" for p in partes), encoding="utf-8")
+    subprocess.run(["ffmpeg", "-y", "-loglevel", "error", "-f", "concat", "-safe", "0",
+                    "-i", str(lista), "-c", "copy", str(junto)], check=True)
+    adicionar_musica(junto, destino)
+
+
 def duracao_audio(caminho):
     r = subprocess.run(["ffprobe", "-v", "error", "-show_entries", "format=duration",
                         "-of", "csv=p=0", str(caminho)], capture_output=True, text=True, check=True)
     return float(r.stdout.strip())
 
 
-def renderizar_parte(fundo, overlay, audio, destino):
+def renderizar_parte(fundo, overlay, audio, destino, largura=1920, altura=1080):
     """Une fundo (vídeo em loop ou imagem), texto e narração, com fade de entrada e de saída."""
     dur = duracao_audio(audio)
     tipo, caminho = fundo
@@ -600,10 +678,10 @@ def renderizar_parte(fundo, overlay, audio, destino):
         entrada = ["-stream_loop", "-1", "-i", str(caminho)]
     else:  # reserva: degradê animado
         entrada = ["-f", "lavfi", "-i",
-                   "gradients=s=1920x1080:r=30:c0=0x142c4e:c1=0x4a2a5e:c2=0x0f4c5c:n=3:speed=0.01"]
+                   f"gradients=s={largura}x{altura}:r=30:c0=0x142c4e:c1=0x4a2a5e:c2=0x0f4c5c:n=3:speed=0.01"]
     fade = min(0.5, dur / 4)
     filtro = (
-        "[0:v]scale=1920:1080:force_original_aspect_ratio=increase,crop=1920:1080,fps=30,setsar=1[bg];"
+        f"[0:v]scale={largura}:{altura}:force_original_aspect_ratio=increase,crop={largura}:{altura},fps=30,setsar=1[bg];"
         f"[bg][1:v]overlay=0:0,fade=t=in:st=0:d={fade:.2f},fade=t=out:st={max(0.0, dur - fade):.2f}:d={fade:.2f},"
         "format=yuv420p[v]"
     )
@@ -635,7 +713,7 @@ def gerar_completo(teste):
     usados, cache, com_video = set(), {}, 0
 
     trechos = [(pi, t) for pi, par in enumerate(m["paragrafos"]) for t in dividir(par)]
-    partes = []
+    partes, cenas = [], []
     narrar_todos([t for _, t in trechos], [SAIDA / f"voz{i:03}.mp3" for i in range(len(trechos))])
     for i, (pi, trecho) in enumerate(trechos):
         overlay, audio = SAIDA / f"tela{i:03}.png", SAIDA / f"voz{i:03}.mp3"
@@ -654,6 +732,7 @@ def gerar_completo(teste):
                 log(f"Trecho {i + 1}/{len(trechos)}: sem vídeo para '{termo}', usando degradê animado.")
         renderizar_parte(fundo, overlay, audio, parte)
         partes.append(parte)
+        cenas.append((pi, trecho, audio, fundo))
     log(f"{com_video} de {len(trechos)} trechos com vídeo de fundo.")
 
     lista, sem_musica = SAIDA / "lista.txt", SAIDA / "sem_musica.mp4"
@@ -664,16 +743,43 @@ def gerar_completo(teste):
         raise RuntimeError("Nenhum vídeo de fundo foi baixado; nada foi publicado.")
     video = SAIDA / "completo.mp4"
     adicionar_musica(sem_musica, video)
+    capa, short = SAIDA / "miniatura.jpg", SAIDA / "short.mp4"
+    try:
+        fundo_capa = next((f for *_, f in cenas if f[0] == "video"), ("degrade", None))
+        montar_miniatura(m["miniatura"], m["referencia"], fundo_capa, capa)
+    except Exception as e:
+        capa = None
+        log(f"AVISO: miniatura não foi criada ({str(e)[:160]}).")
+    try:
+        montar_short([(t, a, f) for pi, t, a, f in cenas if pi == m["destaque"] - 1], m["referencia"], short)
+    except Exception as e:
+        short = None
+        log(f"AVISO: Short não foi criado ({str(e)[:160]}).")
     if teste:
-        print(f"Modo teste: vídeo gerado em {video} (nada foi publicado).")
+        print(f"Modo teste: arquivos gerados em {SAIDA} (nada foi publicado).")
         return
-    descricao = (f"{m['referencia']}\n\n" + "\n\n".join(m["paragrafos"])
-                 + "\n\nNarração em voz sintética. Esta mensagem é um conteúdo de reflexão e não "
-                   "substitui o acompanhamento de um psicólogo ou médico.")
+
+    aviso = ("\n\nNarração em voz sintética. Esta mensagem é um conteúdo de reflexão e não "
+             "substitui o acompanhamento de um psicólogo ou médico.")
+    descricao = f"{m['referencia']}\n\n" + "\n\n".join(m["paragrafos"]) + aviso
     fontes = sorted({u.split(":")[0].title() for u in usados})
     if fontes:
         descricao += "\n\nVídeos de fundo: " + " e ".join(fontes) + "."
-    publicar(youtube, video, m["titulo"], descricao)
+    video_id = publicar(youtube, video, m["titulo"], descricao)
+
+    if capa:
+        try:
+            from googleapiclient.http import MediaFileUpload
+            youtube.thumbnails().set(videoId=video_id, media_body=MediaFileUpload(str(capa))).execute()
+            log("Miniatura aplicada.")
+        except Exception as e:
+            log(f"AVISO: miniatura não aplicada ({str(e)[:200]}). Verifique o canal por telefone no YouTube.")
+    if short:
+        try:
+            publicar(youtube, short, f"{m['titulo'][:90]} #Shorts",
+                     f"Mensagem completa: https://youtu.be/{video_id}\n{m['referencia']}{aviso}")
+        except Exception as e:
+            log(f"AVISO: Short não publicado ({str(e)[:200]}).")
 
 
 def main():
