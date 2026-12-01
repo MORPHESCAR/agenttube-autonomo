@@ -36,6 +36,12 @@ from PIL import Image, ImageDraw, ImageFont
 BASE = Path(__file__).resolve().parent
 SAIDA = BASE / "saida"
 VOZ = "pt-BR-AntonioNeural"
+# Ajuste de locução "rádio romântica": mais lenta, mais grave e com tratamento de estúdio.
+VOZ_VELOCIDADE = os.getenv("VOZ_VELOCIDADE", "-14%")
+VOZ_TOM = os.getenv("VOZ_TOM", "-6Hz")
+FILTRO_VOZ = ("highpass=f=70,equalizer=f=140:t=q:w=1.0:g=3,equalizer=f=3500:t=q:w=1.2:g=-2,"
+              "acompressor=threshold=-20dB:ratio=3:attack=15:release=250,"
+              "aecho=0.8:0.88:60:0.18,loudnorm=I=-16:TP=-1.5:LRA=9")
 PRIVACIDADE = "public"
 UA = "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120 Safari/537.36"
 
@@ -385,11 +391,27 @@ def fonte(tamanho):
 
 
 async def _narrar_edge(texto, destino, voz):
-    await edge_tts.Communicate(texto, voz, rate="-5%").save(str(destino))
+    await edge_tts.Communicate(texto, voz, rate=VOZ_VELOCIDADE, pitch=VOZ_TOM).save(str(destino))
 
 
 def _audio_ok(destino):
     return Path(destino).exists() and Path(destino).stat().st_size > 1000
+
+
+def _tratar_voz(destino):
+    """Aplica o tratamento de estúdio (graves quentes, compressão leve, eco curto). Se falhar, mantém o áudio original."""
+    bruto = Path(str(destino) + ".bruto.mp3")
+    try:
+        Path(destino).replace(bruto)
+        subprocess.run(["ffmpeg", "-y", "-loglevel", "error", "-i", str(bruto), "-af", FILTRO_VOZ,
+                        "-ar", "44100", "-b:a", "128k", str(destino)], check=True)
+        if not _audio_ok(destino):
+            raise RuntimeError("áudio tratado vazio")
+        bruto.unlink()
+    except Exception as e:
+        log(f"  -> tratamento de voz falhou ({str(e)[:100]}); usando áudio sem tratamento.")
+        if bruto.exists():
+            bruto.replace(destino)
 
 
 def narrar(texto, destino):
@@ -399,6 +421,7 @@ def narrar(texto, destino):
             try:
                 asyncio.run(_narrar_edge(texto, destino, voz))
                 if _audio_ok(destino):
+                    _tratar_voz(destino)
                     return
             except Exception as e:
                 log(f"  -> edge-tts ({voz}, tentativa {tentativa}) falhou: {str(e)[:120]}")
