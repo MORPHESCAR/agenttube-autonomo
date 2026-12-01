@@ -1,8 +1,8 @@
 """Gera e publica no YouTube um vídeo com uma mensagem nova, sem nenhuma intervenção.
 
 Cada execução cria uma mensagem inédita que une a Bíblia e a psicologia, escolhe vídeos
-de fundo que representam o tema (Pixabay), narra com voz neural, adiciona música de fundo,
-monta o vídeo e publica no canal, com miniatura e um Short do trecho mais forte. Agende a cada 12 horas (veja o workflow).
+de fundo que representam o tema (Pexels), narra com voz neural, monta o vídeo e publica
+no canal. Agende a cada 12 horas (veja o workflow).
 
 python agente_autonomo.py          gera e publica
 python agente_autonomo.py --teste  só gera o vídeo
@@ -14,15 +14,8 @@ Variáveis de ambiente:
                       (sem nenhuma das duas, o fundo fica estático)
   GOOGLE_TOKEN_JSON   conteúdo do token.json do YouTube (ou um token.json ao lado do script)
   MODELO_TEXTO        opcional, força um modelo de texto específico
-  VOZ_GEMINI          opcional, voz do Gemini TTS (padrão: Charon)
-
-Narração: Gemini TTS; se falhar, o vídeo inteiro é narrado com a voz do Edge (reserva).
-
-Música: coloque arquivos .mp3 (com direito de uso) na pasta "musicas" ao lado do script.
-Sem essa pasta, o script cria sozinho uma trilha suave.
 """
 import asyncio
-import base64
 import json
 import os
 import random
@@ -32,7 +25,6 @@ import subprocess
 import sys
 import textwrap
 import time
-import urllib.error
 import urllib.parse
 import urllib.request
 from datetime import datetime
@@ -43,12 +35,7 @@ from PIL import Image, ImageDraw, ImageFont
 
 BASE = Path(__file__).resolve().parent
 SAIDA = BASE / "saida"
-MUSICAS = BASE / "musicas"
-VOLUME_MUSICA = 0.15  # 0.10 mais discreta, 0.25 mais presente
-VOZ = "pt-BR-AntonioNeural"  # voz reserva (Edge)
-MODELOS_VOZ = ("gemini-3.8-flash-tts", "gemini-3.8-flash-lite-tts")
-ESTILO_VOZ = ("pastor brasileiro conversando com um amigo, em português do Brasil, "
-              "voz calma e acolhedora, ritmo tranquilo")
+VOZ = "pt-BR-AntonioNeural"
 PRIVACIDADE = "public"
 UA = "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120 Safari/537.36"
 
@@ -97,14 +84,14 @@ def conectar_youtube():
     return build("youtube", "v3", credentials=cred)
 
 
-def titulos_recentes(youtube, quantidade=30):
+def titulos_recentes(youtube, quantidade=15):
     """Títulos dos últimos vídeos do canal (para não repetir tema). Falha em silêncio."""
     if youtube is None:
         return []
     try:
         res = youtube.search().list(part="snippet", forMine=True, type="video",
                                     order="date", maxResults=quantidade).execute()
-        return [i["snippet"]["title"] for i in res.get("items", []) if "#Shorts" not in i["snippet"]["title"]]
+        return [i["snippet"]["title"] for i in res.get("items", [])]
     except Exception as e:
         log(f"Aviso: não consegui ler os vídeos recentes do canal ({str(e)[:120]}). "
             "O token talvez não tenha a permissão youtube.readonly.")
@@ -134,7 +121,6 @@ def publicar(youtube, video, titulo, descricao):
         log(f"ATENÇÃO: o vídeo foi enviado, mas ficou '{situacao}'. Isso acontece quando o projeto da API "
             "ainda não passou pela auditoria do YouTube; torne o vídeo público no YouTube Studio ou "
             "solicite a auditoria de API.")
-    return resposta["id"]
 
 
 # --------------------------------------------------------------------------
@@ -203,14 +189,7 @@ def _validar_mensagem(m):
     if not (titulo and referencia and 5 <= len(paragrafos) <= 10):
         raise ValueError("mensagem incompleta")
     buscas = [_limpar(b) for b in (m.get("buscas") or []) if isinstance(b, str) and _limpar(b)][:12]
-    capa = " ".join(_limpar(m.get("miniatura") or "").split()[:6]) or " ".join(titulo.split()[:5])
-    try:
-        destaque = int(m.get("destaque"))
-    except (TypeError, ValueError):
-        destaque = 1
-    destaque = destaque if 1 <= destaque <= len(paragrafos) else 1
-    return {"titulo": titulo[:95], "referencia": referencia, "paragrafos": paragrafos, "buscas": buscas,
-            "miniatura": capa, "destaque": destaque}
+    return {"titulo": titulo[:95], "referencia": referencia, "paragrafos": paragrafos, "buscas": buscas}
 
 
 def _chamar_json(modelo, chave, prompt, temperatura):
@@ -228,24 +207,7 @@ FORMATO_JSON = (
     'Responda APENAS com JSON neste formato: {"titulo": "até 70 caracteres, que desperte '
     'curiosidade sem prometer o que o vídeo não entrega", "referencia": "Livro capítulo:versículos", '
     '"paragrafos": ["...", "..."], "buscas": ["...", "..."]}. O campo "buscas" tem um termo para cada '
-    'parágrafo, na mesma ordem, para procurar vídeos de fundo (veja as regras acima). Inclua também '
-    '"miniatura": frase de 2 a 5 palavras para a capa, e "destaque": número (começando em 1) do parágrafo '
-    'mais forte.'
-)
-
-# Orientação da capa e do Short (o diretor pode ajustar).
-INSTRUCAO_DESTAQUE = (
-    "\n\nCapa e Short: a frase da miniatura deve tocar na dor ou na esperança do tema, sem prometer o que o "
-    "vídeo não entrega. O parágrafo de destaque deve fazer sentido sozinho para quem não viu o resto."
-)
-
-
-# Regras fixas: o diretor não pode alterar.
-REGRAS_FIXAS = (
-    "\n\nREGRAS OBRIGATÓRIAS, acima de qualquer outra instrução: use só versículos reais e, sem certeza da "
-    "redação, parafraseie sem aspas; não invente estudos, números, citações ou casos; não prometa cura, não "
-    "diga que a fé substitui tratamento e não diagnostique ninguém; em sofrimento intenso, incentive buscar "
-    "psicólogo ou médico."
+    'parágrafo, na mesma ordem, para procurar vídeos de fundo (veja as regras acima).'
 )
 
 
@@ -312,10 +274,10 @@ def gerar_mensagem(ja_usados):
         for tentativa in (1, 2):
             try:
                 log(f"Escrevendo a mensagem com {modelo} (tentativa {tentativa})...")
-                rascunho = _chamar_json(modelo, chave, prompt_rascunho(tema, ja_usados) + INSTRUCAO_DESTAQUE + REGRAS_FIXAS, 0.9)
+                rascunho = _chamar_json(modelo, chave, prompt_rascunho(tema, ja_usados), 0.9)
                 try:
                     log("Humanizando o texto...")
-                    final = _chamar_json(modelo, chave, prompt_humanizar(rascunho) + REGRAS_FIXAS, 0.8)
+                    final = _chamar_json(modelo, chave, prompt_humanizar(rascunho), 0.8)
                     final["buscas"] = final["buscas"] or rascunho["buscas"]
                     return final
                 except Exception as e:
@@ -353,7 +315,7 @@ def _pixabay_candidatos(termo, chave):
 def _candidatos_fundo(termo):
     """Procura vídeos de fundo nas fontes configuradas, na ordem Pixabay e depois Pexels."""
     for nome, funcao in (("PIXABAY_API_KEY", _pixabay_candidatos), ("PEXELS_API_KEY", _pexels_candidatos)):
-        chave = (os.getenv(nome) or "").strip()
+        chave = os.getenv(nome)
         if not chave:
             continue
         try:
@@ -410,63 +372,6 @@ def baixar_clipe(termo, destino, usados, cache):
     return False
 
 
-def testar_fontes_de_video():
-    """Faz uma busca de teste. Devolve True se ao menos uma fonte de vídeo responder."""
-    funcionou = False
-    for nome, funcao in (("PIXABAY_API_KEY", _pixabay_candidatos), ("PEXELS_API_KEY", _pexels_candidatos)):
-        chave = (os.getenv(nome) or "").strip()
-        if not chave:
-            log(f"{nome}: vazia ou não repassada ao script.")
-            continue
-        try:
-            total = len(funcao("ocean waves", chave))
-            log(f"{nome}: ok, {total} vídeos na busca de teste.")
-            funcionou = funcionou or total > 0
-        except Exception as e:
-            log(f"{nome}: a busca falhou ({str(e)[:120]}). Confira se a chave está correta.")
-    return funcionou
-
-
-# --------------------------------------------------------------------------
-# Música de fundo
-# --------------------------------------------------------------------------
-
-def criar_trilha_suave(destino):
-    """Trilha instrumental calma gerada pelo ffmpeg (4 acordes de 8 s), sem direitos de terceiros."""
-    acordes = [(130.81, 196.00, 329.63), (110.00, 164.81, 261.63),
-               (87.31, 174.61, 220.00), (98.00, 196.00, 246.94)]
-    blocos = []
-    for i, notas in enumerate(acordes):
-        soma = "+".join(f"sin(2*PI*{f}*t)+0.3*sin(2*PI*{f * 1.003:.3f}*t)" for f in notas)
-        blocos.append(f"between(t,{i * 8},{i * 8 + 8})*sin(PI*(t-{i * 8})/8)*({soma})")
-    expr = "0.12*(" + "+".join(blocos) + ")"
-    subprocess.run(["ffmpeg", "-y", "-loglevel", "error", "-f", "lavfi", "-i",
-                    f"aevalsrc='{expr}':s=48000:d=32", "-af", "lowpass=f=1200,aecho=0.8:0.7:90:0.3",
-                    "-ac", "2", str(destino)], check=True)
-
-
-def adicionar_musica(video, destino):
-    """Mistura a música (em loop) com a narração, sem recodificar a imagem."""
-    faixas = sorted(MUSICAS.glob("*.mp3")) if MUSICAS.is_dir() else []
-    if faixas:
-        musica = random.choice(faixas)
-        log(f"Música de fundo: {musica.name}")
-    else:
-        musica = SAIDA / "trilha.wav"
-        criar_trilha_suave(musica)
-        log("Música de fundo: trilha suave gerada pelo script.")
-    dur = duracao_audio(video)
-    filtro = (
-        f"[1:a]loudnorm=I=-18:TP=-2,aresample=48000,volume={VOLUME_MUSICA * 2:.2f},"
-        f"afade=t=in:d=2,afade=t=out:st={max(0.0, dur - 3):.2f}:d=3[m];"
-        "[0:a][m]amix=inputs=2:duration=first:dropout_transition=0:normalize=0,alimiter=limit=0.95[a]"
-    )
-    subprocess.run(["ffmpeg", "-y", "-loglevel", "error", "-i", str(video), "-stream_loop", "-1",
-                    "-i", str(musica), "-filter_complex", filtro, "-map", "0:v", "-map", "[a]",
-                    "-c:v", "copy", "-c:a", "aac", "-b:a", "192k", "-ar", "48000",
-                    "-t", f"{dur:.2f}", str(destino)], check=True)
-
-
 # --------------------------------------------------------------------------
 # Vídeo
 # --------------------------------------------------------------------------
@@ -509,52 +414,6 @@ def narrar(texto, destino):
     raise RuntimeError("Nenhum provedor de voz funcionou (edge-tts e gTTS).")
 
 
-def narrar_gemini(texto, destino, modelo):
-    """Narra um trecho com o Gemini TTS. Em caso de limite de uso (429), espera e tenta de novo."""
-    voz = (os.getenv("VOZ_GEMINI") or "").strip() or "Charon"
-    corpo = {
-        "model": modelo,
-        "input": [{"type": "user_input", "content": [{
-            "type": "text", "text": texto,
-            "annotations": [{"type": "speech_metadata", "style": ESTILO_VOZ}]}]}],
-        "response_format": {"type": "audio"},
-        "generation_config": {"speech_config": [{"voice": voz}]},
-    }
-    for tentativa in (1, 2, 3, 4):
-        try:
-            resp = _http_json("https://generativelanguage.googleapis.com/v1beta/interactions",
-                              _chave_gemini(), corpo)
-            break
-        except urllib.error.HTTPError as e:
-            if e.code not in (429, 500, 503) or tentativa == 4:
-                raise
-            log(f"  -> Gemini TTS ocupado ou no limite ({e.code}); esperando {20 * tentativa}s.")
-            time.sleep(20 * tentativa)
-    audios = [c["data"] for passo in resp.get("steps", []) if passo.get("type") == "model_output"
-              for c in passo.get("content", []) if c.get("type") == "audio"]
-    if not audios:
-        raise ValueError("resposta sem áudio")
-    wav = Path(destino).with_suffix(".wav")
-    wav.write_bytes(base64.b64decode(audios[-1]))
-    subprocess.run(["ffmpeg", "-y", "-loglevel", "error", "-i", str(wav), "-b:a", "192k", str(destino)],
-                   check=True)
-
-
-def narrar_todos(textos, destinos):
-    """Narra o vídeo inteiro com uma única voz: Gemini e, se falhar, Edge para todos os trechos."""
-    for modelo in MODELOS_VOZ:
-        try:
-            log(f"Narrando com {modelo}...")
-            for texto, destino in zip(textos, destinos):
-                narrar_gemini(texto, destino, modelo)
-            return
-        except Exception as e:
-            log(f"  -> {modelo} falhou: {str(e)[:160]}")
-    log("Usando a voz reserva (Edge).")
-    for texto, destino in zip(textos, destinos):
-        narrar(texto, destino)
-
-
 def verificar_ambiente(teste):
     """Confere tudo o que o script precisa antes de gastar tempo e cota."""
     problemas = []
@@ -572,7 +431,7 @@ def verificar_ambiente(teste):
     if problemas:
         raise RuntimeError("Ambiente incompleto:\n- " + "\n- ".join(problemas))
     if not (os.getenv("PIXABAY_API_KEY") or os.getenv("PEXELS_API_KEY")):
-        log("AVISO: PIXABAY_API_KEY ausente; o vídeo sairá com degradê no fundo. "
+        log("AVISO: PIXABAY_API_KEY ausente; o vídeo sairá com fundo estático. "
             "Crie uma chave gratuita em pixabay.com/api/docs e cadastre como secret.")
 
 
@@ -589,6 +448,10 @@ def dividir(texto, limite=150):
     return trechos + [atual] if atual else trechos
 
 
+def criar_fundo_estatico(destino):
+    Image.new("RGB", (1920, 1080), (20, 44, 78)).save(destino)
+
+
 def criar_tela(texto, rodape, destino):
     """Camada transparente: escurece o fundo e escreve o texto, legível sobre qualquer vídeo."""
     img = Image.new("RGBA", (1920, 1080), (0, 0, 0, 0))
@@ -602,86 +465,23 @@ def criar_tela(texto, rodape, destino):
     img.save(destino)
 
 
-def criar_tela_short(texto, rodape, destino):
-    """Camada de texto do Short (vertical), fora da área dos botões do YouTube."""
-    img = Image.new("RGBA", (1080, 1920), (0, 0, 0, 0))
-    d = ImageDraw.Draw(img)
-    d.rectangle((0, 0, 1080, 1920), fill=(0, 0, 0, 100))
-    d.multiline_text((540, 860), textwrap.fill(texto, width=24), font=fonte(62),
-                     fill=(255, 255, 255, 255), anchor="mm", align="center", spacing=24,
-                     stroke_width=4, stroke_fill=(0, 0, 0, 255))
-    d.text((540, 1450), rodape, font=fonte(40), fill=(255, 215, 120, 255), anchor="mm",
-           stroke_width=2, stroke_fill=(0, 0, 0, 255))
-    img.save(destino)
-
-
-def criar_miniatura(texto, rodape, destino):
-    """Camada da capa: frase curta e grande sobre a imagem do tema."""
-    img = Image.new("RGBA", (1920, 1080), (0, 0, 0, 0))
-    d = ImageDraw.Draw(img)
-    d.rectangle((0, 0, 1920, 1080), fill=(0, 0, 0, 90))
-    d.multiline_text((960, 500), textwrap.fill(texto.upper(), width=14), font=fonte(150),
-                     fill=(255, 225, 90, 255), anchor="mm", align="center", spacing=30,
-                     stroke_width=9, stroke_fill=(0, 0, 0, 255))
-    d.text((960, 990), rodape, font=fonte(54), fill=(255, 255, 255, 255), anchor="mm",
-           stroke_width=3, stroke_fill=(0, 0, 0, 255))
-    img.save(destino)
-
-
-def montar_miniatura(frase, referencia, fundo, destino):
-    """Une um quadro do vídeo de fundo (ou o degradê) com o texto da capa, em 1280x720."""
-    camada = SAIDA / "capa.png"
-    criar_miniatura(frase, referencia, camada)
-    tipo, caminho = fundo
-    if tipo == "video":
-        entrada = ["-ss", "1", "-i", str(caminho)]
-    else:
-        entrada = ["-f", "lavfi", "-i", "gradients=s=1920x1080:c0=0x142c4e:c1=0x4a2a5e:n=2"]
-    subprocess.run(["ffmpeg", "-y", "-loglevel", "error", *entrada, "-i", str(camada), "-filter_complex",
-                    "[0:v]scale=1920:1080:force_original_aspect_ratio=increase,crop=1920:1080[bg];"
-                    "[bg][1:v]overlay=0:0,scale=1280:720", "-frames:v", "1", "-q:v", "3", str(destino)],
-                   check=True)
-
-
-def montar_short(cenas, referencia, destino, limite=58.0):
-    """Monta o Short com as cenas do parágrafo de destaque, reaproveitando a narração já feita."""
-    partes, total = [], 0.0
-    for n, (trecho, audio, fundo) in enumerate(cenas):
-        dur = duracao_audio(audio)
-        if total + dur > limite:
-            break
-        tela, parte = SAIDA / f"short_tela{n}.png", SAIDA / f"short{n}.mp4"
-        criar_tela_short(trecho, referencia, tela)
-        renderizar_parte(fundo, tela, audio, parte, 1080, 1920)
-        partes.append(parte)
-        total += dur
-    if not partes:
-        raise ValueError("trecho de destaque longo demais para um Short")
-    lista, junto = SAIDA / "lista_short.txt", SAIDA / "short_sem_musica.mp4"
-    lista.write_text("".join(f"file '{p.name}'\n" for p in partes), encoding="utf-8")
-    subprocess.run(["ffmpeg", "-y", "-loglevel", "error", "-f", "concat", "-safe", "0",
-                    "-i", str(lista), "-c", "copy", str(junto)], check=True)
-    adicionar_musica(junto, destino)
-
-
 def duracao_audio(caminho):
     r = subprocess.run(["ffprobe", "-v", "error", "-show_entries", "format=duration",
                         "-of", "csv=p=0", str(caminho)], capture_output=True, text=True, check=True)
     return float(r.stdout.strip())
 
 
-def renderizar_parte(fundo, overlay, audio, destino, largura=1920, altura=1080):
+def renderizar_parte(fundo, overlay, audio, destino):
     """Une fundo (vídeo em loop ou imagem), texto e narração, com fade de entrada e de saída."""
     dur = duracao_audio(audio)
     tipo, caminho = fundo
     if tipo == "video":
         entrada = ["-stream_loop", "-1", "-i", str(caminho)]
-    else:  # reserva: degradê animado
-        entrada = ["-f", "lavfi", "-i",
-                   f"gradients=s={largura}x{altura}:r=30:c0=0x142c4e:c1=0x4a2a5e:c2=0x0f4c5c:n=3:speed=0.01"]
+    else:
+        entrada = ["-loop", "1", "-framerate", "30", "-i", str(caminho)]
     fade = min(0.5, dur / 4)
     filtro = (
-        f"[0:v]scale={largura}:{altura}:force_original_aspect_ratio=increase,crop={largura}:{altura},fps=30,setsar=1[bg];"
+        "[0:v]scale=1920:1080:force_original_aspect_ratio=increase,crop=1920:1080,fps=30,setsar=1[bg];"
         f"[bg][1:v]overlay=0:0,fade=t=in:st=0:d={fade:.2f},fade=t=out:st={max(0.0, dur - fade):.2f}:d={fade:.2f},"
         "format=yuv420p[v]"
     )
@@ -692,6 +492,53 @@ def renderizar_parte(fundo, overlay, audio, destino, largura=1920, altura=1080):
          "-c:v", "libx264", "-preset", "veryfast", "-crf", "23",
          "-c:a", "aac", "-ar", "48000", "-ac", "2", "-t", f"{dur:.2f}", str(destino)],
         check=True)
+
+
+TEXTO_INTRO = ("Olá, seja bem-vindo ao nosso canal Mentes Inspiradoras. "
+               "Não se esqueça de se inscrever e compartilhar.")
+TEXTO_FINAL = "E não se esqueça: siga nosso canal, e nos ajude a crescer cada vez mais."
+
+
+def preparar_intro(destino, nome="inicio.mp4", texto=None):
+    """Padroniza inicio.mp4 / final.mp4 (1920x1080, 30 fps). Com 'texto', narra com a mesma voz
+    do restante do vídeo por cima da imagem (a imagem estende se a fala for maior que o vídeo)."""
+    origem = Path(__file__).resolve().parent / nome
+    if not origem.exists():
+        log(f"{nome} não encontrado na raiz do repositório; vídeo seguirá sem ele.")
+        return None
+    try:
+        vf = ("scale=1920:1080:force_original_aspect_ratio=decrease,"
+              "pad=1920:1080:(ow-iw)/2:(oh-ih)/2,fps=30,setsar=1")
+        saida = ["-c:v", "libx264", "-preset", "veryfast", "-crf", "20", "-pix_fmt", "yuv420p",
+                 "-c:a", "aac", "-ar", "48000", "-ac", "2", str(destino)]
+        if texto:
+            voz = Path(str(destino) + ".mp3")
+            narrar(texto, voz)
+            dur_voz = duracao_audio(voz)
+            dur_video = float(subprocess.run(
+                ["ffprobe", "-v", "error", "-show_entries", "format=duration", "-of", "csv=p=0",
+                 str(origem)], capture_output=True, text=True, check=True).stdout.strip())
+            total = max(dur_video, dur_voz + 0.9)
+            extra = max(0.0, total - dur_video)
+            subprocess.run(
+                ["ffmpeg", "-y", "-loglevel", "error", "-i", str(origem), "-i", str(voz),
+                 "-filter_complex",
+                 f"[0:v]{vf},tpad=stop_mode=clone:stop_duration={extra + 0.1:.2f},format=yuv420p[v];"
+                 "[1:a]adelay=400|400,apad[a]",
+                 "-map", "[v]", "-map", "[a]", "-t", f"{total:.2f}", *saida], check=True)
+            return destino
+        tem_audio = subprocess.run(
+            ["ffprobe", "-v", "error", "-select_streams", "a", "-show_entries", "stream=codec_type",
+             "-of", "csv=p=0", str(origem)], capture_output=True, text=True).stdout.strip() != ""
+        cmd = ["ffmpeg", "-y", "-loglevel", "error", "-i", str(origem)]
+        if not tem_audio:
+            cmd += ["-f", "lavfi", "-i", "anullsrc=r=48000:cl=stereo", "-shortest"]
+        cmd += ["-vf", vf, "-map", "0:v", "-map", "0:a" if tem_audio else "1:a", *saida]
+        subprocess.run(cmd, check=True)
+        return destino
+    except Exception as e:
+        log(f"Falha ao preparar {nome} ({str(e)[:120]}); seguindo sem ele.")
+        return None
 
 
 def gerar_completo(teste):
@@ -706,21 +553,24 @@ def gerar_completo(teste):
     m = gerar_mensagem(titulos_recentes(youtube))
     print(f"Vídeo completo: {m['titulo']} ({m['referencia']})")
 
-    tem_fundo = testar_fontes_de_video()
-    if not tem_fundo and not teste:
-        raise RuntimeError("Nenhuma fonte de vídeo funcionou; nada foi publicado. Veja as mensagens acima.")
+    tem_fundo = bool(os.getenv("PIXABAY_API_KEY") or os.getenv("PEXELS_API_KEY"))
     buscas = m.get("buscas") or BUSCAS_PADRAO
+    fundo_png = SAIDA / "fundo.png"
+    criar_fundo_estatico(fundo_png)
     usados, cache, com_video = set(), {}, 0
 
     trechos = [(pi, t) for pi, par in enumerate(m["paragrafos"]) for t in dividir(par)]
-    partes, cenas = [], []
-    narrar_todos([t for _, t in trechos], [SAIDA / f"voz{i:03}.mp3" for i in range(len(trechos))])
+    partes = []
+    intro = preparar_intro(SAIDA / "intro_pronta.mp4", "inicio.mp4", TEXTO_INTRO)
+    if intro:
+        partes.append(intro)
     for i, (pi, trecho) in enumerate(trechos):
         overlay, audio = SAIDA / f"tela{i:03}.png", SAIDA / f"voz{i:03}.mp3"
         parte = SAIDA / f"parte{i:03}.mp4"
         criar_tela(trecho, m["referencia"], overlay)
+        narrar(trecho, audio)
 
-        fundo = ("degrade", None)
+        fundo = ("imagem", fundo_png)
         if tem_fundo:
             termo = buscas[pi % len(buscas)]
             clipe = SAIDA / f"clipe{i:03}.mp4"
@@ -729,57 +579,28 @@ def gerar_completo(teste):
                 com_video += 1
                 log(f"Trecho {i + 1}/{len(trechos)}: vídeo de fundo '{termo}'")
             else:
-                log(f"Trecho {i + 1}/{len(trechos)}: sem vídeo para '{termo}', usando degradê animado.")
+                log(f"Trecho {i + 1}/{len(trechos)}: sem vídeo para '{termo}', usando fundo estático.")
         renderizar_parte(fundo, overlay, audio, parte)
         partes.append(parte)
-        cenas.append((pi, trecho, audio, fundo))
     log(f"{com_video} de {len(trechos)} trechos com vídeo de fundo.")
+    final = preparar_intro(SAIDA / "final_pronto.mp4", "final.mp4", TEXTO_FINAL)
+    if final:
+        partes.append(final)
 
-    lista, sem_musica = SAIDA / "lista.txt", SAIDA / "sem_musica.mp4"
+    lista, video = SAIDA / "lista.txt", SAIDA / "completo.mp4"
     lista.write_text("".join(f"file '{p.name}'\n" for p in partes), encoding="utf-8")
     subprocess.run(["ffmpeg", "-y", "-loglevel", "error", "-f", "concat", "-safe", "0",
-                    "-i", str(lista), "-c", "copy", str(sem_musica)], check=True)
-    if tem_fundo and not com_video and not teste:
-        raise RuntimeError("Nenhum vídeo de fundo foi baixado; nada foi publicado.")
-    video = SAIDA / "completo.mp4"
-    adicionar_musica(sem_musica, video)
-    capa, short = SAIDA / "miniatura.jpg", SAIDA / "short.mp4"
-    try:
-        fundo_capa = next((f for *_, f in cenas if f[0] == "video"), ("degrade", None))
-        montar_miniatura(m["miniatura"], m["referencia"], fundo_capa, capa)
-    except Exception as e:
-        capa = None
-        log(f"AVISO: miniatura não foi criada ({str(e)[:160]}).")
-    try:
-        montar_short([(t, a, f) for pi, t, a, f in cenas if pi == m["destaque"] - 1], m["referencia"], short)
-    except Exception as e:
-        short = None
-        log(f"AVISO: Short não foi criado ({str(e)[:160]}).")
+                    "-i", str(lista), "-c", "copy", str(video)], check=True)
     if teste:
-        print(f"Modo teste: arquivos gerados em {SAIDA} (nada foi publicado).")
+        print(f"Modo teste: vídeo gerado em {video} (nada foi publicado).")
         return
-
-    aviso = ("\n\nNarração em voz sintética. Esta mensagem é um conteúdo de reflexão e não "
-             "substitui o acompanhamento de um psicólogo ou médico.")
-    descricao = f"{m['referencia']}\n\n" + "\n\n".join(m["paragrafos"]) + aviso
+    descricao = (f"{m['referencia']}\n\n" + "\n\n".join(m["paragrafos"])
+                 + "\n\nNarração em voz sintética. Esta mensagem é um conteúdo de reflexão e não "
+                   "substitui o acompanhamento de um psicólogo ou médico.")
     fontes = sorted({u.split(":")[0].title() for u in usados})
     if fontes:
         descricao += "\n\nVídeos de fundo: " + " e ".join(fontes) + "."
-    video_id = publicar(youtube, video, m["titulo"], descricao)
-
-    if capa:
-        try:
-            from googleapiclient.http import MediaFileUpload
-            youtube.thumbnails().set(videoId=video_id, media_body=MediaFileUpload(str(capa))).execute()
-            log("Miniatura aplicada.")
-        except Exception as e:
-            log(f"AVISO: miniatura não aplicada ({str(e)[:200]}). Verifique o canal por telefone no YouTube.")
-    if short:
-        try:
-            publicar(youtube, short, f"{m['titulo'][:90]} #Shorts",
-                     f"Mensagem completa: https://youtu.be/{video_id}\n{m['referencia']}{aviso}")
-        except Exception as e:
-            log(f"AVISO: Short não publicado ({str(e)[:200]}).")
+    publicar(youtube, video, m["titulo"], descricao)
 
 
 def main():
