@@ -36,9 +36,10 @@ from PIL import Image, ImageDraw, ImageFont
 BASE = Path(__file__).resolve().parent
 SAIDA = BASE / "saida"
 VOZ = "pt-BR-AntonioNeural"
-# Ajuste de locução "rádio romântica": mais lenta, mais grave e com tratamento de estúdio.
-VOZ_VELOCIDADE = os.getenv("VOZ_VELOCIDADE", "-14%")
-VOZ_TOM = os.getenv("VOZ_TOM", "-6Hz")
+# Locução padrão (voz original). Para o estilo "rádio" use VOZ_VELOCIDADE=-14%, VOZ_TOM=-6Hz, VOZ_TRATAR=1.
+VOZ_VELOCIDADE = os.getenv("VOZ_VELOCIDADE", "-5%")
+VOZ_TOM = os.getenv("VOZ_TOM", "+0Hz")
+VOZ_TRATAR = os.getenv("VOZ_TRATAR", "0") == "1"
 FILTRO_VOZ = ("highpass=f=70,equalizer=f=140:t=q:w=1.0:g=3,equalizer=f=3500:t=q:w=1.2:g=-2,"
               "acompressor=threshold=-20dB:ratio=3:attack=15:release=250,"
               "aecho=0.8:0.88:60:0.18,loudnorm=I=-16:TP=-1.5:LRA=9")
@@ -421,7 +422,8 @@ def narrar(texto, destino):
             try:
                 asyncio.run(_narrar_edge(texto, destino, voz))
                 if _audio_ok(destino):
-                    _tratar_voz(destino)
+                    if VOZ_TRATAR:
+                        _tratar_voz(destino)
                     return
             except Exception as e:
                 log(f"  -> edge-tts ({voz}, tentativa {tentativa}) falhou: {str(e)[:120]}")
