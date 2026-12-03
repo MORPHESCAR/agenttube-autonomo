@@ -9,15 +9,19 @@ import ast
 import builtins
 import json
 import os
+import re
 import subprocess
 import sys
 import tempfile
+import traceback
 from datetime import datetime, timezone
 from pathlib import Path
 
 BASE = Path(__file__).resolve().parent
 ALVO = BASE / "agente_autonomo.py"
 HISTORICO = BASE / "diretor_historico.json"
+RELATORIO = BASE / "erro_diretor.txt"
+TENTATIVAS = 3             # vezes que a IA pode corrigir a própria proposta
 
 MINIMO_VIDEOS = 20        # vídeos com mais de 48 h antes de mexer em algo
 DIAS_ENTRE_MUDANCAS = 1.5  # permite as três análises da semana
@@ -51,6 +55,8 @@ def blocos(fonte_codigo):
 def validar(nome, codigo, atual):
     """Levanta ValueError se o código proposto sair do permitido."""
     arvore = ast.parse(codigo)
+    if nome not in blocos(atual):
+        raise ValueError(f"o bloco {nome} não existe no agente")
     if nome not in EDITAVEIS or len(arvore.body) != 1:
         raise ValueError("bloco não permitido ou com mais de uma definição")
     no = arvore.body[0]
@@ -116,7 +122,10 @@ from PIL import Image
 img = Image.open(pasta / "t.png")
 assert img.size == (1920, 1080) and img.mode == "RGBA"
 assert img.getchannel("A").getextrema()[0] < 200, "a tela cobre todo o vídeo de fundo"
-for funcao, tamanho in ((a.criar_tela_short, (1080, 1920)), (a.criar_miniatura, (1920, 1080))):
+for nome, tamanho in (("criar_tela_short", (1080, 1920)), ("criar_miniatura", (1920, 1080))):
+    funcao = getattr(a, nome, None)
+    if funcao is None:
+        continue
     funcao("Você não está só", "Salmos 23:1", pasta / "x.png")
     img = Image.open(pasta / "x.png")
     assert img.size == tamanho and img.mode == "RGBA"
@@ -165,8 +174,10 @@ def coletar_numeros(agente):
     return saida
 
 
-def pedir_mudanca(agente, atual, numeros, historico):
-    partes = "\n\n".join(ast.get_source_segment(atual, blocos(atual)[n]) for n in EDITAVEIS)
+def pedir_mudanca(agente, atual, numeros, historico, recusa=None):
+    b = blocos(atual)
+    presentes = [n for n in EDITAVEIS if n in b]
+    partes = "\n\n".join(ast.get_source_segment(atual, b[n]) for n in presentes)
     prompt = (
         "Você é o editor e diretor de um canal cristão em português sobre fé e saúde emocional. Analise os "
         "números e o histórico e proponha NO MÁXIMO UMA mudança para melhorar o interesse do público, sem "
@@ -174,7 +185,7 @@ def pedir_mudanca(agente, atual, numeros, historico):
         "(criar_tela_short, 1080x1920) e da escolha da capa e do trecho (INSTRUCAO_DESTAQUE). Compare "
         "vídeos com vídeos e Shorts com Shorts. Os temas do canal são fixos: não os troque nem acrescente outros. Considere que vídeos antigos acumulam mais visualizações. Se não houver sinal "
         "claro, use bloco \"nenhum\".\n"
-        f"Blocos que pode reescrever: {', '.join(EDITAVEIS)}. Devolva o bloco COMPLETO, mantendo nome e "
+        f"Blocos que pode reescrever: {', '.join(presentes)} (ignore qualquer outro citado acima). Devolva o bloco COMPLETO, mantendo nome e "
         "parâmetros.\n"
         f"Em funções, só pode usar estes nomes: {', '.join(sorted(NOMES))}; e estes métodos: "
         f"{', '.join(sorted(ATRIBUTOS))}. Sem import e sem while. VOLUME_MUSICA entre 0.05 e 0.30.\n"
@@ -183,6 +194,9 @@ def pedir_mudanca(agente, atual, numeros, historico):
         f"HISTÓRICO DE MUDANÇAS:\n{json.dumps(historico[-8:], ensure_ascii=False)}\n\n"
         f"CÓDIGO ATUAL:\n{partes}"
     )
+    if recusa:
+        prompt += (f"\n\nSua proposta anterior foi RECUSADA por este erro: {recusa}\n"
+                   "Corrija o problema ou responda com bloco \"nenhum\".")
     chave = agente._chave_gemini()
     erro = None
     for modelo in agente.modelos_de_texto(chave):
@@ -240,13 +254,23 @@ def dirigir():
         print(f"{longos} vídeos com mais de 48 h; preciso de {MINIMO_VIDEOS}.")
         return
     atual = ALVO.read_text(encoding="utf-8")
-    p = pedir_mudanca(agente, atual, numeros, historico)
-    if p.get("bloco") == "nenhum":
-        print(f"Sem mudança: {p.get('motivo')}")
+    recusa = None
+    for tentativa in range(1, TENTATIVAS + 1):
+        p = pedir_mudanca(agente, atual, numeros, historico, recusa)
+        try:
+            if p.get("bloco") == "nenhum":
+                print(f"Sem mudança: {p.get('motivo')}")
+                return
+            validar(p["bloco"], p["codigo"], atual)
+            novo = substituir(atual, p["bloco"], p["codigo"])
+            testar(novo)
+            break
+        except (ValueError, SyntaxError, KeyError, TypeError, AttributeError, subprocess.TimeoutExpired) as e:
+            recusa = f"{type(e).__name__}: {e}"[:600]
+            print(f"Tentativa {tentativa} recusada: {recusa}")
+    else:
+        print("::warning::Nenhuma proposta passou nos testes. O agente não foi alterado.")
         return
-    validar(p["bloco"], p["codigo"], atual)
-    novo = substituir(atual, p["bloco"], p["codigo"])
-    testar(novo)
     ALVO.write_text(novo, encoding="utf-8")
     historico.append({"data": datetime.now(timezone.utc).isoformat(), "bloco": p["bloco"],
                       "motivo": p.get("motivo", ""),
@@ -256,5 +280,63 @@ def dirigir():
     print(f"Alterado: {p['bloco']}. Motivo: {p.get('motivo')}")
 
 
+def ocultar_segredos(texto):
+    """Apaga chaves e tokens antes de gravar o erro no repositório."""
+    for nome, valor in os.environ.items():
+        if any(x in nome.upper() for x in ("KEY", "TOKEN", "SECRET", "PASSWORD")) and len(valor) >= 8:
+            texto = texto.replace(valor, "***")
+    return re.sub(r"AIza[\w-]{20,}|ya29\.[\w.-]+|gh[pousr]_\w{20,}|1//[\w-]{20,}|(?<=key=)[\w-]+", "***", texto)
+
+
+def diagnosticar(erro):
+    """Pede à IA uma explicação do erro. Só explica: não altera nenhum arquivo."""
+    try:
+        import agente_autonomo as agente
+        chave = agente._chave_gemini()
+        pergunta = ("Explique em português simples a causa provável deste erro de um script Python rodando no "
+                    "GitHub Actions e o que fazer para corrigir. Não invente o que não dá para saber.\n\n" + erro)
+        for modelo in agente.modelos_de_texto(chave):
+            try:
+                r = agente._http_json(
+                    f"https://generativelanguage.googleapis.com/v1beta/models/{modelo}:generateContent", chave,
+                    {"contents": [{"parts": [{"text": pergunta}]}]})
+                return r["candidates"][0]["content"]["parts"][0]["text"]
+            except Exception:
+                continue
+    except Exception:
+        pass
+    return "Não foi possível obter o diagnóstico da IA."
+
+
+def registrar_erro():
+    """Mostra o erro na página da execução e grava em erro_diretor.txt."""
+    detalhe = traceback.format_exc()
+    if isinstance(sys.exc_info()[1], subprocess.CalledProcessError):
+        detalhe += str(sys.exc_info()[1].stderr or "")
+    detalhe = ocultar_segredos(detalhe)[-3000:]
+    texto = (f"Data (UTC): {datetime.now(timezone.utc):%d/%m/%Y %H:%M}\n\nERRO:\n{detalhe}\n"
+             f"DIAGNÓSTICO DA IA (confira antes de aplicar):\n{ocultar_segredos(diagnosticar(detalhe))}\n")
+    print(texto)
+    try:
+        resumo = os.getenv("GITHUB_STEP_SUMMARY")
+        if resumo:
+            with open(resumo, "a", encoding="utf-8") as f:
+                f.write(f"```\n{texto}\n```\n")
+        RELATORIO.write_text(texto, encoding="utf-8")
+        if os.getenv("GITHUB_ACTIONS"):
+            git("config", "user.name", "diretor-do-canal")
+            git("config", "user.email", "diretor@users.noreply.github.com")
+            git("add", RELATORIO.name)
+            git("commit", "-m", "relatório: erro do diretor", "--", RELATORIO.name)
+            git("pull", "--rebase", "--autostash")
+            git("push")
+    except Exception as e:
+        print(f"Não consegui salvar o relatório: {ocultar_segredos(str(e))[:200]}")
+
+
 if __name__ == "__main__":
-    desfazer() if "--desfazer" in sys.argv else dirigir()
+    try:
+        desfazer() if "--desfazer" in sys.argv else dirigir()
+    except Exception:
+        registrar_erro()
+        sys.exit(1)
