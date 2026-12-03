@@ -264,4 +264,4 @@ def dirigir():
 
 
 if __name__ == "__main__":
-    desfazer() if "--desfazer" in sys.argv else dirigir()0
+    desfazer() if "--desfazer" in sys.argv else dirigir()
