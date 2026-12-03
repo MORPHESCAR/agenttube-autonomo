@@ -1,267 +1,639 @@
-"""Editor e diretor do canal: analisa os números e reescreve as partes criativas do agente_autonomo.py.
+"""Gera e publica no YouTube um vídeo com uma mensagem nova, sem nenhuma intervenção.
 
-python diretor.py             analisa e, se valer a pena, altera uma parte do código
-python diretor.py --desfazer  reverte a última alteração do diretor (usado quando a publicação falha)
+Cada execução cria uma mensagem inédita que une a Bíblia e a psicologia, escolhe vídeos
+de fundo que representam o tema (Pexels), narra com voz neural, monta o vídeo e publica
+no canal. Agende a cada 12 horas (veja o workflow).
 
-Só pode reescrever os blocos em EDITAVEIS. Toda alteração passa por validação e teste antes do commit.
+python agente_autonomo.py          gera e publica
+python agente_autonomo.py --teste  só gera o vídeo
+
+Variáveis de ambiente:
+  GEMINI_API_KEY      chave do Gemini (obrigatória)
+  PIXABAY_API_KEY     chave gratuita do Pixabay (vídeos de fundo)
+  PEXELS_API_KEY      opcional: chave do Pexels, usada se o Pixabay não tiver resultado
+                      (sem nenhuma das duas, o fundo fica estático)
+  GOOGLE_TOKEN_JSON   conteúdo do token.json do YouTube (ou um token.json ao lado do script)
+  MODELO_TEXTO        opcional, força um modelo de texto específico
 """
-import ast
-import builtins
+import asyncio
 import json
 import os
+import random
+import re
+import shutil
 import subprocess
 import sys
-import tempfile
-from datetime import datetime, timezone
+import textwrap
+import time
+import urllib.parse
+import urllib.request
+from datetime import datetime
 from pathlib import Path
 
+import edge_tts
+from PIL import Image, ImageDraw, ImageFont
+
 BASE = Path(__file__).resolve().parent
-ALVO = BASE / "agente_autonomo.py"
-HISTORICO = BASE / "diretor_historico.json"
+SAIDA = BASE / "saida"
+VOZ = "pt-BR-AntonioNeural"
+# Locução padrão (voz original). Para o estilo "rádio" use VOZ_VELOCIDADE=-14%, VOZ_TOM=-6Hz, VOZ_TRATAR=1.
+VOZ_VELOCIDADE = os.getenv("VOZ_VELOCIDADE", "-5%")
+VOZ_TOM = os.getenv("VOZ_TOM", "+0Hz")
+VOZ_TRATAR = os.getenv("VOZ_TRATAR", "0") == "1"
+FILTRO_VOZ = ("highpass=f=70,equalizer=f=140:t=q:w=1.0:g=3,equalizer=f=3500:t=q:w=1.2:g=-2,"
+              "acompressor=threshold=-20dB:ratio=3:attack=15:release=250,"
+              "aecho=0.8:0.88:60:0.18,loudnorm=I=-16:TP=-1.5:LRA=9")
+PRIVACIDADE = "public"
+UA = "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120 Safari/537.36"
 
-MINIMO_VIDEOS = 20        # vídeos com mais de 48 h antes de mexer em algo
-DIAS_ENTRE_MUDANCAS = 1.5  # permite as três análises da semana
+# Temas sorteados a cada execução para manter a variedade (a IA adapta se o tema já foi usado).
+TEMAS = [
+    "ansiedade e preocupação com o futuro", "culpa e vergonha", "luto e saudade",
+    "solidão", "esgotamento e cansaço da alma", "perdão e mágoa guardada",
+    "autoestima e valor pessoal", "medo de falhar", "comparação com os outros",
+    "descanso e limites", "raiva e como lidar com ela", "recomeçar depois de uma perda",
+    "relacionamentos que machucam", "pensamentos que não param", "gratidão em dias difíceis",
+    "paciência e espera", "decisões difíceis", "propósito e sentido",
+    "ser forte o tempo todo", "pedir ajuda sem se sentir fraco", "esperança quando nada muda",
+    "autocobrança e perfeccionismo", "rejeição e abandono", "tristeza que não passa",
+]
 
-CONSTANTES = ("BUSCAS_PADRAO", "ESTILO_VOZ", "VOLUME_MUSICA", "INSTRUCAO_DESTAQUE")
-FUNCOES = ("prompt_rascunho", "prompt_humanizar", "criar_tela", "dividir", "criar_miniatura",
-           "criar_tela_short")
-EDITAVEIS = CONSTANTES + FUNCOES
-
-# O que o código novo de uma função pode usar. Qualquer outra coisa é recusada.
-NOMES = {"len", "range", "enumerate", "zip", "min", "max", "sum", "int", "float", "str", "list", "tuple",
-         "dict", "set", "sorted", "reversed", "round", "abs", "any", "all",
-         "Image", "ImageDraw", "ImageFont", "textwrap", "re", "json", "fonte", "FORMATO_JSON"}
-ATRIBUTOS = {"new", "Draw", "rectangle", "rounded_rectangle", "multiline_text", "text", "textbbox",
-             "multiline_textbbox", "textlength", "line", "ellipse", "polygon", "alpha_composite", "save",
-             "fill", "wrap", "split", "join", "strip", "lstrip", "rstrip", "append", "extend", "upper",
-             "lower", "title", "replace", "count", "startswith", "endswith", "dumps"}
-
-
-def blocos(fonte_codigo):
-    """Mapa nome -> nó, para funções e constantes do nível principal."""
-    achados = {}
-    for no in ast.parse(fonte_codigo).body:
-        if isinstance(no, ast.FunctionDef):
-            achados[no.name] = no
-        elif isinstance(no, ast.Assign) and isinstance(no.targets[0], ast.Name):
-            achados[no.targets[0].id] = no
-    return achados
-
-
-def validar(nome, codigo, atual):
-    """Levanta ValueError se o código proposto sair do permitido."""
-    arvore = ast.parse(codigo)
-    if nome not in blocos(atual):
-        raise ValueError(f"o bloco {nome} não existe no agente")
-    if nome not in EDITAVEIS or len(arvore.body) != 1:
-        raise ValueError("bloco não permitido ou com mais de uma definição")
-    no = arvore.body[0]
-    if nome in CONSTANTES:
-        if not (isinstance(no, ast.Assign) and len(no.targets) == 1
-                and isinstance(no.targets[0], ast.Name) and no.targets[0].id == nome):
-            raise ValueError("a constante deve ser uma única atribuição")
-        valor = ast.literal_eval(no.value)  # só valores literais
-        if nome == "BUSCAS_PADRAO":
-            ok = isinstance(valor, list) and len(valor) >= 5 and all(isinstance(v, str) for v in valor)
-        elif nome == "INSTRUCAO_DESTAQUE":
-            ok = isinstance(valor, str) and 40 <= len(valor) <= 1200
-        elif nome == "ESTILO_VOZ":
-            ok = isinstance(valor, str) and 10 <= len(valor) <= 400
-        else:
-            ok = isinstance(valor, float) and 0.05 <= valor <= 0.30
-        if not ok:
-            raise ValueError("valor fora do permitido")
-        return
-    original = blocos(atual)[nome]
-    if not (isinstance(no, ast.FunctionDef) and no.name == nome and not no.decorator_list
-            and not no.returns and ast.dump(no.args) == ast.dump(original.args)):
-        raise ValueError("a função deve manter o nome e os parâmetros")
-    locais = {a.arg for a in ast.walk(no) if isinstance(a, ast.arg)}
-    locais |= {n.id for n in ast.walk(no) if isinstance(n, ast.Name) and isinstance(n.ctx, ast.Store)}
-    if any(l in dir(builtins) and l not in NOMES for l in locais):
-        raise ValueError("nome reservado usado como variável")
-    proibidos = (ast.Import, ast.ImportFrom, ast.Global, ast.Nonlocal, ast.ClassDef, ast.While,
-                 ast.With, ast.AsyncFunctionDef, ast.Await)
-    for n in ast.walk(no):
-        if isinstance(n, proibidos) or (isinstance(n, ast.FunctionDef) and n is not no):
-            raise ValueError(f"construção não permitida: {type(n).__name__}")
-        if isinstance(n, ast.Name) and isinstance(n.ctx, ast.Load) and n.id not in NOMES | locais:
-            raise ValueError(f"nome não permitido: {n.id}")
-        if isinstance(n, ast.Attribute):
-            if n.attr not in ATRIBUTOS or isinstance(n.ctx, ast.Store):
-                raise ValueError(f"atributo não permitido: {n.attr}")
-        if isinstance(n, ast.Call) and isinstance(n.func, ast.Attribute) and n.func.attr == "save":
-            if not (len(n.args) == 1 and isinstance(n.args[0], ast.Name) and n.args[0].id == "destino"):
-                raise ValueError("só é permitido salvar em 'destino'")
+# Usadas só se a IA não devolver termos de busca para os vídeos de fundo.
+BUSCAS_PADRAO = [
+    "sunrise over mountains", "calm ocean waves", "sunlight through forest", "clouds moving sky",
+    "rain on window", "candle flame", "foggy road", "wheat field wind",
+]
 
 
-def substituir(atual, nome, codigo):
-    no = blocos(atual)[nome]
-    linhas = atual.splitlines(keepends=True)
-    return "".join(linhas[:no.lineno - 1]) + codigo.strip("\n") + "\n" + "".join(linhas[no.end_lineno:])
+def log(msg):
+    print(f"[{datetime.now().strftime('%H:%M:%S')}] {msg}", flush=True)
 
 
-TESTE = """
-import sys, tempfile, pathlib
-sys.path.insert(0, sys.argv[1])
-import candidato as a
-texto = "Respire. Deus ouve você mesmo no silêncio; descanse um pouco hoje. " * 5
-trechos = a.dividir(texto)
-assert trechos and " ".join(trechos).split() == texto.split(), "dividir perdeu texto"
-assert max(map(len, trechos)) <= 220, "trechos longos demais"
-p = a.prompt_rascunho("solidão", ["Título antigo"])
-assert a.FORMATO_JSON in p and "solidão" in p and "Título antigo" in p and "buscas" in p
-assert a.FORMATO_JSON in a.prompt_humanizar({"titulo": "x"})
-pasta = pathlib.Path(tempfile.mkdtemp())
-a.criar_tela(trechos[0], "Salmos 23:1", pasta / "t.png")
-from PIL import Image
-img = Image.open(pasta / "t.png")
-assert img.size == (1920, 1080) and img.mode == "RGBA"
-assert img.getchannel("A").getextrema()[0] < 200, "a tela cobre todo o vídeo de fundo"
-for nome, tamanho in (("criar_tela_short", (1080, 1920)), ("criar_miniatura", (1920, 1080))):
-    funcao = getattr(a, nome, None)
-    if funcao is None:
-        continue
-    funcao("Você não está só", "Salmos 23:1", pasta / "x.png")
-    img = Image.open(pasta / "x.png")
-    assert img.size == tamanho and img.mode == "RGBA"
-    assert img.getchannel("A").getextrema()[0] < 200, "a camada cobre todo o fundo"
-"""
+# --------------------------------------------------------------------------
+# YouTube
+# --------------------------------------------------------------------------
+
+def conectar_youtube():
+    """Devolve o cliente do YouTube, ou levanta erro se não houver credencial."""
+    from google.auth.transport.requests import Request
+    from google.oauth2.credentials import Credentials
+    from googleapiclient.discovery import build
+
+    token = BASE / "token.json"
+    if not token.exists():
+        conteudo = os.getenv("GOOGLE_TOKEN_JSON") or os.getenv("TOKEN_JSON")
+        if not conteudo:
+            raise RuntimeError("Sem token.json e sem o secret GOOGLE_TOKEN_JSON.")
+        token.write_text(conteudo, encoding="utf-8")
+    cred = Credentials.from_authorized_user_file(str(token))
+    if not cred.valid:
+        cred.refresh(Request())
+    return build("youtube", "v3", credentials=cred)
 
 
-def testar(codigo):
-    """Executa o código candidato isolado, sem nenhuma chave no ambiente."""
-    with tempfile.TemporaryDirectory() as d:
-        Path(d, "candidato.py").write_text(codigo, encoding="utf-8")
-        Path(d, "teste.py").write_text(TESTE, encoding="utf-8")
-        limpo = {k: v for k, v in os.environ.items() if k in ("PATH", "HOME", "SYSTEMROOT")}
-        r = subprocess.run([sys.executable, "teste.py", d], cwd=d, env=limpo,
-                           capture_output=True, text=True, timeout=120)
-        if r.returncode:
-            raise ValueError(f"teste falhou: {r.stderr.strip()[-300:]}")
+def titulos_recentes(youtube, quantidade=15):
+    """Títulos dos últimos vídeos do canal (para não repetir tema). Falha em silêncio."""
+    if youtube is None:
+        return []
+    try:
+        res = youtube.search().list(part="snippet", forMine=True, type="video",
+                                    order="date", maxResults=quantidade).execute()
+        return [i["snippet"]["title"] for i in res.get("items", [])]
+    except Exception as e:
+        log(f"Aviso: não consegui ler os vídeos recentes do canal ({str(e)[:120]}). "
+            "O token talvez não tenha a permissão youtube.readonly.")
+        return []
 
 
-def coletar_numeros(agente):
-    youtube = agente.conectar_youtube()
-    canal = youtube.channels().list(part="contentDetails", mine=True).execute()
-    lista = canal["items"][0]["contentDetails"]["relatedPlaylists"]["uploads"]
-    ids, pagina = [], None
-    for _ in range(3):  # até 150 envios (vídeos e Shorts)
-        itens = youtube.playlistItems().list(part="contentDetails", playlistId=lista, maxResults=50,
-                                             pageToken=pagina).execute()
-        ids += [i["contentDetails"]["videoId"] for i in itens["items"]]
-        pagina = itens.get("nextPageToken")
-        if not pagina:
-            break
-    videos = []
-    for i in range(0, len(ids), 50):
-        videos += youtube.videos().list(part="snippet,statistics", id=",".join(ids[i:i + 50])).execute()["items"]
-    agora, saida = datetime.now(timezone.utc), []
-    for v in videos:
-        publicado = datetime.fromisoformat(v["snippet"]["publishedAt"].replace("Z", "+00:00"))
-        dias = (agora - publicado).total_seconds() / 86400
-        if dias < 2:
-            continue
-        e = v.get("statistics", {})
-        saida.append({"titulo": v["snippet"]["title"],
-                      "tipo": "short" if "#Shorts" in v["snippet"]["title"] else "video", "publicado": publicado.isoformat(),
-                      "dias": round(dias, 1), "views": int(e.get("viewCount", 0)),
-                      "likes": int(e.get("likeCount", 0)), "comentarios": int(e.get("commentCount", 0))})
-    return saida
+def publicar(youtube, video, titulo, descricao):
+    from googleapiclient.http import MediaFileUpload
+
+    corpo = {
+        "snippet": {"title": titulo[:100],
+                    "description": descricao[:4900],
+                    "tags": ["bíblia", "fé", "reflexão", "psicologia", "saúde emocional", "ansiedade"],
+                    "categoryId": "22", "defaultLanguage": "pt-BR"},
+        "status": {"privacyStatus": PRIVACIDADE, "selfDeclaredMadeForKids": False},
+    }
+    envio = youtube.videos().insert(part="snippet,status", body=corpo,
+                                    media_body=MediaFileUpload(str(video), resumable=True))
+    resposta = None
+    while resposta is None:
+        _, resposta = envio.next_chunk(num_retries=3)
+    link = f"https://youtu.be/{resposta['id']}"
+    situacao = resposta.get("status", {}).get("privacyStatus")
+    print(f"Publicado no canal: {link}")
+    if situacao and situacao != "public":
+        # Projetos de API sem auditoria do YouTube têm os vídeos travados como privados.
+        log(f"ATENÇÃO: o vídeo foi enviado, mas ficou '{situacao}'. Isso acontece quando o projeto da API "
+            "ainda não passou pela auditoria do YouTube; torne o vídeo público no YouTube Studio ou "
+            "solicite a auditoria de API.")
 
 
-def pedir_mudanca(agente, atual, numeros, historico):
-    b = blocos(atual)
-    presentes = [n for n in EDITAVEIS if n in b]
-    partes = "\n\n".join(ast.get_source_segment(atual, b[n]) for n in presentes)
-    prompt = (
-        "Você é o editor e diretor de um canal cristão em português sobre fé e saúde emocional. Analise os "
-        "números e o histórico e proponha NO MÁXIMO UMA mudança para melhorar o interesse do público, sem "
-        "clickbait enganoso. Você também cuida da miniatura (criar_miniatura), do visual do Short "
-        "(criar_tela_short, 1080x1920) e da escolha da capa e do trecho (INSTRUCAO_DESTAQUE). Compare "
-        "vídeos com vídeos e Shorts com Shorts. Os temas do canal são fixos: não os troque nem acrescente outros. Considere que vídeos antigos acumulam mais visualizações. Se não houver sinal "
-        "claro, use bloco \"nenhum\".\n"
-        f"Blocos que pode reescrever: {', '.join(presentes)} (ignore qualquer outro citado acima). Devolva o bloco COMPLETO, mantendo nome e "
-        "parâmetros.\n"
-        f"Em funções, só pode usar estes nomes: {', '.join(sorted(NOMES))}; e estes métodos: "
-        f"{', '.join(sorted(ATRIBUTOS))}. Sem import e sem while. VOLUME_MUSICA entre 0.05 e 0.30.\n"
-        "Responda só com JSON: {\"bloco\": \"...\", \"codigo\": \"...\", \"motivo\": \"...\"}\n\n"
-        f"NÚMEROS:\n{json.dumps(numeros, ensure_ascii=False)}\n\n"
-        f"HISTÓRICO DE MUDANÇAS:\n{json.dumps(historico[-8:], ensure_ascii=False)}\n\n"
-        f"CÓDIGO ATUAL:\n{partes}"
+# --------------------------------------------------------------------------
+# Mensagem (Bíblia + psicologia), gerada pela IA em duas etapas
+# --------------------------------------------------------------------------
+
+def _chave_gemini():
+    chave = os.getenv("GEMINI_API_KEY") or os.getenv("GOOGLE_API_KEY")
+    if not chave:
+        raise RuntimeError("Defina GEMINI_API_KEY (secret do repositório).")
+    return chave
+
+
+def _http_json(url, chave, corpo=None, timeout=120):
+    req = urllib.request.Request(
+        url, data=None if corpo is None else json.dumps(corpo).encode("utf-8"),
+        headers={"x-goog-api-key": chave, "Content-Type": "application/json"},
     )
-    chave = agente._chave_gemini()
-    erro = None
-    for modelo in agente.modelos_de_texto(chave):
+    with urllib.request.urlopen(req, timeout=timeout) as r:
+        return json.loads(r.read().decode("utf-8"))
+
+
+def _versao(nome):
+    m = re.search(r"(\d+(?:\.\d+)*)", nome)
+    return tuple(int(x) for x in m.group(1).split(".")) if m else (0,)
+
+
+def modelos_de_texto(chave):
+    """Lista os modelos de texto disponíveis para a chave, do mais novo ao mais antigo."""
+    forcado = os.getenv("MODELO_TEXTO")
+    if forcado:
+        return [forcado.replace("models/", "")]
+    reserva = ["gemini-2.5-flash", "gemini-flash-latest", "gemini-2.0-flash"]
+    try:
+        dados = _http_json("https://generativelanguage.googleapis.com/v1beta/models?pageSize=200", chave)
+    except Exception as e:
+        log(f"Aviso: não consegui listar os modelos ({str(e)[:120]}); tentando nomes padrão.")
+        return reserva
+    evitar = ("image", "tts", "live", "audio", "embedding", "robotics", "computer", "vision", "learnlm")
+    nomes = []
+    for m in dados.get("models", []):
+        n = m["name"].replace("models/", "")
+        if ("generateContent" in m.get("supportedGenerationMethods", [])
+                and n.startswith("gemini") and "flash" in n
+                and not any(x in n for x in evitar)):
+            nomes.append(n)
+    nomes.sort(key=lambda n: (("lite" in n), tuple(-x for x in _versao(n))))
+    if not nomes:
+        log("Aviso: a lista de modelos não trouxe nenhum Gemini de texto; tentando nomes padrão.")
+        return reserva
+    return nomes[:4]
+
+
+def _limpar(texto):
+    """Tira travessões, asteriscos e espaços sobrando que denunciam texto de IA."""
+    texto = re.sub(r"\s*[—–]\s*", ", ", str(texto))
+    texto = texto.replace("*", "").replace("#", "")
+    texto = re.sub(r"\s+([,.;:!?])", r"\1", texto)
+    return re.sub(r"\s{2,}", " ", texto).strip()
+
+
+def _validar_mensagem(m):
+    paragrafos = [_limpar(p) for p in m.get("paragrafos", []) if _limpar(p)]
+    titulo = _limpar(m.get("titulo", ""))
+    referencia = _limpar(m.get("referencia", ""))
+    if not (titulo and referencia and 5 <= len(paragrafos) <= 10):
+        raise ValueError("mensagem incompleta")
+    buscas = [_limpar(b) for b in (m.get("buscas") or []) if isinstance(b, str) and _limpar(b)][:12]
+    return {"titulo": titulo[:95], "referencia": referencia, "paragrafos": paragrafos, "buscas": buscas}
+
+
+def _chamar_json(modelo, chave, prompt, temperatura):
+    url = f"https://generativelanguage.googleapis.com/v1beta/models/{modelo}:generateContent"
+    resp = _http_json(url, chave, {
+        "contents": [{"parts": [{"text": prompt}]}],
+        "generationConfig": {"responseMimeType": "application/json", "temperature": temperatura},
+    })
+    texto = resp["candidates"][0]["content"]["parts"][0]["text"]
+    texto = re.sub(r"^```(?:json)?|```$", "", texto.strip(), flags=re.M).strip()
+    return _validar_mensagem(json.loads(texto))
+
+
+FORMATO_JSON = (
+    'Responda APENAS com JSON neste formato: {"titulo": "até 70 caracteres, que desperte '
+    'curiosidade sem prometer o que o vídeo não entrega", "referencia": "Livro capítulo:versículos", '
+    '"paragrafos": ["...", "..."], "buscas": ["...", "..."]}. O campo "buscas" tem um termo para cada '
+    'parágrafo, na mesma ordem, para procurar vídeos de fundo (veja as regras acima).'
+)
+
+
+def prompt_rascunho(tema, ja_usados):
+    evitar = "\n".join(f"- {t}" for t in ja_usados) or "- (nenhum ainda)"
+    return (
+        "Você é um pastor evangélico brasileiro com formação sólida em psicologia, gravando uma "
+        "mensagem de áudio curta para quem está cansado, ansioso ou sobrecarregado. Você une cuidado "
+        "espiritual e entendimento psicológico numa fala só, de forma simples e sem separar as duas coisas.\n\n"
+        f"Tema de hoje (sugestão; mude se já foi abordado): {tema}.\n\n"
+        "Como construir a mensagem:\n"
+        "- Comece direto no sentimento ou numa cena do dia a dia que o ouvinte reconheça, sem saudação "
+        "e sem anunciar o tema.\n"
+        "- Traga um texto bíblico real e explique o contexto dele, sem forçar o sentido.\n"
+        "- Explique o que acontece por dentro da pessoa usando conceitos da psicologia em palavras simples "
+        "(ruminação, autocobrança, regulação emocional, culpa e vergonha, limites, luto, e outros), sem "
+        "jargão e sem inventar estudos, números, pesquisadores ou citações.\n"
+        "- Mostre como o texto bíblico e o entendimento psicológico se encontram naquele sentimento.\n"
+        "- Dê um passo pequeno e concreto para hoje (uma respiração lenta, dar nome ao que sente, escrever "
+        "uma frase, falar com alguém de confiança, uma oração bem específica).\n"
+        "- Se o assunto for sofrimento intenso (tristeza profunda, pânico, luto pesado), diga com naturalidade "
+        "que procurar um psicólogo ou um médico também é cuidado, e que fé e acompanhamento andam juntos.\n"
+        "- Feche de modo natural, ligado ao texto bíblico, sem resumo e sem moral da história.\n\n"
+        "Estilo:\n"
+        "- Fale como gente, no tom de quem conversa com um amigo. Frases de tamanhos variados, algumas bem "
+        "curtas. Pelo menos uma pergunta direta ao ouvinte.\n"
+        "- Se usar um exemplo do cotidiano, apresente como 'imagine' ou 'pense numa pessoa que...', nunca "
+        "como caso real.\n"
+        "- Sem travessão, sem listas, sem emojis, sem hashtags.\n"
+        "- Evite 'nos dias de hoje', 'é importante ressaltar', 'vale destacar', 'em suma', o padrão "
+        "'não só X, mas também Y' e enumerações sempre de três itens.\n"
+        "- Não prometa cura, não diga que a fé substitui tratamento e não diagnostique ninguém.\n"
+        "- Versículos: só reais. Se não tiver certeza da redação exata, parafraseie sem aspas e cite a referência.\n\n"
+        "Vídeos de fundo (campo \"buscas\"): para CADA parágrafo, escreva um termo de busca em INGLÊS, de 2 a 4 "
+        "palavras, que descreva uma cena de vídeo de arquivo que represente o clima daquele parágrafo, em ordem "
+        "progressiva (do mais tenso ao mais sereno, se a mensagem seguir esse caminho). Prefira cenas concretas "
+        "e bonitas da natureza e do cotidiano, como 'stormy ocean waves', 'rain on window', 'foggy forest path', "
+        "'sunrise over mountains', 'candle flame', 'person walking alone', 'open bible'. Sem nomes de pessoas, "
+        "marcas, texto na tela nem cenas perturbadoras.\n\n"
+        "Tamanho: de 6 a 8 parágrafos curtos, de 300 a 400 palavras no total.\n\n"
+        f"Já publicados no canal (não repita tema nem passagem):\n{evitar}\n\n" + FORMATO_JSON
+    )
+
+
+def prompt_humanizar(rascunho):
+    return (
+        "Abaixo está o rascunho de uma mensagem falada, que será narrada em vídeo. Reescreva para soar ainda "
+        "mais natural e humana, como uma pessoa realmente falaria: varie o tamanho das frases, corte repetições, "
+        "troque qualquer expressão que pareça texto de IA ou frase pronta, e não deixe o texto perfeito demais. "
+        "Preserve as ideias, o texto bíblico, a referência e o passo prático. Não invente fatos, estudos, "
+        "citações nem versículos. Mantenha: sem travessão, sem listas, sem emojis, sem resumo no final, com "
+        "pelo menos uma pergunta direta ao ouvinte, de 6 a 8 parágrafos curtos. Mantenha também o campo "
+        "\"buscas\" com um termo em inglês para cada parágrafo, na mesma ordem dos parágrafos.\n\n"
+        f"Rascunho:\n{json.dumps(rascunho, ensure_ascii=False)}\n\n" + FORMATO_JSON
+    )
+
+
+def gerar_mensagem(ja_usados):
+    chave = _chave_gemini()
+    tema = random.choice(TEMAS)
+    log(f"Tema sorteado: {tema}")
+    ultimo = None
+    for modelo in modelos_de_texto(chave):
+        for tentativa in (1, 2):
+            try:
+                log(f"Escrevendo a mensagem com {modelo} (tentativa {tentativa})...")
+                rascunho = _chamar_json(modelo, chave, prompt_rascunho(tema, ja_usados), 0.9)
+                try:
+                    log("Humanizando o texto...")
+                    final = _chamar_json(modelo, chave, prompt_humanizar(rascunho), 0.8)
+                    final["buscas"] = final["buscas"] or rascunho["buscas"]
+                    return final
+                except Exception as e:
+                    log(f"  -> humanização falhou ({str(e)[:100]}); usando o rascunho.")
+                    return rascunho
+            except Exception as e:
+                ultimo = e
+                log(f"  -> falhou: {str(e)[:160]}")
+    raise RuntimeError(f"Não consegui gerar a mensagem com a IA: {ultimo}")
+
+
+# --------------------------------------------------------------------------
+# Vídeos de fundo (Pixabay e, opcionalmente, Pexels)
+# --------------------------------------------------------------------------
+
+def _pixabay_candidatos(termo, chave):
+    """Vídeos reais (não animações) em HD ou Full HD que combinam com o termo: [(id, link)]."""
+    url = "https://pixabay.com/api/videos/?" + urllib.parse.urlencode(
+        {"key": chave, "q": termo[:100], "video_type": "film", "per_page": 20, "min_width": 1280})
+    req = urllib.request.Request(url, headers={"User-Agent": UA})
+    with urllib.request.urlopen(req, timeout=30) as r:
+        dados = json.loads(r.read().decode("utf-8"))
+    candidatos = []
+    for hit in dados.get("hits", []):
+        if hit.get("duration", 0) < 4:
+            continue
+        for nome in ("medium", "small"):  # medium costuma ser 1920x1080; small, 1280x720
+            v = (hit.get("videos") or {}).get(nome) or {}
+            if v.get("url") and v.get("width", 0) >= 1280 and v.get("width", 0) >= v.get("height", 0):
+                candidatos.append((f"pixabay:{hit['id']}", v["url"]))
+                break
+    return candidatos
+
+
+def _candidatos_fundo(termo):
+    """Procura vídeos de fundo nas fontes configuradas, na ordem Pixabay e depois Pexels."""
+    for nome, funcao in (("PIXABAY_API_KEY", _pixabay_candidatos), ("PEXELS_API_KEY", _pexels_candidatos)):
+        chave = os.getenv(nome)
+        if not chave:
+            continue
         try:
-            r = agente._http_json(
-                f"https://generativelanguage.googleapis.com/v1beta/models/{modelo}:generateContent", chave,
-                {"contents": [{"parts": [{"text": prompt}]}],
-                 "generationConfig": {"responseMimeType": "application/json", "temperature": 0.7}}, timeout=240)
-            return json.loads(r["candidates"][0]["content"]["parts"][0]["text"])
+            achados = funcao(termo, chave)
+            if achados:
+                return achados
         except Exception as e:
-            erro = e
-    raise RuntimeError(f"Nenhum modelo respondeu: {erro}")
+            log(f"  -> busca ({nome.split('_')[0].title()}) falhou para '{termo}' ({str(e)[:100]})")
+    return []
 
 
-def git(*args):
-    return subprocess.run(["git", *args], cwd=BASE, check=True, capture_output=True, text=True).stdout.strip()
+def _pexels_candidatos(termo, chave):
+    """Vídeos horizontais em Full HD que combinam com o termo: [(id, link)]."""
+    url = "https://api.pexels.com/videos/search?" + urllib.parse.urlencode(
+        {"query": termo, "orientation": "landscape", "size": "medium", "per_page": 15})
+    req = urllib.request.Request(url, headers={"Authorization": chave, "User-Agent": UA})
+    with urllib.request.urlopen(req, timeout=30) as r:
+        dados = json.loads(r.read().decode("utf-8"))
+    candidatos = []
+    for v in dados.get("videos", []):
+        if v.get("duration", 0) < 4:
+            continue
+        arquivos = [f for f in v.get("video_files", [])
+                    if f.get("file_type") == "video/mp4" and f.get("width") and 1280 <= f["width"] <= 1920]
+        if arquivos:
+            melhor = min(arquivos, key=lambda f: abs(f["width"] - 1920))
+            candidatos.append((f"pexels:{v['id']}", melhor["link"]))
+    return candidatos
 
 
-def salvar(mensagem, *arquivos):
-    git("config", "user.name", "diretor-do-canal")
-    git("config", "user.email", "diretor@users.noreply.github.com")
-    git("add", *arquivos)
-    git("commit", "-m", mensagem)
-    git("pull", "--rebase")
-    git("push")
+def baixar_clipe(termo, destino, usados, cache):
+    """Baixa um vídeo de fundo para o termo, sem repetir vídeos já usados. Devolve True/False."""
+    try:
+        if termo not in cache:
+            cache[termo] = _candidatos_fundo(termo)
+        livres = [c for c in cache[termo] if c[0] not in usados]
+        if not livres:
+            log(f"  -> sem vídeo novo para '{termo}'.")
+            return False
+        vid, link = random.choice(livres[:8])
+        for tentativa in (1, 2):
+            try:
+                req = urllib.request.Request(link, headers={"User-Agent": UA})
+                with urllib.request.urlopen(req, timeout=90) as r, open(destino, "wb") as f:
+                    shutil.copyfileobj(r, f)
+                if Path(destino).stat().st_size > 50000:
+                    usados.add(vid)
+                    return True
+            except Exception as e:
+                log(f"  -> download falhou ({str(e)[:100]}), tentativa {tentativa}")
+                time.sleep(2)
+    except Exception as e:
+        log(f"  -> busca de vídeo falhou para '{termo}' ({str(e)[:120]})")
+    return False
 
 
-def desfazer():
-    ultimo = git("log", "-1", "--format=%H %s", "--", ALVO.name)
-    sha, assunto = ultimo.split(" ", 1)
-    if not assunto.startswith("diretor:"):
-        print("A última mudança no script não foi do diretor; nada a desfazer.")
-        return
-    anterior = git("show", f"{sha}~1:{ALVO.name}")
-    ALVO.write_text(anterior + "\n", encoding="utf-8")
-    historico = json.loads(HISTORICO.read_text(encoding="utf-8"))
-    historico[-1]["desfeita"] = "a publicação falhou depois desta mudança"
-    HISTORICO.write_text(json.dumps(historico, ensure_ascii=False, indent=2), encoding="utf-8")
-    salvar("revertido: mudança do diretor após falha na publicação", ALVO.name, HISTORICO.name)
-    print("Mudança desfeita.")
+# --------------------------------------------------------------------------
+# Vídeo
+# --------------------------------------------------------------------------
+
+def fonte(tamanho):
+    for caminho in ("/usr/share/fonts/truetype/dejavu/DejaVuSerif-Bold.ttf",
+                    "C:/Windows/Fonts/georgiab.ttf"):
+        if Path(caminho).exists():
+            return ImageFont.truetype(caminho, tamanho)
+    raise FileNotFoundError("Fonte não encontrada (instale fonts-dejavu-core).")
 
 
-def dirigir():
-    import agente_autonomo as agente
+async def _narrar_edge(texto, destino, voz):
+    await edge_tts.Communicate(texto, voz, rate=VOZ_VELOCIDADE, pitch=VOZ_TOM).save(str(destino))
 
-    historico = json.loads(HISTORICO.read_text(encoding="utf-8")) if HISTORICO.exists() else []
-    if historico:
-        dias = (datetime.now(timezone.utc) - datetime.fromisoformat(historico[-1]["data"])).total_seconds() / 86400
-        if dias < DIAS_ENTRE_MUDANCAS:
-            print(f"Última mudança há {dias:.1f} dias; aguardando.")
+
+def _audio_ok(destino):
+    return Path(destino).exists() and Path(destino).stat().st_size > 1000
+
+
+def _tratar_voz(destino):
+    """Aplica o tratamento de estúdio (graves quentes, compressão leve, eco curto). Se falhar, mantém o áudio original."""
+    bruto = Path(str(destino) + ".bruto.mp3")
+    try:
+        Path(destino).replace(bruto)
+        subprocess.run(["ffmpeg", "-y", "-loglevel", "error", "-i", str(bruto), "-af", FILTRO_VOZ,
+                        "-ar", "44100", "-b:a", "128k", str(destino)], check=True)
+        if not _audio_ok(destino):
+            raise RuntimeError("áudio tratado vazio")
+        bruto.unlink()
+    except Exception as e:
+        log(f"  -> tratamento de voz falhou ({str(e)[:100]}); usando áudio sem tratamento.")
+        if bruto.exists():
+            bruto.replace(destino)
+
+
+def narrar(texto, destino):
+    """Narra com edge-tts (tentativas e vozes reserva); se o Edge falhar, cai para o gTTS."""
+    for voz in (VOZ, "pt-BR-FabioNeural", "pt-BR-FranciscaNeural"):
+        for tentativa in (1, 2):
+            try:
+                asyncio.run(_narrar_edge(texto, destino, voz))
+                if _audio_ok(destino):
+                    if VOZ_TRATAR:
+                        _tratar_voz(destino)
+                    return
+            except Exception as e:
+                log(f"  -> edge-tts ({voz}, tentativa {tentativa}) falhou: {str(e)[:120]}")
+                time.sleep(2 * tentativa)
+    try:
+        from gtts import gTTS
+        gTTS(text=texto, lang="pt").save(str(destino))
+        if _audio_ok(destino):
+            log("  -> Narração feita com gTTS (reserva).")
             return
-    numeros = coletar_numeros(agente)
-    longos = sum(v["tipo"] == "video" for v in numeros)
-    if longos < MINIMO_VIDEOS:
-        print(f"{longos} vídeos com mais de 48 h; preciso de {MINIMO_VIDEOS}.")
+    except Exception as e:
+        log(f"  -> gTTS também falhou: {str(e)[:120]}")
+    raise RuntimeError("Nenhum provedor de voz funcionou (edge-tts e gTTS).")
+
+
+def verificar_ambiente(teste):
+    """Confere tudo o que o script precisa antes de gastar tempo e cota."""
+    problemas = []
+    if shutil.which("ffmpeg") is None or shutil.which("ffprobe") is None:
+        problemas.append("ffmpeg/ffprobe não encontrado (no workflow: sudo apt-get install -y ffmpeg).")
+    if not (os.getenv("GEMINI_API_KEY") or os.getenv("GOOGLE_API_KEY")):
+        problemas.append("GEMINI_API_KEY vazia ou ausente (cadastre o secret e repasse no 'env' do passo).")
+    if not teste and not ((BASE / "token.json").exists()
+                          or os.getenv("GOOGLE_TOKEN_JSON") or os.getenv("TOKEN_JSON")):
+        problemas.append("GOOGLE_TOKEN_JSON vazio ou ausente (cadastre o secret e repasse no 'env' do passo).")
+    try:
+        fonte(20)
+    except FileNotFoundError as e:
+        problemas.append(str(e))
+    if problemas:
+        raise RuntimeError("Ambiente incompleto:\n- " + "\n- ".join(problemas))
+    if not (os.getenv("PIXABAY_API_KEY") or os.getenv("PEXELS_API_KEY")):
+        log("AVISO: PIXABAY_API_KEY ausente; o vídeo sairá com fundo estático. "
+            "Crie uma chave gratuita em pixabay.com/api/docs e cadastre como secret.")
+
+
+def dividir(texto, limite=150):
+    """Quebra um parágrafo em trechos curtos, um por cena de fundo, sem cortar frases curtas."""
+    trechos, atual = [], ""
+    for frase in re.split(r"(?<=[.!?;:])\s+", texto.strip()):
+        for parte in textwrap.wrap(frase, limite):
+            if atual and len(atual) + len(parte) + 1 > limite:
+                trechos.append(atual)
+                atual = parte
+            else:
+                atual = f"{atual} {parte}".strip()
+    return trechos + [atual] if atual else trechos
+
+
+def criar_fundo_estatico(destino):
+    Image.new("RGB", (1920, 1080), (20, 44, 78)).save(destino)
+
+
+def criar_tela(texto, rodape, destino):
+    """Camada transparente: escurece o fundo e escreve o texto, legível sobre qualquer vídeo."""
+    img = Image.new("RGBA", (1920, 1080), (0, 0, 0, 0))
+    d = ImageDraw.Draw(img)
+    d.rectangle((0, 0, 1920, 1080), fill=(0, 0, 0, 110))
+    d.multiline_text((960, 500), textwrap.fill(texto, width=44), font=fonte(58),
+                     fill=(255, 255, 255, 255), anchor="mm", align="center", spacing=26,
+                     stroke_width=3, stroke_fill=(0, 0, 0, 255))
+    d.text((960, 990), rodape, font=fonte(36), fill=(255, 215, 120, 255), anchor="mm",
+           stroke_width=2, stroke_fill=(0, 0, 0, 255))
+    img.save(destino)
+
+
+def duracao_audio(caminho):
+    r = subprocess.run(["ffprobe", "-v", "error", "-show_entries", "format=duration",
+                        "-of", "csv=p=0", str(caminho)], capture_output=True, text=True, check=True)
+    return float(r.stdout.strip())
+
+
+def renderizar_parte(fundo, overlay, audio, destino):
+    """Une fundo (vídeo em loop ou imagem), texto e narração, com fade de entrada e de saída."""
+    dur = duracao_audio(audio)
+    tipo, caminho = fundo
+    if tipo == "video":
+        entrada = ["-stream_loop", "-1", "-i", str(caminho)]
+    else:
+        entrada = ["-loop", "1", "-framerate", "30", "-i", str(caminho)]
+    fade = min(0.5, dur / 4)
+    filtro = (
+        "[0:v]scale=1920:1080:force_original_aspect_ratio=increase,crop=1920:1080,fps=30,setsar=1[bg];"
+        f"[bg][1:v]overlay=0:0,fade=t=in:st=0:d={fade:.2f},fade=t=out:st={max(0.0, dur - fade):.2f}:d={fade:.2f},"
+        "format=yuv420p[v]"
+    )
+    subprocess.run(
+        ["ffmpeg", "-y", "-loglevel", "error", *entrada,
+         "-loop", "1", "-framerate", "30", "-i", str(overlay), "-i", str(audio),
+         "-filter_complex", filtro, "-map", "[v]", "-map", "2:a",
+         "-c:v", "libx264", "-preset", "veryfast", "-crf", "23",
+         "-c:a", "aac", "-ar", "48000", "-ac", "2", "-t", f"{dur:.2f}", str(destino)],
+        check=True)
+
+
+TEXTO_INTRO = ("Olá, seja bem-vindo ao nosso canal Mentes Inspiradoras. "
+               "Não se esqueça de se inscrever e compartilhar.")
+TEXTO_FINAL = "E não se esqueça: siga nosso canal, e nos ajude a crescer cada vez mais."
+
+
+def preparar_intro(destino, nome="inicio.mp4", texto=None):
+    """Padroniza inicio.mp4 / final.mp4 (1920x1080, 30 fps). Com 'texto', narra com a mesma voz
+    do restante do vídeo por cima da imagem (a imagem estende se a fala for maior que o vídeo)."""
+    origem = Path(__file__).resolve().parent / nome
+    if not origem.exists():
+        log(f"{nome} não encontrado na raiz do repositório; vídeo seguirá sem ele.")
+        return None
+    try:
+        vf = ("scale=1920:1080:force_original_aspect_ratio=decrease,"
+              "pad=1920:1080:(ow-iw)/2:(oh-ih)/2,fps=30,setsar=1")
+        saida = ["-c:v", "libx264", "-preset", "veryfast", "-crf", "20", "-pix_fmt", "yuv420p",
+                 "-c:a", "aac", "-ar", "48000", "-ac", "2", str(destino)]
+        if texto:
+            voz = Path(str(destino) + ".mp3")
+            narrar(texto, voz)
+            dur_voz = duracao_audio(voz)
+            dur_video = float(subprocess.run(
+                ["ffprobe", "-v", "error", "-show_entries", "format=duration", "-of", "csv=p=0",
+                 str(origem)], capture_output=True, text=True, check=True).stdout.strip())
+            total = max(dur_video, dur_voz + 0.9)
+            extra = max(0.0, total - dur_video)
+            subprocess.run(
+                ["ffmpeg", "-y", "-loglevel", "error", "-i", str(origem), "-i", str(voz),
+                 "-filter_complex",
+                 f"[0:v]{vf},tpad=stop_mode=clone:stop_duration={extra + 0.1:.2f},format=yuv420p[v];"
+                 "[1:a]adelay=400|400,apad[a]",
+                 "-map", "[v]", "-map", "[a]", "-t", f"{total:.2f}", *saida], check=True)
+            return destino
+        tem_audio = subprocess.run(
+            ["ffprobe", "-v", "error", "-select_streams", "a", "-show_entries", "stream=codec_type",
+             "-of", "csv=p=0", str(origem)], capture_output=True, text=True).stdout.strip() != ""
+        cmd = ["ffmpeg", "-y", "-loglevel", "error", "-i", str(origem)]
+        if not tem_audio:
+            cmd += ["-f", "lavfi", "-i", "anullsrc=r=48000:cl=stereo", "-shortest"]
+        cmd += ["-vf", vf, "-map", "0:v", "-map", "0:a" if tem_audio else "1:a", *saida]
+        subprocess.run(cmd, check=True)
+        return destino
+    except Exception as e:
+        log(f"Falha ao preparar {nome} ({str(e)[:120]}); seguindo sem ele.")
+        return None
+
+
+def gerar_completo(teste):
+    youtube = None
+    try:
+        youtube = conectar_youtube()
+    except Exception as e:
+        if not teste:
+            raise
+        log(f"Modo teste sem YouTube ({str(e)[:100]}); seguindo sem checar vídeos recentes.")
+
+    m = gerar_mensagem(titulos_recentes(youtube))
+    print(f"Vídeo completo: {m['titulo']} ({m['referencia']})")
+
+    tem_fundo = bool(os.getenv("PIXABAY_API_KEY") or os.getenv("PEXELS_API_KEY"))
+    buscas = m.get("buscas") or BUSCAS_PADRAO
+    fundo_png = SAIDA / "fundo.png"
+    criar_fundo_estatico(fundo_png)
+    usados, cache, com_video = set(), {}, 0
+
+    trechos = [(pi, t) for pi, par in enumerate(m["paragrafos"]) for t in dividir(par)]
+    partes = []
+    intro = preparar_intro(SAIDA / "intro_pronta.mp4", "inicio.mp4", TEXTO_INTRO)
+    if intro:
+        partes.append(intro)
+    for i, (pi, trecho) in enumerate(trechos):
+        overlay, audio = SAIDA / f"tela{i:03}.png", SAIDA / f"voz{i:03}.mp3"
+        parte = SAIDA / f"parte{i:03}.mp4"
+        criar_tela(trecho, m["referencia"], overlay)
+        narrar(trecho, audio)
+
+        fundo = ("imagem", fundo_png)
+        if tem_fundo:
+            termo = buscas[pi % len(buscas)]
+            clipe = SAIDA / f"clipe{i:03}.mp4"
+            if baixar_clipe(termo, clipe, usados, cache):
+                fundo = ("video", clipe)
+                com_video += 1
+                log(f"Trecho {i + 1}/{len(trechos)}: vídeo de fundo '{termo}'")
+            else:
+                log(f"Trecho {i + 1}/{len(trechos)}: sem vídeo para '{termo}', usando fundo estático.")
+        renderizar_parte(fundo, overlay, audio, parte)
+        partes.append(parte)
+    log(f"{com_video} de {len(trechos)} trechos com vídeo de fundo.")
+    final = preparar_intro(SAIDA / "final_pronto.mp4", "final.mp4", TEXTO_FINAL)
+    if final:
+        partes.append(final)
+
+    lista, video = SAIDA / "lista.txt", SAIDA / "completo.mp4"
+    lista.write_text("".join(f"file '{p.name}'\n" for p in partes), encoding="utf-8")
+    subprocess.run(["ffmpeg", "-y", "-loglevel", "error", "-f", "concat", "-safe", "0",
+                    "-i", str(lista), "-c", "copy", str(video)], check=True)
+    if teste:
+        print(f"Modo teste: vídeo gerado em {video} (nada foi publicado).")
         return
-    atual = ALVO.read_text(encoding="utf-8")
-    p = pedir_mudanca(agente, atual, numeros, historico)
-    if p.get("bloco") == "nenhum":
-        print(f"Sem mudança: {p.get('motivo')}")
-        return
-    validar(p["bloco"], p["codigo"], atual)
-    novo = substituir(atual, p["bloco"], p["codigo"])
-    testar(novo)
-    ALVO.write_text(novo, encoding="utf-8")
-    historico.append({"data": datetime.now(timezone.utc).isoformat(), "bloco": p["bloco"],
-                      "motivo": p.get("motivo", ""),
-                      "media_views": round(sum(v["views"] for v in numeros) / len(numeros), 1)})
-    HISTORICO.write_text(json.dumps(historico, ensure_ascii=False, indent=2), encoding="utf-8")
-    salvar(f"diretor: altera {p['bloco']}", ALVO.name, HISTORICO.name)
-    print(f"Alterado: {p['bloco']}. Motivo: {p.get('motivo')}")
+    descricao = (f"{m['referencia']}\n\n" + "\n\n".join(m["paragrafos"])
+                 + "\n\nNarração em voz sintética. Esta mensagem é um conteúdo de reflexão e não "
+                   "substitui o acompanhamento de um psicólogo ou médico.")
+    fontes = sorted({u.split(":")[0].title() for u in usados})
+    if fontes:
+        descricao += "\n\nVídeos de fundo: " + " e ".join(fontes) + "."
+    publicar(youtube, video, m["titulo"], descricao)
+
+
+def main():
+    teste = "--teste" in sys.argv
+    verificar_ambiente(teste)
+    SAIDA.mkdir(exist_ok=True)
+    gerar_completo(teste)
 
 
 if __name__ == "__main__":
-    desfazer() if "--desfazer" in sys.argv else dirigir()
+    main()
