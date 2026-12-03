@@ -1,0 +1,56 @@
+Data (UTC): 03/12/2026 12:40
+
+ERRO:
+Traceback (most recent call last):
+  File "/home/runner/work/agenttube-autonomo/agenttube-autonomo/diretor.py", line 339, in <module>
+    desfazer() if "--desfazer" in sys.argv else dirigir()
+                                                ^^^^^^^^^
+  File "/home/runner/work/agenttube-autonomo/agenttube-autonomo/diretor.py", line 259, in dirigir
+    p = pedir_mudanca(agente, atual, numeros, historico, recusa)
+        ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/home/runner/work/agenttube-autonomo/agenttube-autonomo/diretor.py", line 211, in pedir_mudanca
+    raise RuntimeError(f"Nenhum modelo respondeu: {erro}")
+RuntimeError: Nenhum modelo respondeu: HTTP Error 503: Service Unavailable
+
+DIAGNÓSTICO DA IA (confira antes de aplicar):
+Aqui está uma explicação simples do que está acontecendo:
+
+### A Causa Provável
+O erro **HTTP 503: Service Unavailable** significa que o servidor para o qual o seu script está enviando pedidos (provavelmente uma API de Inteligência Artificial, como OpenAI, Google Gemini ou Anthropic) está **temporariamente fora do ar ou sobrecarregado**.
+
+Não é um erro no seu código (a lógica está correta), mas sim uma resposta do "outro lado" dizendo: *"No momento, não consigo processar sua pergunta. Tente novamente mais tarde."*
+
+Como isso está rodando no GitHub Actions, o script simplesmente para porque não recebeu a resposta que precisava para continuar.
+
+---
+
+### O que fazer para corrigir
+
+Como o erro é externo (do servidor da API), você tem duas frentes de ação:
+
+#### 1. Ação Imediata (Manual)
+*   **Apenas tente rodar novamente:** Como o erro 503 costuma ser temporário, muitas vezes basta disparar o Workflow do GitHub Actions de novo e ele funcionará.
+*   **Verifique o Status:** Se o erro persistir, verifique a página de status do provedor da API que você está usando (ex: status.openai.com).
+
+#### 2. Melhoria no Código (Prevenção)
+Para evitar que o script quebre toda vez que a API oscilar, você deve implementar uma **lógica de repetição (retry)**. 
+
+No arquivo `diretor.py`, na função `pedir_mudanca`, você pode envolver a chamada da API em um laço que tenta novamente após alguns segundos se receber um erro 503.
+
+**Exemplo conceitual do que adicionar:**
+```python
+import time
+
+# ... dentro da função que faz a chamada ...
+for tentativa in range(3): # Tenta 3 vezes
+    try:
+        # código que chama a API
+        break # Se funcionar, sai do laço
+    except Exception as e:
+        if "503" in str(e) and tentativa < 2:
+            time.sleep(5) # Espera 5 segundos antes de tentar de novo
+            continue
+        raise e # Se falhar todas as vezes, aí sim dá o erro
+```
+
+**Resumo:** O problema é instabilidade no servidor da IA. Se você não quiser mudar o código agora, apenas execute a tarefa novamente no GitHub.
