@@ -48,8 +48,23 @@ FILTRO_VOZ = ("highpass=f=70,equalizer=f=140:t=q:w=1.0:g=3,equalizer=f=3500:t=q:
 PRIVACIDADE = "public"
 UA = "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120 Safari/537.36"
 
+# Temas sobre salvação e seguir a Cristo.
+TEMAS_SALVACAO = [
+    "o que é preciso para ser salvo", "salvação pela graça e não por merecimento",
+    "arrependimento de verdade", "nascer de novo", "frequentar a igreja não é o mesmo que seguir a Cristo",
+    "negar a si mesmo e tomar a cruz", "o que estamos fazendo com a nossa vida",
+    "a brevidade da vida e a eternidade", "onde está o seu tesouro", "servir a dois senhores",
+    "fé que não muda a vida", "pecados que a gente trata como normais", "perdoar como fomos perdoados",
+    "o que agrada a Deus", "obediência quando custa caro", "conhecer sobre Deus e conhecer a Deus",
+    "o primeiro amor que esfriou", "voltar para casa como o filho pródigo", "a porta estreita",
+    "frutos de uma vida transformada", "vida de oração e intimidade com Deus", "amar o próximo na prática",
+    "orgulho e a justiça própria", "adiar a decisão por Cristo", "Jesus como Senhor e não só como socorro",
+    "perseverar até o fim", "a certeza do amor de Deus para quem se sente indigno",
+]
+
+# Temas anteriores. Os dois grupos entram no sorteio (linha TEMAS abaixo).
 # Temas sorteados a cada execução para manter a variedade (a IA adapta se o tema já foi usado).
-TEMAS = [
+TEMAS_EMOCIONAIS = [
     "ansiedade e preocupação com o futuro", "culpa e vergonha", "luto e saudade",
     "solidão", "esgotamento e cansaço da alma", "perdão e mágoa guardada",
     "autoestima e valor pessoal", "medo de falhar", "comparação com os outros",
@@ -75,6 +90,8 @@ TEMAS = [
     "mudanças que assustam",
 ]
 
+TEMAS = TEMAS_SALVACAO + TEMAS_EMOCIONAIS
+
 # Usadas só se a IA não devolver termos de busca para os vídeos de fundo.
 BUSCAS_PADRAO = [
     "sunrise over mountains", "calm ocean waves", "sunlight through forest", "clouds moving sky",
@@ -84,8 +101,8 @@ BUSCAS_PADRAO = [
 
 # Como a IA escolhe o trecho que vira Short (o diretor pode reescrever este texto).
 INSTRUCAO_DESTAQUE = (
-    "Escolha o parágrafo em que deve começar um Short de menos de um minuto. Prefira um começo que prenda "
-    "a atenção sozinho, fale de um sentimento reconhecível e faça sentido sem o resto do vídeo."
+    "Escolha o parágrafo em que deve começar um Short de menos de um minuto. Prefira o começo mais direto, "
+    "que faça a pessoa parar e pensar na própria vida diante de Cristo e que faça sentido sozinho."
 )
 DURACAO_MAX_SHORT = 58.0  # segundos
 
@@ -137,7 +154,7 @@ def publicar(youtube, video, titulo, descricao):
     corpo = {
         "snippet": {"title": titulo[:100],
                     "description": descricao[:4900],
-                    "tags": ["bíblia", "fé", "reflexão", "psicologia", "saúde emocional", "ansiedade"],
+                    "tags": ["bíblia", "fé", "Jesus", "salvação", "arrependimento", "reflexão"],
                     "categoryId": "22", "defaultLanguage": "pt-BR"},
         "status": {"privacyStatus": PRIVACIDADE, "selfDeclaredMadeForKids": False},
     }
@@ -248,53 +265,55 @@ FORMATO_JSON = (
 def prompt_rascunho(tema, ja_usados):
     evitar = "\n".join(f"- {t}" for t in ja_usados) or "- (nenhum ainda)"
     return (
-        "Você é um pastor evangélico brasileiro com formação sólida em psicologia, gravando uma "
-        "mensagem de áudio curta para quem está cansado, ansioso ou sobrecarregado. Você une cuidado "
-        "espiritual e entendimento psicológico numa fala só, de forma simples e sem separar as duas coisas.\n\n"
+        "Você é um pastor evangélico brasileiro gravando uma mensagem curta, direta e marcante sobre salvação "
+        "e sobre seguir a Cristo de verdade. Quem ouve precisa parar e pensar no que está fazendo da própria "
+        "vida e no que precisa mudar para seguir a Cristo e agradar a Deus.\n\n"
         f"Tema de hoje (sugestão; mude se já foi abordado): {tema}.\n\n"
         "Como construir a mensagem:\n"
-        "- Comece direto no sentimento ou numa cena do dia a dia que o ouvinte reconheça, sem saudação "
-        "e sem anunciar o tema.\n"
-        "- Traga um texto bíblico real e explique o contexto dele, sem forçar o sentido.\n"
-        "- Explique o que acontece por dentro da pessoa usando conceitos da psicologia em palavras simples "
-        "(ruminação, autocobrança, regulação emocional, culpa e vergonha, limites, luto, e outros), sem "
-        "jargão e sem inventar estudos, números, pesquisadores ou citações.\n"
-        "- Mostre como o texto bíblico e o entendimento psicológico se encontram naquele sentimento.\n"
-        "- Dê um passo pequeno e concreto para hoje (uma respiração lenta, dar nome ao que sente, escrever "
-        "uma frase, falar com alguém de confiança, uma oração bem específica).\n"
-        "- Se o assunto for sofrimento intenso (tristeza profunda, pânico, luto pesado), diga com naturalidade "
-        "que procurar um psicólogo ou um médico também é cuidado, e que fé e acompanhamento andam juntos.\n"
-        "- Feche de modo natural, ligado ao texto bíblico, sem resumo e sem moral da história.\n\n"
+        "- A primeira frase precisa prender: uma pergunta incômoda e honesta ou uma verdade bíblica dita sem "
+        "rodeio. Sem saudação e sem anunciar o tema.\n"
+        "- Parta de um texto bíblico real, explique o contexto e não force o sentido.\n"
+        "- Confronte com amor. Fale de pecado e arrependimento com clareza, incluindo você mesmo, e aponte "
+        "para Cristo: sua morte, sua ressurreição e a graça.\n"
+        "- Deixe claro que a salvação é pela graça, mediante a fé em Jesus, e não se compra com obras; e que a "
+        "fé verdadeira traz arrependimento, obediência e vida transformada.\n"
+        "- Faça o ouvinte examinar a própria vida com perguntas concretas sobre tempo, escolhas, dinheiro, "
+        "relacionamentos e o que ele coloca no lugar de Deus.\n"
+        "- Dê um passo claro para hoje (orar confessando algo específico, ler uma passagem, pedir perdão, "
+        "procurar uma igreja).\n"
+        "- Termine com um chamado ou uma pergunta que fique na cabeça, ligada ao texto bíblico, sem resumo.\n\n"
+        "Limites:\n"
+        "- O impacto vem da verdade do texto. Não use ameaça, pânico, culpa sem esperança nem urgência "
+        "inventada, e sempre mostre o caminho de volta.\n"
+        "- Não prometa cura, riqueza ou fim dos problemas. Não ataque igrejas, religiões, pessoas ou grupos. "
+        "Não fale de política nem entre em disputas entre denominações.\n"
+        "- Não invente testemunhos, histórias reais, estudos, números ou citações.\n"
+        "- Versículos: só reais. Se não tiver certeza da redação exata, parafraseie sem aspas e cite a "
+        "referência.\n\n"
         "Estilo:\n"
-        "- Fale como gente, no tom de quem conversa com um amigo. Frases de tamanhos variados, algumas bem "
-        "curtas. Pelo menos uma pergunta direta ao ouvinte.\n"
-        "- Se usar um exemplo do cotidiano, apresente como 'imagine' ou 'pense numa pessoa que...', nunca "
-        "como caso real.\n"
+        "- Oral, direto, com calor humano. Frases curtas, algumas bem curtas. Perguntas diretas ao ouvinte.\n"
         "- Sem travessão, sem listas, sem emojis, sem hashtags.\n"
         "- Evite 'nos dias de hoje', 'é importante ressaltar', 'vale destacar', 'em suma', o padrão "
-        "'não só X, mas também Y' e enumerações sempre de três itens.\n"
-        "- Não prometa cura, não diga que a fé substitui tratamento e não diagnostique ninguém.\n"
-        "- Versículos: só reais. Se não tiver certeza da redação exata, parafraseie sem aspas e cite a referência.\n\n"
-        "Vídeos de fundo (campo \"buscas\"): para CADA parágrafo, escreva um termo de busca em INGLÊS, de 2 a 4 "
-        "palavras, que descreva uma cena de vídeo de arquivo que represente o clima daquele parágrafo, em ordem "
-        "progressiva (do mais tenso ao mais sereno, se a mensagem seguir esse caminho). Prefira cenas concretas "
-        "e bonitas da natureza e do cotidiano, como 'stormy ocean waves', 'rain on window', 'foggy forest path', "
-        "'sunrise over mountains', 'candle flame', 'person walking alone', 'open bible'. Sem nomes de pessoas, "
+        "'não só X, mas também Y' e enumerações sempre de três itens.\n\n"
+        "Título: direto e que faça pensar, sem sensacionalismo e sem letras todas maiúsculas.\n\n"
+        "Vídeos de fundo (campo \"buscas\"): para CADA parágrafo, um termo em INGLÊS de 2 a 4 palavras com uma "
+        "cena que represente o clima, em ordem progressiva, como 'stormy sky', 'person walking alone', "
+        "'narrow path', 'wooden cross sunset', 'open bible', 'sunrise over mountains'. Sem nomes de pessoas, "
         "marcas, texto na tela nem cenas perturbadoras.\n\n"
-        "Tamanho: de 6 a 8 parágrafos curtos, de 300 a 400 palavras no total.\n\n"
+        "Tamanho: de 6 a 8 parágrafos curtos, de 250 a 350 palavras no total.\n\n"
         f"Já publicados no canal (não repita tema nem passagem):\n{evitar}\n\n" + FORMATO_JSON
     )
 
 
 def prompt_humanizar(rascunho):
     return (
-        "Abaixo está o rascunho de uma mensagem falada, que será narrada em vídeo. Reescreva para soar ainda "
-        "mais natural e humana, como uma pessoa realmente falaria: varie o tamanho das frases, corte repetições, "
-        "troque qualquer expressão que pareça texto de IA ou frase pronta, e não deixe o texto perfeito demais. "
-        "Preserve as ideias, o texto bíblico, a referência e o passo prático. Não invente fatos, estudos, "
-        "citações nem versículos. Mantenha: sem travessão, sem listas, sem emojis, sem resumo no final, com "
-        "pelo menos uma pergunta direta ao ouvinte, de 6 a 8 parágrafos curtos. Mantenha também o campo "
-        "\"buscas\" com um termo em inglês para cada parágrafo, na mesma ordem dos parágrafos.\n\n"
+        "Abaixo está o rascunho de uma pregação curta, que será narrada em vídeo. Reescreva para soar como um "
+        "pastor falando de verdade: mais direto, sem rodeios, com frases curtas, cortando repetições e "
+        "frases prontas. Mantenha a firmeza do confronto, a graça, a esperança, o texto bíblico, a referência "
+        "e o passo prático. Não suavize a mensagem, não acrescente ameaça e não invente fatos, histórias, "
+        "citações nem versículos. Sem travessão, sem listas, sem emojis, sem resumo no final, com perguntas "
+        "diretas ao ouvinte, de 6 a 8 parágrafos curtos. Mantenha o campo \"buscas\" com um termo em inglês "
+        "para cada parágrafo, na mesma ordem.\n\n"
         f"Rascunho:\n{json.dumps(rascunho, ensure_ascii=False)}\n\n" + FORMATO_JSON
     )
 
