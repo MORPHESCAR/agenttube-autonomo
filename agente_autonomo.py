@@ -56,6 +56,21 @@ TEMAS = [
     "paciência e espera", "decisões difíceis", "propósito e sentido",
     "ser forte o tempo todo", "pedir ajuda sem se sentir fraco", "esperança quando nada muda",
     "autocobrança e perfeccionismo", "rejeição e abandono", "tristeza que não passa",
+    # família e relacionamentos
+    "casamento em crise", "criar filhos sem se culpar", "conflitos na família",
+    "a ausência do pai", "separação e recomeço",
+    # trabalho e dinheiro
+    "preocupação com dinheiro e dívidas", "desemprego e a sensação de inutilidade",
+    "pressão no trabalho",
+    # mente e emoções
+    "insônia e a cabeça que não desliga", "irritação e falta de paciência com quem amamos",
+    "inveja e como lidar com ela", "arrependimento pelo que já passou",
+    # fé
+    "quando a oração parece sem resposta", "dúvidas na fé sem culpa",
+    "mágoa com a igreja",
+    # fases da vida
+    "envelhecer e o medo do tempo", "sentir que está atrasado na vida",
+    "mudanças que assustam",
 ]
 
 # Usadas só se a IA não devolver termos de busca para os vídeos de fundo.
@@ -226,9 +241,8 @@ def prompt_rascunho(tema, ja_usados):
         "espiritual e entendimento psicológico numa fala só, de forma simples e sem separar as duas coisas.\n\n"
         f"Tema de hoje (sugestão; mude se já foi abordado): {tema}.\n\n"
         "Como construir a mensagem:\n"
-        "- O início é fundamental para o interesse: comece com uma pergunta direta em primeira pessoa ou "
-        "um pensamento interno que capture uma dúvida secreta do ouvinte (ex: 'E se eu estiver fazendo tudo errado?' "
-        "ou 'Por que parece que eu sou o único que não consegue descansar?'). Sem saudações e sem introduções.\n"
+        "- Comece direto no sentimento ou numa cena do dia a dia que o ouvinte reconheça, sem saudação "
+        "e sem anunciar o tema.\n"
         "- Traga um texto bíblico real e explique o contexto dele, sem forçar o sentido.\n"
         "- Explique o que acontece por dentro da pessoa usando conceitos da psicologia em palavras simples "
         "(ruminação, autocobrança, regulação emocional, culpa e vergonha, limites, luto, e outros), sem "
@@ -251,9 +265,10 @@ def prompt_rascunho(tema, ja_usados):
         "- Versículos: só reais. Se não tiver certeza da redação exata, parafraseie sem aspas e cite a referência.\n\n"
         "Vídeos de fundo (campo \"buscas\"): para CADA parágrafo, escreva um termo de busca em INGLÊS, de 2 a 4 "
         "palavras, que descreva uma cena de vídeo de arquivo que represente o clima daquele parágrafo, em ordem "
-        "progressiva (do mais tenso ao mais sereno). Prefira cenas concretas da natureza e do cotidiano, como "
-        "'stormy ocean waves', 'rain on window', 'foggy forest path', 'sunrise over mountains', 'candle flame', "
-        "'person walking alone', 'open bible'. Sem nomes de pessoas, marcas, texto na tela nem cenas perturbadoras.\n\n"
+        "progressiva (do mais tenso ao mais sereno, se a mensagem seguir esse caminho). Prefira cenas concretas "
+        "e bonitas da natureza e do cotidiano, como 'stormy ocean waves', 'rain on window', 'foggy forest path', "
+        "'sunrise over mountains', 'candle flame', 'person walking alone', 'open bible'. Sem nomes de pessoas, "
+        "marcas, texto na tela nem cenas perturbadoras.\n\n"
         "Tamanho: de 6 a 8 parágrafos curtos, de 300 a 400 palavras no total.\n\n"
         f"Já publicados no canal (não repita tema nem passagem):\n{evitar}\n\n" + FORMATO_JSON
     )
