@@ -1,5 +1,7 @@
 """Gera e publica no YouTube um vídeo com uma mensagem nova, sem nenhuma intervenção.
 
+Além do vídeo completo, publica um Short vertical com um trecho da mesma mensagem.
+
 Cada execução cria uma mensagem inédita que une a Bíblia e a psicologia, escolhe vídeos
 de fundo que representam o tema (Pexels), narra com voz neural, monta o vídeo e publica
 no canal. Agende a cada 12 horas (veja o workflow).
@@ -80,6 +82,14 @@ BUSCAS_PADRAO = [
 ]
 
 
+# Como a IA escolhe o trecho que vira Short (o diretor pode reescrever este texto).
+INSTRUCAO_DESTAQUE = (
+    "Escolha o parágrafo em que deve começar um Short de menos de um minuto. Prefira um começo que prenda "
+    "a atenção sozinho, fale de um sentimento reconhecível e faça sentido sem o resto do vídeo."
+)
+DURACAO_MAX_SHORT = 58.0  # segundos
+
+
 def log(msg):
     print(f"[{datetime.now().strftime('%H:%M:%S')}] {msg}", flush=True)
 
@@ -112,8 +122,9 @@ def titulos_recentes(youtube, quantidade=15):
         return []
     try:
         res = youtube.search().list(part="snippet", forMine=True, type="video",
-                                    order="date", maxResults=quantidade).execute()
-        return [i["snippet"]["title"] for i in res.get("items", [])]
+                                    order="date", maxResults=min(50, quantidade * 2)).execute()
+        titulos = [i["snippet"]["title"] for i in res.get("items", [])]
+        return [t for t in titulos if "#Shorts" not in t][:quantidade]
     except Exception as e:
         log(f"Aviso: não consegui ler os vídeos recentes do canal ({str(e)[:120]}). "
             "O token talvez não tenha a permissão youtube.readonly.")
@@ -143,6 +154,7 @@ def publicar(youtube, video, titulo, descricao):
         log(f"ATENÇÃO: o vídeo foi enviado, mas ficou '{situacao}'. Isso acontece quando o projeto da API "
             "ainda não passou pela auditoria do YouTube; torne o vídeo público no YouTube Studio ou "
             "solicite a auditoria de API.")
+    return link
 
 
 # --------------------------------------------------------------------------
@@ -315,7 +327,7 @@ def gerar_mensagem(ja_usados):
 # Vídeos de fundo (Pixabay e, opcionalmente, Pexels)
 # --------------------------------------------------------------------------
 
-def _pixabay_candidatos(termo, chave):
+def _pixabay_candidatos(termo, chave, vertical=False):
     """Vídeos reais (não animações) em HD ou Full HD que combinam com o termo: [(id, link)]."""
     url = "https://pixabay.com/api/videos/?" + urllib.parse.urlencode(
         {"key": chave, "q": termo[:100], "video_type": "film", "per_page": 20, "min_width": 1280})
@@ -326,7 +338,9 @@ def _pixabay_candidatos(termo, chave):
     for hit in dados.get("hits", []):
         if hit.get("duration", 0) < 4:
             continue
-        for nome in ("medium", "small"):  # medium costuma ser 1920x1080; small, 1280x720
+        # Para o Short, o corte vertical usa a versão maior para não perder nitidez.
+        # medium costuma ser 1920x1080; small, 1280x720
+        for nome in (("large", "medium", "small") if vertical else ("medium", "small")):
             v = (hit.get("videos") or {}).get(nome) or {}
             if v.get("url") and v.get("width", 0) >= 1280 and v.get("width", 0) >= v.get("height", 0):
                 candidatos.append((f"pixabay:{hit['id']}", v["url"]))
@@ -334,14 +348,14 @@ def _pixabay_candidatos(termo, chave):
     return candidatos
 
 
-def _candidatos_fundo(termo):
+def _candidatos_fundo(termo, vertical=False):
     """Procura vídeos de fundo nas fontes configuradas, na ordem Pixabay e depois Pexels."""
     for nome, funcao in (("PIXABAY_API_KEY", _pixabay_candidatos), ("PEXELS_API_KEY", _pexels_candidatos)):
         chave = os.getenv(nome)
         if not chave:
             continue
         try:
-            achados = funcao(termo, chave)
+            achados = funcao(termo, chave, vertical)
             if achados:
                 return achados
         except Exception as e:
@@ -349,10 +363,11 @@ def _candidatos_fundo(termo):
     return []
 
 
-def _pexels_candidatos(termo, chave):
+def _pexels_candidatos(termo, chave, vertical=False):
     """Vídeos horizontais em Full HD que combinam com o termo: [(id, link)]."""
     url = "https://api.pexels.com/videos/search?" + urllib.parse.urlencode(
-        {"query": termo, "orientation": "landscape", "size": "medium", "per_page": 15})
+        {"query": termo, "orientation": "portrait" if vertical else "landscape", "size": "medium",
+         "per_page": 15})
     req = urllib.request.Request(url, headers={"Authorization": chave, "User-Agent": UA})
     with urllib.request.urlopen(req, timeout=30) as r:
         dados = json.loads(r.read().decode("utf-8"))
@@ -361,18 +376,19 @@ def _pexels_candidatos(termo, chave):
         if v.get("duration", 0) < 4:
             continue
         arquivos = [f for f in v.get("video_files", [])
-                    if f.get("file_type") == "video/mp4" and f.get("width") and 1280 <= f["width"] <= 1920]
+                    if f.get("file_type") == "video/mp4" and f.get("width")
+                    and (720 if vertical else 1280) <= f["width"] <= (1440 if vertical else 1920)]
         if arquivos:
-            melhor = min(arquivos, key=lambda f: abs(f["width"] - 1920))
+            melhor = min(arquivos, key=lambda f: abs(f["width"] - (1080 if vertical else 1920)))
             candidatos.append((f"pexels:{v['id']}", melhor["link"]))
     return candidatos
 
 
-def baixar_clipe(termo, destino, usados, cache):
+def baixar_clipe(termo, destino, usados, cache, vertical=False):
     """Baixa um vídeo de fundo para o termo, sem repetir vídeos já usados. Devolve True/False."""
     try:
         if termo not in cache:
-            cache[termo] = _candidatos_fundo(termo)
+            cache[termo] = _candidatos_fundo(termo, vertical)
         livres = [c for c in cache[termo] if c[0] not in usados]
         if not livres:
             log(f"  -> sem vídeo novo para '{termo}'.")
@@ -488,8 +504,8 @@ def dividir(texto, limite=150):
     return trechos + [atual] if atual else trechos
 
 
-def criar_fundo_estatico(destino):
-    Image.new("RGB", (1920, 1080), (20, 44, 78)).save(destino)
+def criar_fundo_estatico(destino, tamanho=(1920, 1080)):
+    Image.new("RGB", tamanho, (20, 44, 78)).save(destino)
 
 
 def criar_tela(texto, rodape, destino):
@@ -505,13 +521,26 @@ def criar_tela(texto, rodape, destino):
     img.save(destino)
 
 
+def criar_tela_short(texto, rodape, destino):
+    """Mesma identidade do vídeo, em pé (1080x1920), com o texto longe dos botões do YouTube."""
+    img = Image.new("RGBA", (1080, 1920), (0, 0, 0, 0))
+    d = ImageDraw.Draw(img)
+    d.rectangle((0, 0, 1080, 1920), fill=(0, 0, 0, 110))
+    d.multiline_text((540, 860), textwrap.fill(texto, width=24), font=fonte(58),
+                     fill=(255, 255, 255, 255), anchor="mm", align="center", spacing=26,
+                     stroke_width=3, stroke_fill=(0, 0, 0, 255))
+    d.text((540, 1450), rodape, font=fonte(40), fill=(255, 215, 120, 255), anchor="mm",
+           stroke_width=2, stroke_fill=(0, 0, 0, 255))
+    img.save(destino)
+
+
 def duracao_audio(caminho):
     r = subprocess.run(["ffprobe", "-v", "error", "-show_entries", "format=duration",
                         "-of", "csv=p=0", str(caminho)], capture_output=True, text=True, check=True)
     return float(r.stdout.strip())
 
 
-def renderizar_parte(fundo, overlay, audio, destino):
+def renderizar_parte(fundo, overlay, audio, destino, tamanho=(1920, 1080)):
     """Une fundo (vídeo em loop ou imagem), texto e narração, com fade de entrada e de saída."""
     dur = duracao_audio(audio)
     tipo, caminho = fundo
@@ -520,8 +549,9 @@ def renderizar_parte(fundo, overlay, audio, destino):
     else:
         entrada = ["-loop", "1", "-framerate", "30", "-i", str(caminho)]
     fade = min(0.5, dur / 4)
+    larg, alt = tamanho
     filtro = (
-        "[0:v]scale=1920:1080:force_original_aspect_ratio=increase,crop=1920:1080,fps=30,setsar=1[bg];"
+        f"[0:v]scale={larg}:{alt}:force_original_aspect_ratio=increase,crop={larg}:{alt},fps=30,setsar=1[bg];"
         f"[bg][1:v]overlay=0:0,fade=t=in:st=0:d={fade:.2f},fade=t=out:st={max(0.0, dur - fade):.2f}:d={fade:.2f},"
         "format=yuv420p[v]"
     )
@@ -581,6 +611,91 @@ def preparar_intro(destino, nome="inicio.mp4", texto=None):
         return None
 
 
+def escolher_destaque(m):
+    """A IA diz onde o Short começa e dá um título. Se falhar, começa no primeiro parágrafo."""
+    paragrafos = "\n".join(f"{i}: {p}" for i, p in enumerate(m["paragrafos"]))
+    prompt = (f"{INSTRUCAO_DESTAQUE}\n\nCrie também um título de até 70 caracteres, sem prometer o que o "
+              'trecho não entrega. Responda só com JSON: {"inicio": 0, "titulo": "..."}\n\n'
+              f"Título do vídeo: {m['titulo']}\nParágrafos numerados:\n{paragrafos}")
+    try:
+        chave = _chave_gemini()
+        for modelo in modelos_de_texto(chave):
+            try:
+                resp = _http_json(
+                    f"https://generativelanguage.googleapis.com/v1beta/models/{modelo}:generateContent", chave,
+                    {"contents": [{"parts": [{"text": prompt}]}],
+                     "generationConfig": {"responseMimeType": "application/json", "temperature": 0.7}})
+                r = json.loads(resp["candidates"][0]["content"]["parts"][0]["text"])
+                inicio = int(r["inicio"])
+                if 0 <= inicio < len(m["paragrafos"]):
+                    return inicio, _limpar(r.get("titulo", "")) or m["titulo"]
+            except Exception as e:
+                log(f"  -> escolha do trecho falhou com {modelo} ({str(e)[:100]})")
+    except Exception as e:
+        log(f"  -> escolha do trecho falhou ({str(e)[:100]})")
+    return 0, m["titulo"]
+
+
+def gerar_short(m):
+    """Monta o Short vertical, com menos de um minuto. Devolve (arquivo, título, fontes dos fundos)."""
+    inicio, titulo = escolher_destaque(m)
+    trechos = [(pi, t) for pi, par in enumerate(m["paragrafos"]) if pi >= inicio for t in dividir(par)]
+    buscas = m.get("buscas") or BUSCAS_PADRAO
+    fundo_png = SAIDA / "short_fundo.png"
+    criar_fundo_estatico(fundo_png, (1080, 1920))
+    usados, cache = set(), {}
+    cenas, total = [], 0.0
+    for i, (pi, trecho) in enumerate(trechos):
+        audio = SAIDA / f"short_voz{i:03}.mp3"
+        narrar(trecho, audio)
+        dur = duracao_audio(audio)
+        if cenas and total + dur > DURACAO_MAX_SHORT:
+            break
+        cenas.append((pi, trecho, audio))
+        total += dur
+    # termina em fim de frase, para o Short não parar no meio do raciocínio
+    while len(cenas) > 1 and not cenas[-1][1].rstrip().endswith((".", "?", "!")):
+        cenas.pop()
+
+    partes = []
+    for i, (pi, trecho, audio) in enumerate(cenas):
+        overlay, parte = SAIDA / f"short_tela{i:03}.png", SAIDA / f"short_parte{i:03}.mp4"
+        criar_tela_short(trecho, m["referencia"], overlay)
+        fundo = ("imagem", fundo_png)
+        clipe = SAIDA / f"short_clipe{i:03}.mp4"
+        if baixar_clipe(buscas[pi % len(buscas)], clipe, usados, cache, vertical=True):
+            fundo = ("video", clipe)
+        renderizar_parte(fundo, overlay, audio, parte, (1080, 1920))
+        partes.append(parte)
+
+    lista, video = SAIDA / "short_lista.txt", SAIDA / "short.mp4"
+    lista.write_text("".join(f"file '{p.name}'\n" for p in partes), encoding="utf-8")
+    subprocess.run(["ffmpeg", "-y", "-loglevel", "error", "-f", "concat", "-safe", "0",
+                    "-i", str(lista), "-c", "copy", str(video)], check=True)
+    duracao = duracao_audio(video)
+    if duracao > 180:
+        raise RuntimeError(f"Short ficou longo demais ({duracao:.0f}s)")
+    log(f"Short pronto: {duracao:.0f}s")
+    return video, f"{titulo[:85]} #Shorts", sorted({u.split(":")[0].title() for u in usados})
+
+
+def publicar_short(youtube, m, link_completo, teste):
+    """Gera e publica o Short. Uma falha aqui não derruba o vídeo completo, que já foi publicado."""
+    try:
+        video, titulo, fontes = gerar_short(m)
+        if teste:
+            print(f"Modo teste: Short gerado em {video} (nada foi publicado).")
+            return
+        descricao = (f"{m['referencia']}\n\nMensagem completa: {link_completo}"
+                     "\n\nNarração em voz sintética. Esta mensagem é um conteúdo de reflexão e não "
+                     "substitui o acompanhamento de um psicólogo ou médico.")
+        if fontes:
+            descricao += "\n\nVídeos de fundo: " + " e ".join(fontes) + "."
+        publicar(youtube, video, titulo, descricao)
+    except Exception as e:
+        print(f"::warning::O Short não foi publicado: {str(e)[:300]}", flush=True)
+
+
 def gerar_completo(teste):
     youtube = None
     try:
@@ -633,6 +748,7 @@ def gerar_completo(teste):
                     "-i", str(lista), "-c", "copy", str(video)], check=True)
     if teste:
         print(f"Modo teste: vídeo gerado em {video} (nada foi publicado).")
+        publicar_short(youtube, m, "", teste)
         return
     descricao = (f"{m['referencia']}\n\n" + "\n\n".join(m["paragrafos"])
                  + "\n\nNarração em voz sintética. Esta mensagem é um conteúdo de reflexão e não "
@@ -640,7 +756,8 @@ def gerar_completo(teste):
     fontes = sorted({u.split(":")[0].title() for u in usados})
     if fontes:
         descricao += "\n\nVídeos de fundo: " + " e ".join(fontes) + "."
-    publicar(youtube, video, m["titulo"], descricao)
+    link = publicar(youtube, video, m["titulo"], descricao)
+    publicar_short(youtube, m, link, teste)
 
 
 def main():
