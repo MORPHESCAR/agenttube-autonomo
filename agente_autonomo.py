@@ -148,7 +148,7 @@ def titulos_recentes(youtube, quantidade=15):
         return []
 
 
-def publicar(youtube, video, titulo, descricao):
+def publicar(youtube, video, titulo, descricao, miniatura=None):
     from googleapiclient.http import MediaFileUpload
 
     corpo = {
@@ -166,6 +166,15 @@ def publicar(youtube, video, titulo, descricao):
     link = f"https://youtu.be/{resposta['id']}"
     situacao = resposta.get("status", {}).get("privacyStatus")
     print(f"Publicado no canal: {link}")
+    if miniatura and Path(miniatura).exists():
+        try:
+            youtube.thumbnails().set(
+                videoId=resposta["id"],
+                media_body=MediaFileUpload(str(miniatura), mimetype="image/jpeg"),
+            ).execute()
+            log("Miniatura enviada para o vídeo.")
+        except Exception as e:
+            log(f"Aviso: vídeo publicado, mas não consegui enviar a miniatura ({str(e)[:120]}).")
     if situacao and situacao != "public":
         # Projetos de API sem auditoria do YouTube têm os vídeos travados como privados.
         log(f"ATENÇÃO: o vídeo foi enviado, mas ficou '{situacao}'. Isso acontece quando o projeto da API "
@@ -239,8 +248,10 @@ def _validar_mensagem(m):
     referencia = _limpar(m.get("referencia", ""))
     if not (titulo and referencia and 5 <= len(paragrafos) <= 10):
         raise ValueError("mensagem incompleta")
+    texto_capa = _limpar(m.get("texto_capa", ""))[:50] or titulo[:50]
     buscas = [_limpar(b) for b in (m.get("buscas") or []) if isinstance(b, str) and _limpar(b)][:12]
-    return {"titulo": titulo[:95], "referencia": referencia, "paragrafos": paragrafos, "buscas": buscas}
+    return {"titulo": titulo[:95], "texto_capa": texto_capa, "referencia": referencia,
+            "paragrafos": paragrafos, "buscas": buscas}
 
 
 def _chamar_json(modelo, chave, prompt, temperatura):
@@ -256,7 +267,8 @@ def _chamar_json(modelo, chave, prompt, temperatura):
 
 FORMATO_JSON = (
     'Responda APENAS com JSON neste formato: {"titulo": "até 70 caracteres, que desperte '
-    'curiosidade sem prometer o que o vídeo não entrega", "referencia": "Livro capítulo:versículos", '
+    'curiosidade sem prometer o que o vídeo não entrega", "texto_capa": "3 a 6 palavras curtas e '
+    'diretas para a miniatura do vídeo", "referencia": "Livro capítulo:versículos", '
     '"paragrafos": ["...", "..."], "buscas": ["...", "..."]}. O campo "buscas" tem um termo para cada '
     'parágrafo, na mesma ordem, para procurar vídeos de fundo (veja as regras acima).'
 )
@@ -296,6 +308,8 @@ def prompt_rascunho(tema, ja_usados):
         "- Evite 'nos dias de hoje', 'é importante ressaltar', 'vale destacar', 'em suma', o padrão "
         "'não só X, mas também Y' e enumerações sempre de três itens.\n\n"
         "Título: direto e que faça pensar, sem sensacionalismo e sem letras todas maiúsculas.\n\n"
+        "Texto da capa (campo \"texto_capa\"): de 3 a 6 palavras curtas e marcantes para a miniatura do vídeo, "
+        "sem sensacionalismo.\n\n"
         "Vídeos de fundo (campo \"buscas\"): para CADA parágrafo, um termo em INGLÊS de 2 a 4 palavras com uma "
         "cena que represente o clima, em ordem progressiva, como 'stormy sky', 'person walking alone', "
         "'narrow path', 'wooden cross sunset', 'open bible', 'sunrise over mountains'. Sem nomes de pessoas, "
@@ -312,8 +326,8 @@ def prompt_humanizar(rascunho):
         "frases prontas. Mantenha a firmeza do confronto, a graça, a esperança, o texto bíblico, a referência "
         "e o passo prático. Não suavize a mensagem, não acrescente ameaça e não invente fatos, histórias, "
         "citações nem versículos. Sem travessão, sem listas, sem emojis, sem resumo no final, com perguntas "
-        "diretas ao ouvinte, de 6 a 8 parágrafos curtos. Mantenha o campo \"buscas\" com um termo em inglês "
-        "para cada parágrafo, na mesma ordem.\n\n"
+        "diretas ao ouvinte, de 6 a 8 parágrafos curtos. Mantenha o campo \"texto_capa\" (3 a 6 palavras "
+        "para a miniatura) e o campo \"buscas\" com um termo em inglês para cada parágrafo, na mesma ordem.\n\n"
         f"Rascunho:\n{json.dumps(rascunho, ensure_ascii=False)}\n\n" + FORMATO_JSON
     )
 
@@ -553,6 +567,61 @@ def criar_tela_short(texto, rodape, destino):
     img.save(destino)
 
 
+def criar_miniatura(texto, rodape, destino):
+    """Camada transparente da capa (1920x1080): destaque grande e legível para miniatura do YouTube."""
+    img = Image.new("RGBA", (1920, 1080), (0, 0, 0, 0))
+    d = ImageDraw.Draw(img)
+    d.rectangle((0, 0, 1920, 1080), fill=(0, 0, 0, 130))
+    d.line((180, 140, 1740, 140), fill=(255, 215, 120, 220), width=4)
+    tam = 104 if len(texto) <= 32 else 88 if len(texto) <= 52 else 74
+    larg = 20 if tam >= 104 else 24 if tam >= 88 else 28
+    d.multiline_text((960, 490), textwrap.fill(texto.upper(), width=larg), font=fonte(tam),
+                     fill=(255, 255, 255, 255), anchor="mm", align="center", spacing=28,
+                     stroke_width=6, stroke_fill=(0, 0, 0, 255))
+    d.rounded_rectangle((520, 860, 1400, 950), radius=24, fill=(20, 20, 20, 200),
+                        outline=(255, 215, 120, 255), width=3)
+    d.text((960, 905), rodape, font=fonte(42), fill=(255, 215, 120, 255), anchor="mm",
+           stroke_width=2, stroke_fill=(0, 0, 0, 255))
+    img.save(destino)
+
+
+def _extrair_frame_capa(clipes, destino):
+    """Extrai um frame 1920x1080 de um dos clipes baixados para servir de fundo da miniatura."""
+    candidatos = [clipes[len(clipes) // 2], *clipes] if clipes else []
+    for clipe in candidatos:
+        try:
+            subprocess.run(
+                ["ffmpeg", "-y", "-loglevel", "error", "-ss", "1.5", "-i", str(clipe),
+                 "-frames:v", "1", "-vf",
+                 "scale=1920:1080:force_original_aspect_ratio=increase,crop=1920:1080",
+                 str(destino)],
+                check=True,
+            )
+            if destino.exists() and destino.stat().st_size > 10000:
+                return destino
+        except Exception:
+            continue
+    return None
+
+
+def gerar_miniatura(m, clipes, fundo_padrao, destino):
+    """Compõe a miniatura final (JPEG <= 2 MB) combinando fundo e a camada de criar_miniatura."""
+    camada_png = SAIDA / "miniatura_camada.png"
+    frame_png = SAIDA / "miniatura_frame.png"
+    criar_miniatura(m.get("texto_capa") or m["titulo"], m["referencia"], camada_png)
+    fundo = _extrair_frame_capa(clipes, frame_png) or fundo_padrao
+    with Image.open(fundo) as img_fundo, Image.open(camada_png) as img_camada:
+        base = img_fundo.convert("RGBA")
+        if base.size != img_camada.size:
+            base = base.resize(img_camada.size)
+        final = Image.alpha_composite(base, img_camada).convert("RGB")
+    for qualidade in (92, 85, 75, 65, 55):
+        final.save(destino, format="JPEG", quality=qualidade, optimize=True)
+        if destino.stat().st_size <= 1_900_000:
+            break
+    return destino
+
+
 def duracao_audio(caminho):
     r = subprocess.run(["ffprobe", "-v", "error", "-show_entries", "format=duration",
                         "-of", "csv=p=0", str(caminho)], capture_output=True, text=True, check=True)
@@ -731,7 +800,7 @@ def gerar_completo(teste):
     buscas = m.get("buscas") or BUSCAS_PADRAO
     fundo_png = SAIDA / "fundo.png"
     criar_fundo_estatico(fundo_png)
-    usados, cache, com_video = set(), {}, 0
+    usados, cache, com_video, clipes = set(), {}, 0, []
 
     trechos = [(pi, t) for pi, par in enumerate(m["paragrafos"]) for t in dividir(par)]
     partes = []
@@ -750,6 +819,7 @@ def gerar_completo(teste):
             clipe = SAIDA / f"clipe{i:03}.mp4"
             if baixar_clipe(termo, clipe, usados, cache):
                 fundo = ("video", clipe)
+                clipes.append(clipe)
                 com_video += 1
                 log(f"Trecho {i + 1}/{len(trechos)}: vídeo de fundo '{termo}'")
             else:
@@ -765,6 +835,12 @@ def gerar_completo(teste):
     lista.write_text("".join(f"file '{p.name}'\n" for p in partes), encoding="utf-8")
     subprocess.run(["ffmpeg", "-y", "-loglevel", "error", "-f", "concat", "-safe", "0",
                     "-i", str(lista), "-c", "copy", str(video)], check=True)
+    miniatura = None
+    try:
+        miniatura = gerar_miniatura(m, clipes, fundo_png, SAIDA / "miniatura.jpg")
+        log(f"Miniatura gerada em {miniatura}")
+    except Exception as e:
+        log(f"Aviso: não consegui gerar a miniatura ({str(e)[:120]}).")
     if teste:
         print(f"Modo teste: vídeo gerado em {video} (nada foi publicado).")
         publicar_short(youtube, m, "", teste)
@@ -775,7 +851,7 @@ def gerar_completo(teste):
     fontes = sorted({u.split(":")[0].title() for u in usados})
     if fontes:
         descricao += "\n\nVídeos de fundo: " + " e ".join(fontes) + "."
-    link = publicar(youtube, video, m["titulo"], descricao)
+    link = publicar(youtube, video, m["titulo"], descricao, miniatura=miniatura)
     publicar_short(youtube, m, link, teste)
 
 
