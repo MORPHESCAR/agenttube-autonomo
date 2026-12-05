@@ -3,7 +3,13 @@ name: Publicar Video Diario
 on:
   schedule:
     - cron: '0 1,13 * * *' # 22:00 e 10:00 no horário de Brasília
-  workflow_dispatch:       # Permite disparar manualmente com 1 clique
+  workflow_dispatch:       # Permite disparar manualmente
+    inputs:
+      teste:
+        description: 'Só gerar vídeo e miniatura (--teste), sem publicar'
+        required: false
+        type: boolean
+        default: false
 
 concurrency:
   group: video-youtube
@@ -29,6 +35,7 @@ jobs:
           pip install edge-tts gTTS pillow google-api-python-client google-auth-oauthlib
 
       - name: Restaurar credenciais secretas
+        if: ${{ !inputs.teste && github.ref == 'refs/heads/main' }}
         env:
           CLIENT_SECRETS_JSON: ${{ secrets.CLIENT_SECRETS_JSON }}
           TOKEN_JSON: ${{ secrets.TOKEN_JSON }}
@@ -40,7 +47,20 @@ jobs:
         env:
           GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
           PIXABAY_API_KEY: ${{ secrets.PIXABAY_API_KEY }}
-        run: python agente_autonomo.py
+        run: |
+          if [ "${{ inputs.teste }}" = "true" ] || [ "${{ github.ref }}" != "refs/heads/main" ]; then
+            python agente_autonomo.py --teste
+          else
+            python agente_autonomo.py
+          fi
+
+      - name: Enviar arquivos de teste
+        if: ${{ !cancelled() && (inputs.teste || github.ref != 'refs/heads/main') }}
+        uses: actions/upload-artifact@v4
+        with:
+          name: saida-teste
+          path: saida/
+          if-no-files-found: ignore
 
       - name: Apagar credenciais
         if: always()
