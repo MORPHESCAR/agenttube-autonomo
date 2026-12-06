@@ -17,7 +17,7 @@ import subprocess
 import unicodedata
 
 PASTA = os.path.join(os.path.dirname(os.path.abspath(__file__)), "musicas")
-VOLUME = 0.14  # musica a ~14% da narracao
+VOLUME = 0.27  # musica a ~14% da narracao
 
 PALAVRAS = [
     ("salvacao", ["salva", "cruz", "cristo", "jesus", "graca", "perdao", "redenc", "evangelho"]),
