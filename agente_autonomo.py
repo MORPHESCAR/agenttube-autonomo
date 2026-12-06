@@ -20,6 +20,7 @@ Variáveis de ambiente:
   MODELO_TEXTO        opcional, força um modelo de texto específico
 """
 import asyncio
+from musica import clima_do_tema, escolher_musica, misturar_musica
 import json
 import os
 import random
@@ -860,6 +861,10 @@ def gerar_completo(teste):
     fontes = sorted({u.split(":")[0].title() for u in usados})
     if fontes:
         descricao += "\n\nVídeos de fundo: " + " e ".join(fontes) + "."
+    faixa = escolher_musica(clima_do_tema(m["titulo"]))
+    saida_musica = SAIDA / "video_final.mp4"
+    if faixa and misturar_musica(video, faixa, saida_musica):
+        video = saida_musica
     link = publicar(youtube, video, m["titulo"], descricao)
     publicar_short(youtube, m, link, teste)
 
