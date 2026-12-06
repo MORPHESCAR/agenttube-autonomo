@@ -1,0 +1,35 @@
+name: Baixar Musicas
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  baixar:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Baixar codigo
+        uses: actions/checkout@v5
+
+      - name: Configurar Python
+        uses: actions/setup-python@v6
+        with:
+          python-version: "3.11"
+
+      - name: Instalar dependencias
+        run: pip install requests
+
+      - name: Baixar faixas CC0
+        env:
+          FREESOUND_KEY: ${{ secrets.FREESOUND_KEY }}
+        run: python baixar_musicas.py
+
+      - name: Salvar no repositorio
+        run: |
+          git config user.name "github-actions"
+          git config user.email "github-actions@users.noreply.github.com"
+          git add musicas
+          git commit -m "Biblioteca de musicas CC0" || echo "Nada novo para salvar"
+          git push
