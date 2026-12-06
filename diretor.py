@@ -26,9 +26,8 @@ TENTATIVAS = 3             # vezes que a IA pode corrigir a própria proposta
 MINIMO_VIDEOS = 20        # vídeos com mais de 48 h antes de mexer em algo
 DIAS_ENTRE_MUDANCAS = 1.5  # permite as três análises da semana
 
-CONSTANTES = ("BUSCAS_PADRAO", "ESTILO_VOZ", "VOLUME_MUSICA", "INSTRUCAO_DESTAQUE")
-FUNCOES = ("prompt_rascunho", "prompt_humanizar", "criar_tela", "dividir", "criar_miniatura",
-           "criar_tela_short")
+CONSTANTES = ("BUSCAS_PADRAO", "INSTRUCAO_DESTAQUE")
+FUNCOES = ("prompt_rascunho", "prompt_humanizar", "criar_tela", "dividir", "criar_tela_short")
 EDITAVEIS = CONSTANTES + FUNCOES
 
 # O que o código novo de uma função pode usar. Qualquer outra coisa é recusada.
@@ -178,17 +177,22 @@ def pedir_mudanca(agente, atual, numeros, historico, recusa=None):
     b = blocos(atual)
     presentes = [n for n in EDITAVEIS if n in b]
     partes = "\n\n".join(ast.get_source_segment(atual, b[n]) for n in presentes)
+    detalhes = []
+    if "criar_tela_short" in presentes:
+        detalhes.append("do visual do Short (criar_tela_short, 1080x1920)")
+    if "INSTRUCAO_DESTAQUE" in presentes:
+        detalhes.append("da escolha da capa e do trecho (INSTRUCAO_DESTAQUE)")
+    cuidados = f" Você também cuida {' e '.join(detalhes)}." if detalhes else ""
     prompt = (
         "Você é o editor e diretor de um canal cristão em português sobre fé e saúde emocional. Analise os "
         "números e o histórico e proponha NO MÁXIMO UMA mudança para melhorar o interesse do público, sem "
-        "clickbait enganoso. Você também cuida da miniatura (criar_miniatura), do visual do Short "
-        "(criar_tela_short, 1080x1920) e da escolha da capa e do trecho (INSTRUCAO_DESTAQUE). Compare "
+        f"clickbait enganoso.{cuidados} Compare "
         "vídeos com vídeos e Shorts com Shorts. Os temas do canal são fixos: não os troque nem acrescente outros. Considere que vídeos antigos acumulam mais visualizações. Se não houver sinal "
         "claro, use bloco \"nenhum\".\n"
-        f"Blocos que pode reescrever: {', '.join(presentes)} (ignore qualquer outro citado acima). Devolva o bloco COMPLETO, mantendo nome e "
+        f"Blocos que pode reescrever: {', '.join(presentes)}. Devolva o bloco COMPLETO, mantendo nome e "
         "parâmetros.\n"
         f"Em funções, só pode usar estes nomes: {', '.join(sorted(NOMES))}; e estes métodos: "
-        f"{', '.join(sorted(ATRIBUTOS))}. Sem import e sem while. VOLUME_MUSICA entre 0.05 e 0.30.\n"
+        f"{', '.join(sorted(ATRIBUTOS))}. Sem import e sem while.\n"
         "Responda só com JSON: {\"bloco\": \"...\", \"codigo\": \"...\", \"motivo\": \"...\"}\n\n"
         f"NÚMEROS:\n{json.dumps(numeros, ensure_ascii=False)}\n\n"
         f"HISTÓRICO DE MUDANÇAS:\n{json.dumps(historico[-8:], ensure_ascii=False)}\n\n"
@@ -198,17 +202,17 @@ def pedir_mudanca(agente, atual, numeros, historico, recusa=None):
         prompt += (f"\n\nSua proposta anterior foi RECUSADA por este erro: {recusa}\n"
                    "Corrija o problema ou responda com bloco \"nenhum\".")
     chave = agente._chave_gemini()
-    erro = None
+    erros = []
     for modelo in agente.modelos_de_texto(chave):
         try:
             r = agente._http_json(
                 f"https://generativelanguage.googleapis.com/v1beta/models/{modelo}:generateContent", chave,
                 {"contents": [{"parts": [{"text": prompt}]}],
                  "generationConfig": {"responseMimeType": "application/json", "temperature": 0.7}}, timeout=240)
-            return json.loads(r["candidates"][0]["content"]["parts"][0]["text"])
+            return agente._parse_json(r["candidates"][0]["content"]["parts"][0]["text"])
         except Exception as e:
-            erro = e
-    raise RuntimeError(f"Nenhum modelo respondeu: {erro}")
+            erros.append(f"{modelo}: {type(e).__name__}: {str(e)[:120]}")
+    raise RuntimeError("Nenhum modelo respondeu: " + " | ".join(erros))
 
 
 def git(*args):
@@ -220,22 +224,72 @@ def salvar(mensagem, *arquivos):
     git("config", "user.email", "diretor@users.noreply.github.com")
     git("add", *arquivos)
     git("commit", "-m", mensagem)
-    git("pull", "--rebase")
+    git("pull", "--rebase", "--autostash")
     git("push")
 
 
+def _definir_saida(chave, valor):
+    """Escreve um output de step para o GitHub Actions quando disponível."""
+    saida = os.getenv("GITHUB_OUTPUT")
+    if saida:
+        with open(saida, "a", encoding="utf-8") as f:
+            f.write(f"{chave}={valor}\n")
+
+
+def _falha_externa_transitoria():
+    """Verifica no log da execução que falhou se a causa foi erro externo transitório (ex.: 503)."""
+    run_id = os.getenv("FAILED_RUN_ID")
+    if not run_id:
+        return False
+    try:
+        r = subprocess.run(["gh", "run", "view", run_id, "--log-failed"],
+                           cwd=BASE, capture_output=True, text=True, timeout=30)
+        if r.returncode != 0 or not r.stdout:
+            return False
+        cauda = "\n".join(r.stdout.splitlines()[-50:])
+        erros_codigo = ("SyntaxError", "IndentationError", "NameError", "TypeError",
+                        "AttributeError", "KeyError", "IndexError", "ImportError", "ModuleNotFoundError")
+        if any(err in cauda for err in erros_codigo):
+            return False
+        return bool(re.search(
+            r"HTTP Error (?:429|500|502|503|504)|URLError|TimeoutError|RemoteDisconnected|"
+            r"ConnectionResetError|timed out|Nenhum provedor de voz funcionou",
+            cauda,
+        ))
+    except Exception:
+        return False
+
+
 def desfazer():
+    if _falha_externa_transitoria():
+        print("Falha externa transitória detectada na publicação; mantendo a mudança do diretor.")
+        _definir_saida("revertido", "false")
+        _definir_saida("republicar", "true")
+        return
     ultimo = git("log", "-1", "--format=%H %s", "--", ALVO.name)
+    if " " not in ultimo:
+        print("Nenhum commit anterior encontrado para o script; nada a desfazer.")
+        _definir_saida("revertido", "false")
+        _definir_saida("republicar", "false")
+        return
     sha, assunto = ultimo.split(" ", 1)
     if not assunto.startswith("diretor:"):
         print("A última mudança no script não foi do diretor; nada a desfazer.")
+        _definir_saida("revertido", "false")
+        _definir_saida("republicar", "false")
         return
     anterior = git("show", f"{sha}~1:{ALVO.name}")
     ALVO.write_text(anterior + "\n", encoding="utf-8")
-    historico = json.loads(HISTORICO.read_text(encoding="utf-8"))
-    historico[-1]["desfeita"] = "a publicação falhou depois desta mudança"
-    HISTORICO.write_text(json.dumps(historico, ensure_ascii=False, indent=2), encoding="utf-8")
-    salvar("revertido: mudança do diretor após falha na publicação", ALVO.name, HISTORICO.name)
+    arquivos = [ALVO.name]
+    if HISTORICO.exists():
+        historico = json.loads(HISTORICO.read_text(encoding="utf-8"))
+        if isinstance(historico, list) and historico:
+            historico[-1]["desfeita"] = "a publicação falhou depois desta mudança"
+            HISTORICO.write_text(json.dumps(historico, ensure_ascii=False, indent=2), encoding="utf-8")
+            arquivos.append(HISTORICO.name)
+    salvar("revertido: mudança do diretor após falha na publicação", *arquivos)
+    _definir_saida("revertido", "true")
+    _definir_saida("republicar", "true")
     print("Mudança desfeita.")
 
 
@@ -299,7 +353,7 @@ def diagnosticar(erro):
             try:
                 r = agente._http_json(
                     f"https://generativelanguage.googleapis.com/v1beta/models/{modelo}:generateContent", chave,
-                    {"contents": [{"parts": [{"text": pergunta}]}]})
+                    {"contents": [{"parts": [{"text": pergunta}]}]}, tentativas=1)
                 return r["candidates"][0]["content"]["parts"][0]["text"]
             except Exception:
                 continue
@@ -323,7 +377,7 @@ def registrar_erro():
             with open(resumo, "a", encoding="utf-8") as f:
                 f.write(f"```\n{texto}\n```\n")
         RELATORIO.write_text(texto, encoding="utf-8")
-        if os.getenv("GITHUB_ACTIONS"):
+        if os.getenv("GITHUB_ACTIONS") and git("status", "--porcelain", "--", RELATORIO.name):
             git("config", "user.name", "diretor-do-canal")
             git("config", "user.email", "diretor@users.noreply.github.com")
             git("add", RELATORIO.name)

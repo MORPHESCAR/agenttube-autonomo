@@ -27,6 +27,7 @@ import subprocess
 import sys
 import textwrap
 import time
+import urllib.error
 import urllib.parse
 import urllib.request
 from datetime import datetime
@@ -185,13 +186,39 @@ def _chave_gemini():
     return chave
 
 
-def _http_json(url, chave, corpo=None, timeout=120):
-    req = urllib.request.Request(
-        url, data=None if corpo is None else json.dumps(corpo).encode("utf-8"),
-        headers={"x-goog-api-key": chave, "Content-Type": "application/json"},
-    )
-    with urllib.request.urlopen(req, timeout=timeout) as r:
-        return json.loads(r.read().decode("utf-8"))
+def _http_json(url, chave, corpo=None, timeout=120, tentativas=3):
+    """Faz requisição JSON com retentativas e backoff para erros transitórios (429/5xx/rede)."""
+    payload = None if corpo is None else json.dumps(corpo).encode("utf-8")
+    transitorios = {429, 500, 502, 503, 504}
+    for tentativa in range(tentativas):
+        req = urllib.request.Request(
+            url, data=payload,
+            headers={"x-goog-api-key": chave, "Content-Type": "application/json"},
+        )
+        try:
+            with urllib.request.urlopen(req, timeout=timeout) as r:
+                return json.loads(r.read().decode("utf-8"))
+        except urllib.error.HTTPError as e:
+            if e.code not in transitorios or tentativa == tentativas - 1:
+                raise
+            retry_after = e.headers.get("Retry-After") if e.headers else None
+            espera = 5 * (2 ** tentativa) + random.uniform(0, 2)
+            if retry_after and retry_after.isdigit():
+                espera = min(60.0, max(espera, float(retry_after)))
+            log(f"  -> API retornou HTTP {e.code}; tentando novamente em {espera:.0f}s...")
+            time.sleep(espera)
+        except (urllib.error.URLError, TimeoutError, ConnectionError) as e:
+            if tentativa == tentativas - 1:
+                raise
+            espera = 5 * (2 ** tentativa) + random.uniform(0, 2)
+            log(f"  -> falha de rede/tempo limite ({str(e)[:80]}); tentando novamente em {espera:.0f}s...")
+            time.sleep(espera)
+
+
+def _parse_json(texto):
+    """Remove cercas markdown eventuais e converte texto em objeto JSON."""
+    limpo = re.sub(r"^```(?:json)?|```$", "", texto.strip(), flags=re.M).strip()
+    return json.loads(limpo)
 
 
 def _versao(nome):
@@ -200,29 +227,33 @@ def _versao(nome):
 
 
 def modelos_de_texto(chave):
-    """Lista os modelos de texto disponíveis para a chave, do mais novo ao mais antigo."""
+    """Lista os modelos de texto disponíveis para a chave, priorizando Flash e mantendo Pro como reserva."""
     forcado = os.getenv("MODELO_TEXTO")
     if forcado:
         return [forcado.replace("models/", "")]
-    reserva = ["gemini-2.5-flash", "gemini-flash-latest", "gemini-2.0-flash"]
+    reserva = ["gemini-2.5-flash", "gemini-flash-latest", "gemini-2.0-flash", "gemini-2.5-pro"]
     try:
         dados = _http_json("https://generativelanguage.googleapis.com/v1beta/models?pageSize=200", chave)
     except Exception as e:
         log(f"Aviso: não consegui listar os modelos ({str(e)[:120]}); tentando nomes padrão.")
         return reserva
     evitar = ("image", "tts", "live", "audio", "embedding", "robotics", "computer", "vision", "learnlm")
-    nomes = []
+    flash, pro = [], []
     for m in dados.get("models", []):
         n = m["name"].replace("models/", "")
         if ("generateContent" in m.get("supportedGenerationMethods", [])
-                and n.startswith("gemini") and "flash" in n
-                and not any(x in n for x in evitar)):
-            nomes.append(n)
-    nomes.sort(key=lambda n: (("lite" in n), tuple(-x for x in _versao(n))))
-    if not nomes:
+                and n.startswith("gemini") and not any(x in n for x in evitar)):
+            if "flash" in n:
+                flash.append(n)
+            elif "pro" in n:
+                pro.append(n)
+    flash.sort(key=lambda n: (("lite" in n), tuple(-x for x in _versao(n))))
+    pro.sort(key=lambda n: (("lite" in n), tuple(-x for x in _versao(n))))
+    selecionados = flash[:4] + pro[:2]
+    if not selecionados:
         log("Aviso: a lista de modelos não trouxe nenhum Gemini de texto; tentando nomes padrão.")
         return reserva
-    return nomes[:4]
+    return selecionados
 
 
 def _limpar(texto):
@@ -250,8 +281,7 @@ def _chamar_json(modelo, chave, prompt, temperatura):
         "generationConfig": {"responseMimeType": "application/json", "temperature": temperatura},
     })
     texto = resp["candidates"][0]["content"]["parts"][0]["text"]
-    texto = re.sub(r"^```(?:json)?|```$", "", texto.strip(), flags=re.M).strip()
-    return _validar_mensagem(json.loads(texto))
+    return _validar_mensagem(_parse_json(texto))
 
 
 FORMATO_JSON = (
@@ -339,6 +369,7 @@ def gerar_mensagem(ja_usados):
             except Exception as e:
                 ultimo = e
                 log(f"  -> falhou: {str(e)[:160]}")
+                time.sleep(2)
     raise RuntimeError(f"Não consegui gerar a mensagem com a IA: {ultimo}")
 
 
@@ -644,7 +675,7 @@ def escolher_destaque(m):
                     f"https://generativelanguage.googleapis.com/v1beta/models/{modelo}:generateContent", chave,
                     {"contents": [{"parts": [{"text": prompt}]}],
                      "generationConfig": {"responseMimeType": "application/json", "temperature": 0.7}})
-                r = json.loads(resp["candidates"][0]["content"]["parts"][0]["text"])
+                r = _parse_json(resp["candidates"][0]["content"]["parts"][0]["text"])
                 inicio = int(r["inicio"])
                 if 0 <= inicio < len(m["paragrafos"]):
                     return inicio, _limpar(r.get("titulo", "")) or m["titulo"]
