@@ -11,6 +11,8 @@ python agente_autonomo.py --teste  só gera o vídeo
 
 Variáveis de ambiente:
   GEMINI_API_KEY      chave do Gemini (obrigatória)
+  AZURE_SPEECH_KEY    chave do Azure AI Speech (voz principal pt-BR-DonatoNeural)
+  AZURE_SPEECH_REGION região do Azure AI Speech (ex.: brazilsouth)
   PIXABAY_API_KEY     chave gratuita do Pixabay (vídeos de fundo)
   PEXELS_API_KEY      opcional: chave do Pexels, usada se o Pixabay não tiver resultado
                       (sem nenhuma das duas, o fundo fica estático)
@@ -30,6 +32,7 @@ import time
 import urllib.error
 import urllib.parse
 import urllib.request
+import xml.sax.saxutils as saxutils
 from datetime import datetime
 from pathlib import Path
 
@@ -38,8 +41,11 @@ from PIL import Image, ImageDraw, ImageFont
 
 BASE = Path(__file__).resolve().parent
 SAIDA = BASE / "saida"
-VOZ = "pt-BR-AntonioNeural"
-# Locução padrão (voz original). Para o estilo "rádio" use VOZ_VELOCIDADE=-14%, VOZ_TOM=-6Hz, VOZ_TRATAR=1.
+VOZ = "pt-BR-DonatoNeural"
+VOZ_AZURE_VELOCIDADE = os.getenv("VOZ_AZURE_VELOCIDADE", "-8%")
+VOZ_AZURE_TOM = os.getenv("VOZ_AZURE_TOM", "-6%")
+VOZ_EDGE_RESERVA = ("pt-BR-AntonioNeural", "pt-BR-ThalitaMultilingualNeural", "pt-BR-FranciscaNeural")
+# Locução reserva (edge-tts). Para o estilo "rádio" no Edge use VOZ_VELOCIDADE=-14%, VOZ_TOM=-6Hz, VOZ_TRATAR=1.
 VOZ_VELOCIDADE = os.getenv("VOZ_VELOCIDADE", "-5%")
 VOZ_TOM = os.getenv("VOZ_TOM", "+0Hz")
 VOZ_TRATAR = os.getenv("VOZ_TRATAR", "0") == "1"
@@ -472,6 +478,46 @@ def fonte(tamanho):
     raise FileNotFoundError("Fonte não encontrada (instale fonts-dejavu-core).")
 
 
+def _narrar_azure(texto, destino):
+    """Sintetiza áudio MP3 via endpoint REST do Azure AI Speech com SSML."""
+    chave = os.getenv("AZURE_SPEECH_KEY")
+    regiao = os.getenv("AZURE_SPEECH_REGION")
+    if not (chave and regiao):
+        raise RuntimeError("AZURE_SPEECH_KEY ou AZURE_SPEECH_REGION não definida.")
+    url = f"https://{regiao}.tts.speech.microsoft.com/cognitiveservices/v1"
+    ssml = (
+        "<speak version='1.0' xml:lang='pt-BR'>"
+        f"<voice xml:lang='pt-BR' name='{VOZ}'>"
+        f"<prosody rate='{VOZ_AZURE_VELOCIDADE}' pitch='{VOZ_AZURE_TOM}'>"
+        f"{saxutils.escape(texto)}"
+        "</prosody></voice></speak>"
+    ).encode("utf-8")
+    transitorios = {429, 500, 502, 503, 504}
+    for tentativa in (1, 2):
+        req = urllib.request.Request(
+            url,
+            data=ssml,
+            headers={
+                "Ocp-Apim-Subscription-Key": chave,
+                "Content-Type": "application/ssml+xml",
+                "X-Microsoft-OutputFormat": "audio-24khz-160kbitrate-mono-mp3",
+                "User-Agent": "AgentTube",
+            },
+        )
+        try:
+            with urllib.request.urlopen(req, timeout=30) as r:
+                Path(destino).write_bytes(r.read())
+            return
+        except urllib.error.HTTPError as e:
+            if e.code not in transitorios or tentativa == 2:
+                raise
+            time.sleep(2 * tentativa)
+        except (urllib.error.URLError, TimeoutError, ConnectionError):
+            if tentativa == 2:
+                raise
+            time.sleep(2 * tentativa)
+
+
 async def _narrar_edge(texto, destino, voz):
     await edge_tts.Communicate(texto, voz, rate=VOZ_VELOCIDADE, pitch=VOZ_TOM).save(str(destino))
 
@@ -497,8 +543,16 @@ def _tratar_voz(destino):
 
 
 def narrar(texto, destino):
-    """Narra com edge-tts (tentativas e vozes reserva); se o Edge falhar, cai para o gTTS."""
-    for voz in (VOZ, "pt-BR-FabioNeural", "pt-BR-FranciscaNeural"):
+    """Narra com Azure AI Speech (pt-BR-DonatoNeural); se falhar, cai para edge-tts e depois gTTS."""
+    try:
+        _narrar_azure(texto, destino)
+        if _audio_ok(destino):
+            if VOZ_TRATAR:
+                _tratar_voz(destino)
+            return
+    except Exception as e:
+        log(f"  -> Azure Speech ({VOZ}) indisponível ({str(e)[:120]}); tentando edge-tts.")
+    for voz in VOZ_EDGE_RESERVA:
         for tentativa in (1, 2):
             try:
                 asyncio.run(_narrar_edge(texto, destino, voz))
@@ -517,7 +571,7 @@ def narrar(texto, destino):
             return
     except Exception as e:
         log(f"  -> gTTS também falhou: {str(e)[:120]}")
-    raise RuntimeError("Nenhum provedor de voz funcionou (edge-tts e gTTS).")
+    raise RuntimeError("Nenhum provedor de voz funcionou (Azure, edge-tts e gTTS).")
 
 
 def verificar_ambiente(teste):
