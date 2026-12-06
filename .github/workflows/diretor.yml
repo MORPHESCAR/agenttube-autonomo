@@ -37,12 +37,17 @@ jobs:
           pip install edge-tts pillow google-api-python-client google-auth-oauthlib
 
       - name: Desfazer mudança que quebrou a publicação
+        id: desfazer
         if: github.event_name == 'workflow_run'
+        env:
+          GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
+          GH_TOKEN: ${{ github.token }}
+          FAILED_RUN_ID: ${{ github.event.workflow_run.id }}
         run: python diretor.py --desfazer
 
       # tenta publicar de novo uma única vez (a nova tentativa é do github-actions[bot] e não se repete)
       - name: Publicar novamente
-        if: github.event_name == 'workflow_run' && github.event.workflow_run.triggering_actor.login != 'github-actions[bot]'
+        if: github.event_name == 'workflow_run' && steps.desfazer.outputs.republicar == 'true' && github.event.workflow_run.triggering_actor.login != 'github-actions[bot]'
         env:
           GH_TOKEN: ${{ github.token }}
         run: gh workflow run "Publicar Video Diario"
