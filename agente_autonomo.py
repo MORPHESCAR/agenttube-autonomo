@@ -781,6 +781,10 @@ def gerar_short(m):
     if duracao > 180:
         raise RuntimeError(f"Short ficou longo demais ({duracao:.0f}s)")
     log(f"Short pronto: {duracao:.0f}s")
+    faixa = escolher_musica(clima_do_tema(m["titulo"]))
+    saida_musica = SAIDA / "short_final.mp4"
+    if faixa and misturar_musica(video, faixa, saida_musica):
+        video = saida_musica
     return video, f"{titulo[:85]} #Shorts", sorted({u.split(":")[0].title() for u in usados})
 
 
