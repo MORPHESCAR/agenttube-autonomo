@@ -10,6 +10,7 @@ import builtins
 import json
 import os
 import re
+import shutil
 import subprocess
 import sys
 import tempfile
@@ -136,6 +137,9 @@ def testar(codigo):
     """Executa o código candidato isolado, sem nenhuma chave no ambiente."""
     with tempfile.TemporaryDirectory() as d:
         Path(d, "candidato.py").write_text(codigo, encoding="utf-8")
+        for modulo in ("musica.py", "miniatura.py"):  # o agente importa estes arquivos
+            if (BASE / modulo).exists():
+                shutil.copy(BASE / modulo, Path(d, modulo))
         Path(d, "teste.py").write_text(TESTE, encoding="utf-8")
         limpo = {k: v for k, v in os.environ.items() if k in ("PATH", "HOME", "SYSTEMROOT")}
         r = subprocess.run([sys.executable, "teste.py", d], cwd=d, env=limpo,
