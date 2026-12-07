@@ -784,7 +784,7 @@ def gerar_short(m):
     log(f"Short pronto: {duracao:.0f}s")
     faixa = escolher_musica(clima_do_tema(m["titulo"]))
     saida_musica = SAIDA / "short_final.mp4"
-    if faixa and misturar_musica(video, faixa, saida_musica):
+    if faixa and misturar_musica(video, faixa, saida_musica, volume=0.15):
         video = saida_musica
     return video, f"{titulo[:85]} #Shorts", sorted({u.split(":")[0].title() for u in usados})
 
