@@ -21,6 +21,7 @@ Variáveis de ambiente:
 """
 import asyncio
 from musica import clima_do_tema, escolher_musica, misturar_musica
+from miniatura import miniatura_do_video
 import json
 import os
 import random
@@ -870,6 +871,7 @@ def gerar_completo(teste):
     if faixa and misturar_musica(video, faixa, saida_musica):
         video = saida_musica
     link = publicar(youtube, video, m["titulo"], descricao)
+    miniatura_do_video(youtube, link, m, SAIDA)
     publicar_short(youtube, m, link, teste)
 
 
