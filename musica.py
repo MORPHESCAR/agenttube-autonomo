@@ -20,7 +20,7 @@ BASE = Path(__file__).resolve().parent
 PLAYLIST = BASE / "musicas" / "Worship"   # so as faixas desta pasta sao usadas
 EXTENSOES = {".mp3", ".m4a", ".aac", ".wav", ".ogg", ".opus", ".flac"}
 
-VOLUME = 0.14       # musica em relacao a narracao. Mais baixo = 0.10, mais alto = 0.18
+VOLUME = 0.18       # musica em relacao a narracao. Mais baixo = 0.10, mais alto = 0.18
 NIVEL_MUSICA = -20  # todas as faixas sao igualadas a este nivel (LUFS) antes do VOLUME
 LIMITE_LOOP = 60    # faixa com esta duracao (s) ou menos repete ate o fim do video
 
