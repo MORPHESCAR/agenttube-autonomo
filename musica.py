@@ -1,24 +1,32 @@
-"""Escolhe uma faixa por clima e mistura no video final com ffmpeg.
+"""Escolhe uma faixa da sua playlist e mistura no video final com ffmpeg.
 
-Uso no agente_autonomo.py, logo antes de publicar:
+Usa somente as musicas da pasta `musicas/Worship` do repositorio (mp3, m4a, wav, ogg, flac, aac
+ou opus). Qualquer outra faixa em `musicas/` e ignorada.
 
-    from musica import clima_do_tema, escolher_musica, misturar_musica
+Uso no agente_autonomo.py (as chamadas atuais continuam funcionando):
 
     faixa = escolher_musica(clima_do_tema(m["titulo"]))
-    if faixa and misturar_musica(video, faixa, "video_final.mp4"):
-        video = "video_final.mp4"
+    if faixa and misturar_musica(video, faixa, saida_musica):
+        video = saida_musica
 
 Se algo falhar, devolve False e o video segue sem musica (nunca derruba a publicacao).
 """
-import glob
-import os
 import random
 import subprocess
 import unicodedata
+from pathlib import Path
 
-PASTA = os.path.join(os.path.dirname(os.path.abspath(__file__)), "musicas")
-VOLUME = 0.27  # musica a ~14% da narracao
+BASE = Path(__file__).resolve().parent
+PLAYLIST = BASE / "musicas" / "Worship"   # so as faixas desta pasta sao usadas
+EXTENSOES = {".mp3", ".m4a", ".aac", ".wav", ".ogg", ".opus", ".flac"}
 
+VOLUME = 0.14       # musica em relacao a narracao. Mais baixo = 0.10, mais alto = 0.18
+NIVEL_MUSICA = -20  # todas as faixas sao igualadas a este nivel (LUFS) antes do VOLUME
+LIMITE_LOOP = 60    # faixa com esta duracao (s) ou menos repete ate o fim do video
+
+_ULTIMA = None      # evita repetir a mesma faixa no video e no Short da mesma execucao
+
+# Mantido para o agente continuar funcionando: com playlist unica o clima nao e usado.
 PALAVRAS = [
     ("salvacao", ["salva", "cruz", "cristo", "jesus", "graca", "perdao", "redenc", "evangelho"]),
     ("reflexao", ["arrepend", "pecado", "reflex", "silencio", "consciencia", "caminho"]),
@@ -43,17 +51,28 @@ def clima_do_tema(texto):
     return "esperanca"
 
 
-def escolher_musica(clima):
-    faixas = glob.glob(os.path.join(PASTA, clima, "*.mp3"))
+def _faixas(pasta):
+    if not pasta.is_dir():
+        return []
+    return sorted(p for p in pasta.rglob("*") if p.is_file() and p.suffix.lower() in EXTENSOES)
+
+
+def escolher_musica(clima=None):
+    global _ULTIMA
+    faixas = _faixas(PLAYLIST)
     if not faixas:
-        faixas = glob.glob(os.path.join(PASTA, "*", "*.mp3"))
-    return random.choice(faixas) if faixas else None
+        print(f"Nenhuma musica em {PLAYLIST}: o video sai sem fundo musical.")
+        return None
+    opcoes = [f for f in faixas if f != _ULTIMA] or faixas
+    _ULTIMA = random.choice(opcoes)
+    print(f"Musica escolhida: {_ULTIMA.name}")
+    return str(_ULTIMA)
 
 
 def _duracao(arquivo):
     r = subprocess.run(
         ["ffprobe", "-v", "error", "-show_entries", "format=duration",
-         "-of", "default=noprint_wrappers=1:nokey=1", arquivo],
+         "-of", "default=noprint_wrappers=1:nokey=1", str(arquivo)],
         capture_output=True, text=True,
     )
     return float(r.stdout.strip())
@@ -62,25 +81,41 @@ def _duracao(arquivo):
 def misturar_musica(video_entrada, musica, video_saida, volume=VOLUME):
     try:
         d = _duracao(video_entrada)
-        fim = max(d - 3, 0)
+        try:
+            curta = _duracao(musica) <= LIMITE_LOOP + 1  # +1 s: mp3 mede um pouco a mais
+            fim_musica = d if curta else min(d, _duracao(musica))
+        except Exception:  # nao deu para medir a faixa: trata como curta (repete)
+            curta, fim_musica = True, d
+        fim = max(fim_musica - 3, 0)
+        # Faixa curta repete ate o fim do video; faixa longa toca uma vez so. Se a faixa longa
+        # acabar antes do video, ela some com fade e o resto fica so com a narracao.
+        entrada = ["-stream_loop", "-1"] if curta else []
+        completar = "" if curta else "apad,"
         # Soma direta (sem amix) para a narracao manter exatamente o mesmo nivel.
+        # Tudo a 44,1 kHz, e a musica e igualada em loudness antes de aplicar o volume.
+        fmt = "aformat=sample_fmts=fltp:sample_rates=44100:channel_layouts=stereo"
         filtro = (
-            "[0:a]aformat=channel_layouts=mono,pan=stereo|c0=c0|c1=c0[a0];"
-            f"[1:a]aformat=channel_layouts=stereo,volume={volume},atrim=duration={d:.2f},"
-            f"afade=t=in:st=0:d=2,afade=t=out:st={fim:.2f}:d=3[a1];"
+            "[0:a]aresample=44100,aformat=channel_layouts=mono,pan=stereo|c0=c0|c1=c0,"
+            f"{fmt}[a0];"
+            "[1:a]aresample=44100,aformat=channel_layouts=stereo,"
+            f"loudnorm=I={NIVEL_MUSICA}:TP=-2:LRA=11,aresample=44100,"
+            f"volume={volume},"
+            f"afade=t=in:st=0:d=2,afade=t=out:st={fim:.2f}:d=3,{completar}"
+            f"atrim=duration={d:.2f},{fmt}[a1];"
             "[a0][a1]amerge=inputs=2,pan=stereo|c0=c0+c2|c1=c1+c3,"
             "alimiter=limit=0.95:level=disabled[a]"
         )
         cmd = [
-            "ffmpeg", "-y", "-i", video_entrada, "-stream_loop", "-1", "-i", musica,
+            "ffmpeg", "-y", "-i", str(video_entrada), *entrada, "-i", str(musica),
             "-filter_complex", filtro, "-map", "0:v", "-map", "[a]",
-            "-c:v", "copy", "-c:a", "aac", "-b:a", "192k", "-t", f"{d:.2f}", video_saida,
+            "-c:v", "copy", "-c:a", "aac", "-b:a", "192k", "-t", f"{d:.2f}", str(video_saida),
         ]
         r = subprocess.run(cmd, capture_output=True, text=True)
         if r.returncode != 0:
             print("Falha ao misturar musica:", r.stderr[-500:])
             return False
-        return os.path.exists(video_saida) and os.path.getsize(video_saida) > 0
+        saida = Path(video_saida)
+        return saida.exists() and saida.stat().st_size > 0
     except Exception as e:
         print("Falha ao misturar musica:", e)
         return False
