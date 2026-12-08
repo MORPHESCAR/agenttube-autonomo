@@ -1,0 +1,38 @@
+name: Limpar Musicas Antigas
+
+# Apaga do repositorio todas as faixas antigas em musicas/, deixando so musicas/Worship.
+# Rode DEPOIS de subir as musicas novas em musicas/Worship.
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  limpar:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Baixar codigo
+        uses: actions/checkout@v5
+
+      - name: Conferir se as musicas novas ja foram enviadas
+        run: |
+          NOVAS=$(find musicas/Worship -type f \( -iname '*.mp3' -o -iname '*.m4a' -o -iname '*.wav' -o -iname '*.ogg' -o -iname '*.flac' -o -iname '*.aac' -o -iname '*.opus' \) 2>/dev/null | wc -l)
+          echo "Musicas novas encontradas em musicas/Worship: $NOVAS"
+          if [ "$NOVAS" -eq 0 ]; then
+            echo "Suba primeiro as musicas novas em musicas/Worship. Nada foi apagado."
+            exit 1
+          fi
+
+      - name: Apagar as faixas antigas
+        run: |
+          find musicas -mindepth 1 -maxdepth 1 ! -name Worship -exec git rm -r -q --ignore-unmatch {} +
+          git status --short
+
+      - name: Salvar no repositorio
+        run: |
+          git config user.name "github-actions"
+          git config user.email "github-actions@users.noreply.github.com"
+          git commit -m "Remove faixas antigas, mantem so a playlist Worship" || echo "Nada para apagar"
+          git push
