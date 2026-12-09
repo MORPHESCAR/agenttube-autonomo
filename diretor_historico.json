@@ -4,5 +4,11 @@
     "bloco": "prompt_rascunho",
     "motivo": "O Short 'E se eu fizer a escolha errada?' obteve o melhor desempenho histórico (263 views), indicando que o público responde melhor a ganchos em primeira pessoa que expressam vulnerabilidade e dúvidas internas. A mudança no prompt_rascunho instrui a IA a iniciar as mensagens com perguntas ou pensamentos internos diretos, visando aumentar a identificação imediata e a retenção, especialmente nos Shorts, que são o principal motor de visualizações do canal no momento.",
     "media_views": 22.4
+  },
+  {
+    "data": "2026-12-09T20:15:21.308839+00:00",
+    "bloco": "prompt_rascunho",
+    "motivo": "A análise dos números mostra que temas de 'fricção emocional' (inveja, perfeccionismo, relações familiares) geram até 15x mais interesse (255-288 views) do que temas de 'identidade espiritual' abstrata (17-22 views). A mudança no prompt direciona a IA a focar especificamente na intersecção entre fé e saúde emocional e a utilizar títulos com ganchos de comando ou pergunta direta ('Pare de', 'Por que'), que provaram ser os mais eficazes no histórico do canal.",
+    "media_views": 23.9
   }
 ]
