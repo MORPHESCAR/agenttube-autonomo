@@ -21,6 +21,7 @@ Variáveis de ambiente:
 """
 import asyncio
 import cenas as arte
+import revisor
 from musica import clima_do_tema, escolher_musica, misturar_musica
 from miniatura import miniatura_do_video
 import json
@@ -648,7 +649,7 @@ def renderizar_parte(fundo, overlay, audio, destino, tamanho=(1920, 1080)):
         numero = int(re.sub(r"\D", "", Path(destino).stem) or 0)
         base = arte.movimento(numero, dur, larg, alt)
     elif tipo == "video" and arte.ativo():
-        base += ",eq=saturation=0.85:contrast=1.05,colorbalance=rs=-0.06:bs=0.06:rh=0.06:bh=-0.06"
+        base += ",eq=brightness=-0.06:saturation=0.85:contrast=1.05,colorbalance=rs=-0.06:bs=0.06:rh=0.06:bh=-0.06"
     filtro = (
         f"[0:v]{base}[bg];"
         f"[bg][1:v]overlay=0:0,fade=t=in:st=0:d={fade:.2f},fade=t=out:st={max(0.0, dur - fade):.2f}:d={fade:.2f},"
@@ -756,9 +757,9 @@ def gerar_short(m):
     while len(cenas) > 1 and not cenas[-1][1].rstrip().endswith((".", "?", "!")):
         cenas.pop()
 
-    partes = []
+    partes, itens = [], []
     for i, (pi, trecho, audio) in enumerate(cenas):
-        overlay, parte = SAIDA / f"short_tela{i:03}.png", SAIDA / f"short_parte{i:03}.mp4"
+        overlay = SAIDA / f"short_tela{i:03}.png"
         criar_tela_short(trecho, m["referencia"], overlay)
         fundo = ("imagem", fundo_png)
         clipe = SAIDA / f"short_clipe{i:03}.mp4"
@@ -767,7 +768,11 @@ def gerar_short(m):
             fundo = ("arte", imagem)
         elif baixar_clipe(buscas[pi % len(buscas)], clipe, usados, cache, vertical=True):
             fundo = ("video", clipe)
-        renderizar_parte(fundo, overlay, audio, parte, (1080, 1920))
+        itens.append({"trecho": trecho, "fundo": fundo, "overlay": overlay, "audio": audio})
+    revisor.revisar(sys.modules[__name__], itens, (1080, 1920), SAIDA, usados, cache, "short_")
+    for i, item in enumerate(itens):
+        parte = SAIDA / f"short_parte{i:03}.mp4"
+        renderizar_parte(item["fundo"], item["overlay"], item["audio"], parte, (1080, 1920))
         partes.append(parte)
 
     lista, video = SAIDA / "short_lista.txt", SAIDA / "short.mp4"
@@ -826,9 +831,9 @@ def gerar_completo(teste):
     intro = preparar_intro(SAIDA / "intro_pronta.mp4", "inicio.mp4", TEXTO_INTRO)
     if intro:
         partes.append(intro)
+    itens = []
     for i, (pi, trecho) in enumerate(trechos):
         overlay, audio = SAIDA / f"tela{i:03}.png", SAIDA / f"voz{i:03}.mp3"
-        parte = SAIDA / f"parte{i:03}.mp4"
         criar_tela(trecho, m["referencia"], overlay)
         narrar(trecho, audio)
 
@@ -846,9 +851,13 @@ def gerar_completo(teste):
                 log(f"Trecho {i + 1}/{len(trechos)}: vídeo de fundo '{termo}'")
             else:
                 log(f"Trecho {i + 1}/{len(trechos)}: sem vídeo para '{termo}', usando fundo estático.")
-        renderizar_parte(fundo, overlay, audio, parte)
-        partes.append(parte)
+        itens.append({"trecho": trecho, "fundo": fundo, "overlay": overlay, "audio": audio})
     log(f"{com_video} de {len(trechos)} trechos com cena ou vídeo de fundo.")
+    revisor.revisar(sys.modules[__name__], itens, (1920, 1080), SAIDA, usados, cache)
+    for i, item in enumerate(itens):
+        parte = SAIDA / f"parte{i:03}.mp4"
+        renderizar_parte(item["fundo"], item["overlay"], item["audio"], parte)
+        partes.append(parte)
     final = preparar_intro(SAIDA / "final_pronto.mp4", "final.mp4", TEXTO_FINAL)
     if final:
         partes.append(final)

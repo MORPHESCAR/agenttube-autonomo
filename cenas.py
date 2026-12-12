@@ -14,9 +14,12 @@ from pathlib import Path
 from PIL import Image
 
 MODELO = "@cf/black-forest-labs/flux-1-schnell"
-ESTILO = ("cinematic surreal landscape, immense sculpted clouds, one tiny lone human silhouette seen from "
-          "far behind, placed in the middle of the frame, epic sense of scale, volumetric light, deep teal "
-          "and warm gold palette, photorealistic matte painting, no text, no letters, no watermark")
+ESTILO = ("photorealistic cinematic photograph, immense real clouds, one tiny lone human silhouette seen "
+          "from far behind, epic sense of scale, natural volumetric light, deep teal and warm gold tones, "
+          "nothing artificial, no text, no letters, no watermark")
+ESTILO_REAL = ("realistic documentary photograph, ordinary people in a real everyday place, natural light, "
+               "natural anatomy and hands, one clear subject, no surgical masks, no text, no letters, "
+               "no watermark")
 
 _PRONTAS = {}      # trecho -> imagem (o Short reaproveita as do vídeo completo)
 _DESCRICOES = {}   # trecho -> descrição da cena em inglês
@@ -76,9 +79,19 @@ def gerar(trecho, termo, destino):
     descricao = _DESCRICOES.get(trecho, termo)
     if not ativo() or not descricao:
         return None
+    imagem = criar(descricao, ESTILO, destino)
+    if imagem:
+        _PRONTAS[trecho] = imagem
+    return imagem
+
+
+def criar(descricao, estilo, destino):
+    """Gera uma imagem no Cloudflare. Devolve o caminho, ou None se falhar."""
+    if not ativo():
+        return None
     url = (f"https://api.cloudflare.com/client/v4/accounts/{_secret('CLOUDFLARE_ACCOUNT_ID')}"
            f"/ai/run/{MODELO}")
-    corpo = json.dumps({"prompt": f"{descricao}. {ESTILO}"[:2048], "steps": 4}).encode("utf-8")
+    corpo = json.dumps({"prompt": f"{descricao}. {estilo}"[:2048], "steps": 4}).encode("utf-8")
     try:
         req = urllib.request.Request(url, data=corpo, headers={
             "Authorization": f"Bearer {_secret('CLOUDFLARE_API_TOKEN')}", "Content-Type": "application/json"})
@@ -89,8 +102,7 @@ def gerar(trecho, termo, destino):
     except Exception as e:
         print(f"Cenas: imagem não criada ({str(e)[:150]})")
         return None
-    _PRONTAS[trecho] = Path(destino)
-    return _PRONTAS[trecho]
+    return Path(destino)
 
 
 def movimento(indice, duracao, largura, altura):
