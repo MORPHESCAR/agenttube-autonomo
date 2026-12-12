@@ -1,0 +1,43 @@
+name: Testar Video (sem publicar)
+
+on:
+  workflow_dispatch:
+
+jobs:
+  testar:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+
+    steps:
+      - name: Baixar código
+        uses: actions/checkout@v5
+
+      - name: Configurar Python
+        uses: actions/setup-python@v6
+        with:
+          python-version: '3.11'
+
+      - name: Instalar FFmpeg e bibliotecas
+        run: |
+          sudo apt-get update && sudo apt-get install -y ffmpeg fonts-dejavu-core
+          pip install edge-tts gTTS pillow google-api-python-client google-auth-oauthlib
+
+      - name: Gerar vídeo de teste (sem credencial do YouTube, não há como publicar)
+        env:
+          GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
+          PIXABAY_API_KEY: ${{ secrets.PIXABAY_API_KEY }}
+          AZURE_SPEECH_KEY: ${{ secrets.AZURE_SPEECH_KEY }}
+          AZURE_SPEECH_REGION: ${{ secrets.AZURE_SPEECH_REGION }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+        run: python agente_autonomo.py --teste
+
+      - name: Guardar os vídeos para baixar
+        uses: actions/upload-artifact@v6
+        with:
+          name: video-de-teste
+          path: |
+            saida/completo.mp4
+            saida/short.mp4
+            saida/short_final.mp4
+            saida/*cena*.png
