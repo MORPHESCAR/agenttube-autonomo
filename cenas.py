@@ -22,8 +22,14 @@ _PRONTAS = {}      # trecho -> imagem (o Short reaproveita as do vídeo completo
 _DESCRICOES = {}   # trecho -> descrição da cena em inglês
 
 
+def _secret(nome):
+    """Lê o secret sem espaços, quebras de linha, aspas ou "Bearer" que tenham vindo na colagem."""
+    partes = [p.strip("\"'") for p in os.getenv(nome, "").split()]
+    return "".join(p for p in partes if p and p != "Bearer")
+
+
 def ativo():
-    return bool(os.getenv("CLOUDFLARE_ACCOUNT_ID") and os.getenv("CLOUDFLARE_API_TOKEN"))
+    return bool(_secret("CLOUDFLARE_ACCOUNT_ID") and _secret("CLOUDFLARE_API_TOKEN"))
 
 
 def planejar(agente, mensagem, trechos):
@@ -70,12 +76,12 @@ def gerar(trecho, termo, destino):
     descricao = _DESCRICOES.get(trecho, termo)
     if not ativo() or not descricao:
         return None
-    url = (f"https://api.cloudflare.com/client/v4/accounts/{os.environ['CLOUDFLARE_ACCOUNT_ID']}"
+    url = (f"https://api.cloudflare.com/client/v4/accounts/{_secret('CLOUDFLARE_ACCOUNT_ID')}"
            f"/ai/run/{MODELO}")
     corpo = json.dumps({"prompt": f"{descricao}. {ESTILO}"[:2048], "steps": 4}).encode("utf-8")
     try:
         req = urllib.request.Request(url, data=corpo, headers={
-            "Authorization": f"Bearer {os.environ['CLOUDFLARE_API_TOKEN']}", "Content-Type": "application/json"})
+            "Authorization": f"Bearer {_secret('CLOUDFLARE_API_TOKEN')}", "Content-Type": "application/json"})
         with urllib.request.urlopen(req, timeout=90) as r:
             dados = json.loads(r.read().decode("utf-8"))
         imagem = (dados.get("result") or dados)["image"]
