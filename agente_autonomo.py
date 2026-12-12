@@ -20,6 +20,7 @@ Variáveis de ambiente:
   MODELO_TEXTO        opcional, força um modelo de texto específico
 """
 import asyncio
+import cenas as arte
 from musica import clima_do_tema, escolher_musica, misturar_musica
 from miniatura import miniatura_do_video
 import json
@@ -598,14 +599,15 @@ def criar_fundo_estatico(destino, tamanho=(1920, 1080)):
 
 
 def criar_tela(texto, rodape, destino):
-    """Camada transparente: escurece o fundo e escreve o texto, legível sobre qualquer vídeo."""
+    """Camada transparente: imagem quase limpa e o texto no terço de baixo, sobre uma sombra suave."""
     img = Image.new("RGBA", (1920, 1080), (0, 0, 0, 0))
     d = ImageDraw.Draw(img)
-    d.rectangle((0, 0, 1920, 1080), fill=(0, 0, 0, 110))
-    d.multiline_text((960, 500), textwrap.fill(texto, width=44), font=fonte(58),
-                     fill=(255, 255, 255, 255), anchor="mm", align="center", spacing=26,
+    for i in range(45):
+        d.rectangle((0, 630 + i * 10, 1920, 639 + i * 10), fill=(0, 0, 0, min(170, i * 7)))
+    d.multiline_text((960, 870), textwrap.fill(texto, width=56), font=fonte(48),
+                     fill=(255, 255, 255, 255), anchor="mm", align="center", spacing=18,
                      stroke_width=3, stroke_fill=(0, 0, 0, 255))
-    d.text((960, 990), rodape, font=fonte(36), fill=(255, 215, 120, 255), anchor="mm",
+    d.text((960, 1035), rodape, font=fonte(32), fill=(255, 215, 120, 255), anchor="mm",
            stroke_width=2, stroke_fill=(0, 0, 0, 255))
     img.save(destino)
 
@@ -633,14 +635,22 @@ def renderizar_parte(fundo, overlay, audio, destino, tamanho=(1920, 1080)):
     """Une fundo (vídeo em loop ou imagem), texto e narração, com fade de entrada e de saída."""
     dur = duracao_audio(audio)
     tipo, caminho = fundo
-    if tipo == "video":
+    if tipo == "arte":
+        entrada = ["-i", str(caminho)]
+    elif tipo == "video":
         entrada = ["-stream_loop", "-1", "-i", str(caminho)]
     else:
         entrada = ["-loop", "1", "-framerate", "30", "-i", str(caminho)]
     fade = min(0.5, dur / 4)
     larg, alt = tamanho
+    base = f"scale={larg}:{alt}:force_original_aspect_ratio=increase,crop={larg}:{alt},fps=30,setsar=1"
+    if tipo == "arte":
+        numero = int(re.sub(r"\D", "", Path(destino).stem) or 0)
+        base = arte.movimento(numero, dur, larg, alt)
+    elif tipo == "video" and arte.ativo():
+        base += ",eq=saturation=0.85:contrast=1.05,colorbalance=rs=-0.06:bs=0.06:rh=0.06:bh=-0.06"
     filtro = (
-        f"[0:v]scale={larg}:{alt}:force_original_aspect_ratio=increase,crop={larg}:{alt},fps=30,setsar=1[bg];"
+        f"[0:v]{base}[bg];"
         f"[bg][1:v]overlay=0:0,fade=t=in:st=0:d={fade:.2f},fade=t=out:st={max(0.0, dur - fade):.2f}:d={fade:.2f},"
         "format=yuv420p[v]"
     )
@@ -752,7 +762,10 @@ def gerar_short(m):
         criar_tela_short(trecho, m["referencia"], overlay)
         fundo = ("imagem", fundo_png)
         clipe = SAIDA / f"short_clipe{i:03}.mp4"
-        if baixar_clipe(buscas[pi % len(buscas)], clipe, usados, cache, vertical=True):
+        imagem = arte.gerar(trecho, buscas[pi % len(buscas)], SAIDA / f"short_cena{i:03}.png")
+        if imagem:
+            fundo = ("arte", imagem)
+        elif baixar_clipe(buscas[pi % len(buscas)], clipe, usados, cache, vertical=True):
             fundo = ("video", clipe)
         renderizar_parte(fundo, overlay, audio, parte, (1080, 1920))
         partes.append(parte)
@@ -809,6 +822,7 @@ def gerar_completo(teste):
 
     trechos = [(pi, t) for pi, par in enumerate(m["paragrafos"]) for t in dividir(par)]
     partes = []
+    arte.planejar(sys.modules[__name__], m, [t for _, t in trechos])
     intro = preparar_intro(SAIDA / "intro_pronta.mp4", "inicio.mp4", TEXTO_INTRO)
     if intro:
         partes.append(intro)
@@ -819,7 +833,11 @@ def gerar_completo(teste):
         narrar(trecho, audio)
 
         fundo = ("imagem", fundo_png)
-        if tem_fundo:
+        imagem = arte.gerar(trecho, buscas[pi % len(buscas)], SAIDA / f"cena{i:03}.png")
+        if imagem:
+            fundo = ("arte", imagem)
+            com_video += 1
+        elif tem_fundo:
             termo = buscas[pi % len(buscas)]
             clipe = SAIDA / f"clipe{i:03}.mp4"
             if baixar_clipe(termo, clipe, usados, cache):
@@ -830,7 +848,7 @@ def gerar_completo(teste):
                 log(f"Trecho {i + 1}/{len(trechos)}: sem vídeo para '{termo}', usando fundo estático.")
         renderizar_parte(fundo, overlay, audio, parte)
         partes.append(parte)
-    log(f"{com_video} de {len(trechos)} trechos com vídeo de fundo.")
+    log(f"{com_video} de {len(trechos)} trechos com cena ou vídeo de fundo.")
     final = preparar_intro(SAIDA / "final_pronto.mp4", "final.mp4", TEXTO_FINAL)
     if final:
         partes.append(final)
@@ -846,6 +864,8 @@ def gerar_completo(teste):
     descricao = (f"{m['referencia']}\n\n" + "\n\n".join(m["paragrafos"])
                  + "\n\nNarração em voz sintética. Esta mensagem é um conteúdo de reflexão e não "
                    "substitui o acompanhamento de um psicólogo ou médico.")
+    if arte.ativo():
+        descricao += "\n\nImagens ilustrativas geradas por IA."
     fontes = sorted({u.split(":")[0].title() for u in usados})
     if fontes:
         descricao += "\n\nVídeos de fundo: " + " e ".join(fontes) + "."
