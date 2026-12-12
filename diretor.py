@@ -137,7 +137,7 @@ def testar(codigo):
     """Executa o código candidato isolado, sem nenhuma chave no ambiente."""
     with tempfile.TemporaryDirectory() as d:
         Path(d, "candidato.py").write_text(codigo, encoding="utf-8")
-        for modulo in ("musica.py", "miniatura.py"):  # o agente importa estes arquivos
+        for modulo in ("musica.py", "miniatura.py", "cenas.py", "revisor.py"):  # o agente importa estes arquivos
             if (BASE / modulo).exists():
                 shutil.copy(BASE / modulo, Path(d, modulo))
         Path(d, "teste.py").write_text(TESTE, encoding="utf-8")

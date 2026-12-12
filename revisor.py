@@ -1,0 +1,126 @@
+"""Revisa o fundo de cada cena ANTES da montagem e troca o que não serve.
+
+O Gemini olha um quadro de cada cena (várias numa só consulta) e dá nota de 0 a 10. Abaixo de 6:
+  1ª troca: outro vídeo do Pixabay (cena do dia a dia) ou outra imagem de IA (cena grandiosa);
+  2ª troca: foto realista gerada por IA.
+Fica a opção de maior nota. Se o Gemini falhar, o vídeo segue sem revisão.
+"""
+import base64
+import json
+import subprocess
+from pathlib import Path
+
+import cenas
+
+NOTA_MINIMA = 6
+MAXIMO_POR_CONSULTA = 30
+
+CRITERIOS = (
+    "You review backgrounds for a short Christian sermon video before it is published. For each item you get "
+    "the narration line (Portuguese) and one frame. Score 0-10. Give 5 or less when: it does not fit the "
+    "meaning of the line; it takes a figurative word literally (e.g. surgical masks for a 'mask' of "
+    "appearances); it has deformed bodies, hands or faces, impossible or artificial looking objects, or "
+    "garbled text or watermarks; the main subject is unclear; or it could embarrass or offend. "
+    "Surreal grand skies with a tiny lone figure are intentional and good when they look photographic. "
+    "For every item also give 'busca': 2 to 4 English words to search concrete, realistic stock footage for "
+    "the line, and 'cena': an English description, at most 25 words, of a realistic photo for it. "
+    "Answer only with a JSON array, one object per item, in order: "
+    '[{"nota": 0, "motivo": "curto, em português", "busca": "...", "cena": "..."}]'
+)
+
+
+def _quadro(item, tamanho):
+    """Um quadro pequeno, com o mesmo corte que o espectador vai ver."""
+    tipo, caminho = item["fundo"]
+    largura, altura = tamanho
+    saida = Path(str(caminho) + ".revisao.jpg")
+    vf = (f"scale={largura}:{altura}:force_original_aspect_ratio=increase,crop={largura}:{altura},"
+          f"scale={384 if largura > altura else 216}:-2")
+    antes = ["-ss", "1"] if tipo == "video" else []
+    subprocess.run(["ffmpeg", "-y", "-loglevel", "error", *antes, "-i", str(caminho), "-vf", vf,
+                    "-frames:v", "1", str(saida)], check=True)
+    return base64.b64encode(saida.read_bytes()).decode("ascii")
+
+
+def _avaliar(agente, itens, tamanho):
+    partes = [{"text": CRITERIOS}]
+    for n, item in enumerate(itens, 1):
+        partes.append({"text": f"Item {n}: {item['trecho']}"})
+        partes.append({"inline_data": {"mime_type": "image/jpeg", "data": _quadro(item, tamanho)}})
+    chave = agente._chave_gemini()
+    for modelo in agente.modelos_de_texto(chave):
+        try:
+            r = agente._http_json(
+                f"https://generativelanguage.googleapis.com/v1beta/models/{modelo}:generateContent", chave,
+                {"contents": [{"parts": partes}],
+                 "generationConfig": {"responseMimeType": "application/json", "temperature": 0.2}})
+            notas = agente._parse_json(r["candidates"][0]["content"]["parts"][0]["text"])
+            if isinstance(notas, list) and len(notas) == len(itens):
+                return notas
+            print(f"Revisor: {modelo} devolveu uma lista incompleta")
+        except Exception as e:
+            print(f"Revisor: {modelo} falhou ({str(e)[:100]})")
+    return None
+
+
+def revisar(agente, itens, tamanho, pasta, usados, cache, prefixo=""):
+    """itens: [{'trecho', 'fundo': (tipo, caminho)}]. Troca item['fundo'] quando houver opção melhor."""
+    fila = [i for i in itens if i["fundo"][0] in ("video", "arte")][:MAXIMO_POR_CONSULTA]
+    for item in fila:
+        item["original"] = item["fundo"][0]
+    for rodada in (1, 2, 3):
+        if not fila:
+            break
+        try:
+            notas = _avaliar(agente, fila, tamanho)
+        except Exception as e:
+            print(f"Revisor: não foi possível revisar ({str(e)[:100]})")
+            notas = None
+        if notas is None:
+            break
+        reprovados = []
+        for item, avaliacao in zip(fila, notas):
+            try:
+                nota = float(avaliacao["nota"])
+            except (KeyError, TypeError, ValueError):
+                continue
+            if nota > item.get("nota", -1):
+                item["nota"], item["melhor"] = nota, item["fundo"]
+            if nota < NOTA_MINIMA:
+                print(f"Revisor: reprovado (nota {nota:g}, rodada {rodada}) \"{item['trecho'][:50]}\" - "
+                      f"{str(avaliacao.get('motivo', ''))[:90]}")
+                item["sugestao"] = avaliacao
+                reprovados.append(item)
+        if rodada == 3:
+            break
+        fila = []
+        for n, item in enumerate(reprovados):
+            novo = _trocar(agente, item, rodada, tamanho, Path(pasta) / f"{prefixo}troca{rodada}_{n:03}",
+                           usados, cache)
+            if novo:
+                item["fundo"] = novo
+                fila.append(item)
+    for item in itens:
+        if "melhor" in item:
+            item["fundo"] = item["melhor"]
+            if item["fundo"][0] == "arte":        # o Short reaproveita a imagem aprovada
+                cenas._PRONTAS[item["trecho"]] = Path(item["fundo"][1])
+    conferidos = [i["nota"] for i in itens if "nota" in i]
+    if conferidos:
+        print(f"Revisor: {len(conferidos)} cenas conferidas, {sum(n >= NOTA_MINIMA for n in conferidos)} "
+              "aprovadas no resultado final.")
+
+
+def _trocar(agente, item, rodada, tamanho, destino, usados, cache):
+    sugestao = item.get("sugestao") or {}
+    if rodada == 1 and item["original"] == "video":
+        busca = str(sugestao.get("busca") or "").strip()
+        clipe = destino.with_suffix(".mp4")
+        if busca and agente.baixar_clipe(busca, clipe, usados, cache, vertical=tamanho[1] > tamanho[0]):
+            return ("video", clipe)
+    descricao = str(sugestao.get("cena") or "").strip()
+    if not descricao:
+        return None
+    estilo = cenas.ESTILO if rodada == 1 and item["original"] == "arte" else cenas.ESTILO_REAL
+    imagem = cenas.criar(descricao, estilo, destino.with_suffix(".png"))
+    return ("arte", imagem) if imagem else None
