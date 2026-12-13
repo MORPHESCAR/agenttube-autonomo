@@ -104,10 +104,15 @@ TEMAS = TEMAS_SALVACAO + TEMAS_EMOCIONAIS
 
 
 def grupo_do_turno(agora=None):
-    """Manhã (13h UTC, 10h de Brasília): salvação. Noite (01h UTC, 22h de Brasília): fé e emoções.
+    """Manhã (10h de Brasília): salvação. Noite (22h de Brasília): fé e emoções.
 
-    A divisão é por faixa de horas porque o agendamento do GitHub costuma atrasar.
+    O agendador informa a série na variável SERIE; sem ela, vale o horário.
     """
+    serie = os.getenv("SERIE", "").strip().lower()
+    if serie == "salvacao":
+        return "Salvação e seguir a Cristo", TEMAS_SALVACAO
+    if serie == "emocoes":
+        return "Fé e emoções", TEMAS_EMOCIONAIS
     hora = (agora or datetime.now(timezone.utc)).hour
     if hora >= 12:
         return "Salvação e seguir a Cristo", TEMAS_SALVACAO
