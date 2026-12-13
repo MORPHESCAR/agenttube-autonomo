@@ -37,7 +37,7 @@ import urllib.error
 import urllib.parse
 import urllib.request
 import xml.sax.saxutils as saxutils
-from datetime import datetime
+from datetime import datetime, timezone
 from pathlib import Path
 
 import edge_tts
@@ -73,8 +73,7 @@ TEMAS_SALVACAO = [
     "perseverar até o fim", "a certeza do amor de Deus para quem se sente indigno",
 ]
 
-# Temas anteriores. Os dois grupos entram no sorteio (linha TEMAS abaixo).
-# Temas sorteados a cada execução para manter a variedade (a IA adapta se o tema já foi usado).
+# Temas sobre fé e emoções. O tema é sorteado dentro do grupo do turno (ver grupo_do_turno).
 TEMAS_EMOCIONAIS = [
     "ansiedade e preocupação com o futuro", "culpa e vergonha", "luto e saudade",
     "solidão", "esgotamento e cansaço da alma", "perdão e mágoa guardada",
@@ -102,6 +101,25 @@ TEMAS_EMOCIONAIS = [
 ]
 
 TEMAS = TEMAS_SALVACAO + TEMAS_EMOCIONAIS
+
+
+def grupo_do_turno(agora=None):
+    """Manhã (13h UTC, 10h de Brasília): salvação. Noite (01h UTC, 22h de Brasília): fé e emoções.
+
+    A divisão é por faixa de horas porque o agendamento do GitHub costuma atrasar.
+    """
+    hora = (agora or datetime.now(timezone.utc)).hour
+    if hora >= 12:
+        return "Salvação e seguir a Cristo", TEMAS_SALVACAO
+    return "Fé e emoções", TEMAS_EMOCIONAIS
+
+
+# Somado ao prompt nos vídeos de salvação. Fica fora de prompt_rascunho para o diretor não apagar.
+FOCO_SALVACAO = (
+    "\n\nATENÇÃO: a mensagem de hoje é da série Salvação e seguir a Cristo. Este é o eixo e vale acima das "
+    "orientações sobre emoções: fale de pecado, graça, arrependimento, fé e discipulado a partir do texto "
+    "bíblico. A salvação é pela graça, mediante a fé em Cristo. O passo prático deve ser uma resposta a Cristo."
+)
 
 # Usadas só se a IA não devolver termos de busca para os vídeos de fundo.
 BUSCAS_PADRAO = [
@@ -343,14 +361,16 @@ def prompt_humanizar(rascunho):
 
 def gerar_mensagem(ja_usados):
     chave = _chave_gemini()
-    tema = random.choice(TEMAS)
-    log(f"Tema sorteado: {tema}")
+    grupo, temas = grupo_do_turno()
+    tema = random.choice(temas)
+    foco = FOCO_SALVACAO if temas is TEMAS_SALVACAO else ""
+    log(f"Série: {grupo}. Tema sorteado: {tema}")
     ultimo = None
     for modelo in modelos_de_texto(chave):
         for tentativa in (1, 2):
             try:
                 log(f"Escrevendo a mensagem com {modelo} (tentativa {tentativa})...")
-                rascunho = _chamar_json(modelo, chave, prompt_rascunho(tema, ja_usados), 0.9)
+                rascunho = _chamar_json(modelo, chave, prompt_rascunho(tema, ja_usados) + foco, 0.9)
                 try:
                     log("Humanizando o texto...")
                     final = _chamar_json(modelo, chave, prompt_humanizar(rascunho), 0.8)
