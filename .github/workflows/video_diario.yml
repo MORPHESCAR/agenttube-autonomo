@@ -1,9 +1,17 @@
 name: Publicar Video Diario
 
 on:
-  schedule:
-    - cron: '0 1,13 * * *' # 22:00 e 10:00 no horário de Brasília
-  workflow_dispatch:       # Permite disparar manualmente com 1 clique
+  # Disparado pelo cron-job.org (10:00 e 22:00 de Brasília) ou manualmente.
+  workflow_dispatch:
+    inputs:
+      serie:
+        description: 'Série do vídeo (automatico escolhe pelo horário)'
+        type: choice
+        default: automatico
+        options:
+          - automatico
+          - salvacao
+          - emocoes
 
 concurrency:
   group: video-youtube
@@ -44,6 +52,7 @@ jobs:
           AZURE_SPEECH_REGION: ${{ secrets.AZURE_SPEECH_REGION }}
           CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          SERIE: ${{ inputs.serie }}
         run: python agente_autonomo.py
 
       - name: Apagar credenciais
