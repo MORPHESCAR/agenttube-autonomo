@@ -21,6 +21,7 @@ Variáveis de ambiente:
 """
 import asyncio
 import cenas as arte
+import legendas
 import revisor
 from musica import clima_do_tema, escolher_musica, misturar_musica
 from miniatura import miniatura_do_video
@@ -555,7 +556,24 @@ def _tratar_voz(destino):
 
 
 def narrar(texto, destino):
-    """Narra com Azure AI Speech (pt-BR-DonatoNeural); se falhar, cai para edge-tts e depois gTTS."""
+    """Narra com Azure AI Speech (pt-BR-DonatoNeural); se falhar, cai para edge-tts e depois gTTS.
+
+    Pelo Speech SDK, guarda o momento de cada palavra para a legenda sincronizada.
+    """
+    legendas.TEMPOS.pop(str(destino), None)
+    for tentativa in (1, 2):
+        try:
+            legendas.sintetizar(texto, destino, VOZ, VOZ_AZURE_VELOCIDADE, VOZ_AZURE_TOM)
+            if _audio_ok(destino):
+                if VOZ_TRATAR:
+                    _tratar_voz(destino)
+                return
+        except Exception as e:
+            log(f"  -> legenda sincronizada indisponível ({str(e)[:140]}).")
+            if isinstance(e, ImportError) or tentativa == 2:
+                break
+            time.sleep(5)
+    legendas.TEMPOS.pop(str(destino), None)
     try:
         _narrar_azure(texto, destino)
         if _audio_ok(destino):
@@ -642,11 +660,13 @@ def criar_tela_short(texto, rodape, destino):
     """Mesma identidade do vídeo, em pé (1080x1920), com o texto longe dos botões do YouTube."""
     img = Image.new("RGBA", (1080, 1920), (0, 0, 0, 0))
     d = ImageDraw.Draw(img)
-    d.rectangle((0, 0, 1080, 1920), fill=(0, 0, 0, 110))
-    d.multiline_text((540, 860), textwrap.fill(texto, width=24), font=fonte(58),
+    d.rectangle((0, 0, 1080, 1920), fill=(0, 0, 0, 35))
+    for i in range(50):
+        d.rectangle((0, 920 + i * 20, 1080, 939 + i * 20), fill=(0, 0, 0, min(150, 35 + i * 6)))
+    d.multiline_text((540, 1220), textwrap.fill(texto, width=24), font=fonte(58),
                      fill=(255, 255, 255, 255), anchor="mm", align="center", spacing=26,
                      stroke_width=3, stroke_fill=(0, 0, 0, 255))
-    d.text((540, 1450), rodape, font=fonte(40), fill=(255, 215, 120, 255), anchor="mm",
+    d.text((540, 1580), rodape, font=fonte(40), fill=(255, 215, 120, 255), anchor="mm",
            stroke_width=2, stroke_fill=(0, 0, 0, 255))
     img.save(destino)
 
@@ -675,9 +695,13 @@ def renderizar_parte(fundo, overlay, audio, destino, tamanho=(1920, 1080)):
         base = arte.movimento(numero, dur, larg, alt)
     elif tipo == "video" and arte.ativo():
         base += ",eq=brightness=-0.06:saturation=0.85:contrast=1.05,colorbalance=rs=-0.06:bs=0.06:rh=0.06:bh=-0.06"
+    legenda = Path(destino).with_suffix(".ass")
+    falada = ""
+    if legendas.ass(audio, legenda, tamanho):
+        falada = "ass=" + str(legenda).replace("\\", "/").replace(":", "\\:") + ","
     filtro = (
         f"[0:v]{base}[bg];"
-        f"[bg][1:v]overlay=0:0,fade=t=in:st=0:d={fade:.2f},fade=t=out:st={max(0.0, dur - fade):.2f}:d={fade:.2f},"
+        f"[bg][1:v]overlay=0:0,{falada}fade=t=in:st=0:d={fade:.2f},fade=t=out:st={max(0.0, dur - fade):.2f}:d={fade:.2f},"
         "format=yuv420p[v]"
     )
     subprocess.run(
@@ -785,7 +809,7 @@ def gerar_short(m):
     partes, itens = [], []
     for i, (pi, trecho, audio) in enumerate(cenas):
         overlay = SAIDA / f"short_tela{i:03}.png"
-        criar_tela_short(trecho, m["referencia"], overlay)
+        criar_tela_short("" if legendas.tem(audio) else trecho, m["referencia"], overlay)
         fundo = ("imagem", fundo_png)
         clipe = SAIDA / f"short_clipe{i:03}.mp4"
         imagem = arte.gerar(trecho, buscas[pi % len(buscas)], SAIDA / f"short_cena{i:03}.png")
@@ -859,8 +883,8 @@ def gerar_completo(teste):
     itens = []
     for i, (pi, trecho) in enumerate(trechos):
         overlay, audio = SAIDA / f"tela{i:03}.png", SAIDA / f"voz{i:03}.mp3"
-        criar_tela(trecho, m["referencia"], overlay)
         narrar(trecho, audio)
+        criar_tela("" if legendas.tem(audio) else trecho, m["referencia"], overlay)
 
         fundo = ("imagem", fundo_png)
         imagem = arte.gerar(trecho, buscas[pi % len(buscas)], SAIDA / f"cena{i:03}.png")

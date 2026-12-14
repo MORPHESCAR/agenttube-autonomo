@@ -34,7 +34,7 @@ jobs:
       - name: Instalar FFmpeg e bibliotecas
         run: |
           sudo apt-get update && sudo apt-get install -y ffmpeg fonts-dejavu-core
-          pip install edge-tts gTTS pillow google-api-python-client google-auth-oauthlib
+          pip install edge-tts gTTS pillow google-api-python-client google-auth-oauthlib azure-cognitiveservices-speech==1.53.1
 
       - name: Restaurar credenciais secretas
         env:
