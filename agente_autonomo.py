@@ -191,7 +191,9 @@ def publicar(youtube, video, titulo, descricao):
                     "description": descricao[:4900],
                     "tags": ["bíblia", "fé", "Jesus", "salvação", "arrependimento", "reflexão"],
                     "categoryId": "22", "defaultLanguage": "pt-BR"},
-        "status": {"privacyStatus": PRIVACIDADE, "selfDeclaredMadeForKids": False},
+        # containsSyntheticMedia: o YouTube exige declarar cenas realistas geradas por IA.
+        "status": {"privacyStatus": PRIVACIDADE, "selfDeclaredMadeForKids": False,
+                   "containsSyntheticMedia": True},
     }
     envio = youtube.videos().insert(part="snippet,status", body=corpo,
                                     media_body=MediaFileUpload(str(video), resumable=True))
