@@ -39,7 +39,7 @@ jobs:
       - name: Restaurar credenciais secretas
         env:
           CLIENT_SECRETS_JSON: ${{ secrets.CLIENT_SECRETS_JSON }}
-          TOKEN_JSON: ${{ secrets.TOKEN_JSON }}
+          TOKEN_JSON: ${{ secrets.TOKEN_NOVO_JSON || secrets.TOKEN_JSON }}
         run: |
           echo "$CLIENT_SECRETS_JSON" > client_secrets.json
           echo "$TOKEN_JSON" > token.json
