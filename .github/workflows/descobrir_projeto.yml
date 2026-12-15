@@ -1,0 +1,18 @@
+name: Descobrir projeto Google (diagnostico)
+on: workflow_dispatch
+jobs:
+  descobrir:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Mostrar somente o ID do projeto (nenhuma chave e impressa)
+        env:
+          SEGREDO: ${{ secrets.CLIENT_SECRETS_JSON }}
+        run: |
+          python3 - <<'PY'
+          import json, os
+          d = json.loads(os.environ["SEGREDO"])
+          c = d.get("installed") or d.get("web") or {}
+          print("tipo:", "installed" if "installed" in d else "web" if "web" in d else "?")
+          print("project_id:", c.get("project_id"))
+          print("numero_do_projeto:", str(c.get("client_id", "")).split("-")[0])
+          PY
