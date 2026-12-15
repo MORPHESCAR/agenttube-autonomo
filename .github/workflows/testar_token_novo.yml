@@ -1,0 +1,15 @@
+name: Testar token novo do YouTube
+on: workflow_dispatch
+jobs:
+  testar:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-python@v6
+        with:
+          python-version: '3.11'
+      - run: pip install google-api-python-client google-auth-oauthlib
+      - name: Testar (imprime so escopos, nome do canal e numeros agregados)
+        env:
+          TOKEN_TESTE: ${{ secrets.TOKEN_NOVO_JSON }}
+        run: python testar_token.py
