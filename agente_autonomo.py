@@ -129,8 +129,8 @@ FOCO_SALVACAO = (
 
 # Usadas só se a IA não devolver termos de busca para os vídeos de fundo.
 BUSCAS_PADRAO = [
-    "sunrise over mountains", "calm ocean waves", "sunlight through forest", "clouds moving sky",
-    "rain on window", "candle flame", "foggy road", "wheat field wind",
+    "thoughtful person face", "person looking in mirror", "stormy dark sky", "walking alone street",
+    "hands on face despair", "silhouette in the dark", "person silhouette sunset", "blurry city lights night"
 ]
 
 

@@ -10,5 +10,11 @@
     "bloco": "prompt_rascunho",
     "motivo": "A análise dos números mostra que temas de 'fricção emocional' (inveja, perfeccionismo, relações familiares) geram até 15x mais interesse (255-288 views) do que temas de 'identidade espiritual' abstrata (17-22 views). A mudança no prompt direciona a IA a focar especificamente na intersecção entre fé e saúde emocional e a utilizar títulos com ganchos de comando ou pergunta direta ('Pare de', 'Por que'), que provaram ser os mais eficazes no histórico do canal.",
     "media_views": 23.9
+  },
+  {
+    "data": "2026-12-15T00:59:14.724128+00:00",
+    "bloco": "BUSCAS_PADRAO",
+    "motivo": "Os temas de maior sucesso no canal (250+ views) envolvem 'fricção emocional' e conflitos de integridade (inveja, fingimento, relações familiares). O BUSCAS_PADRAO atual foca em paisagens relaxantes ('calm ocean', 'wheat field'), o que cria uma dissonância visual com o tom confrontador e 'soco no estômago' dos roteiros. A nova lista foca em elementos humanos e atmosferas dramáticas, alinhando a identidade visual ao impacto emocional que já provou atrair o público.",
+    "media_views": 22.9
   }
 ]
