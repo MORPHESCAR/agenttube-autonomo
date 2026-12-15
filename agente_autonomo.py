@@ -715,12 +715,23 @@ def renderizar_parte(fundo, overlay, audio, destino, tamanho=(1920, 1080)):
         check=True)
 
 
-TEXTO_INTRO = ("Olá, seja bem-vindo ao nosso canal Mentes Inspiradoras. "
-               "Não se esqueça de se inscrever e compartilhar.")
-TEXTO_FINAL = "E não se esqueça: siga nosso canal, e nos ajude a crescer cada vez mais."
+# A abertura fica só visual e curta: o vídeo começa direto na mensagem. O convite vem no final.
+ABERTURA_SEGUNDOS = 3.0
+TEXTO_FINAL = ("Que Deus abençoe você. Se esta mensagem tocou o seu coração, inscreva-se no canal "
+               "Mentes Inspiradoras e compartilhe com alguém que precisa ouvir isso.")
+HASHTAGS = "#fé #Jesus #Bíblia #MentesInspiradoras"
+CHAMADA = "👉 Inscreva-se no canal Mentes Inspiradoras e compartilhe esta mensagem com quem precisa."
 
 
-def preparar_intro(destino, nome="inicio.mp4", texto=None):
+def montar_descricao(m, corpo, link_completo=None):
+    """Primeiras linhas (as únicas visíveis antes do 'mais'): título, referência e convite."""
+    topo = f"{m['titulo']}\n{m['referencia']}\n\n{CHAMADA}"
+    if link_completo:
+        topo += f"\n\nMensagem completa: {link_completo}"
+    return f"{topo}\n\n{corpo}\n\n{HASHTAGS}"
+
+
+def preparar_intro(destino, nome="inicio.mp4", texto=None, limite=None):
     """Padroniza inicio.mp4 / final.mp4 (1920x1080, 30 fps). Com 'texto', narra com a mesma voz
     do restante do vídeo por cima da imagem (a imagem estende se a fala for maior que o vídeo)."""
     origem = Path(__file__).resolve().parent / nome
@@ -754,6 +765,9 @@ def preparar_intro(destino, nome="inicio.mp4", texto=None):
         cmd = ["ffmpeg", "-y", "-loglevel", "error", "-i", str(origem)]
         if not tem_audio:
             cmd += ["-f", "lavfi", "-i", "anullsrc=r=48000:cl=stereo", "-shortest"]
+        if limite:
+            vf += f",fade=t=out:st={max(0.0, limite - 0.6):.2f}:d=0.6"
+            saida = ["-t", f"{limite:.2f}", *saida]
         cmd += ["-vf", vf, "-map", "0:v", "-map", "0:a" if tem_audio else "1:a", *saida]
         subprocess.run(cmd, check=True)
         return destino
@@ -848,11 +862,11 @@ def publicar_short(youtube, m, link_completo, teste):
         if teste:
             print(f"Modo teste: Short gerado em {video} (nada foi publicado).")
             return
-        descricao = (f"{m['referencia']}\n\nMensagem completa: {link_completo}"
-                     "\n\nNarração em voz sintética. Esta mensagem é um conteúdo de reflexão e não "
-                     "substitui o acompanhamento de um psicólogo ou médico.")
+        corpo = ("Narração em voz sintética. Esta mensagem é um conteúdo de reflexão e não "
+                 "substitui o acompanhamento de um psicólogo ou médico.")
         if fontes:
-            descricao += "\n\nVídeos de fundo: " + " e ".join(fontes) + "."
+            corpo += "\n\nVídeos de fundo: " + " e ".join(fontes) + "."
+        descricao = montar_descricao(m, corpo, link_completo)
         publicar(youtube, video, titulo, descricao)
     except Exception as e:
         print(f"::warning::O Short não foi publicado: {str(e)[:300]}", flush=True)
@@ -879,7 +893,7 @@ def gerar_completo(teste):
     trechos = [(pi, t) for pi, par in enumerate(m["paragrafos"]) for t in dividir(par)]
     partes = []
     arte.planejar(sys.modules[__name__], m, [t for _, t in trechos])
-    intro = preparar_intro(SAIDA / "intro_pronta.mp4", "inicio.mp4", TEXTO_INTRO)
+    intro = preparar_intro(SAIDA / "intro_pronta.mp4", "inicio.mp4", limite=ABERTURA_SEGUNDOS)
     if intro:
         partes.append(intro)
     itens = []
@@ -921,7 +935,7 @@ def gerar_completo(teste):
         print(f"Modo teste: vídeo gerado em {video} (nada foi publicado).")
         publicar_short(youtube, m, "", teste)
         return
-    descricao = (f"{m['referencia']}\n\n" + "\n\n".join(m["paragrafos"])
+    descricao = ("\n\n".join(m["paragrafos"])
                  + "\n\nNarração em voz sintética. Esta mensagem é um conteúdo de reflexão e não "
                    "substitui o acompanhamento de um psicólogo ou médico.")
     if arte.ativo():
@@ -933,7 +947,7 @@ def gerar_completo(teste):
     saida_musica = SAIDA / "video_final.mp4"
     if faixa and misturar_musica(video, faixa, saida_musica):
         video = saida_musica
-    link = publicar(youtube, video, m["titulo"], descricao)
+    link = publicar(youtube, video, m["titulo"], montar_descricao(m, descricao))
     miniatura_do_video(youtube, link, m, SAIDA)
     publicar_short(youtube, m, link, teste)
 
