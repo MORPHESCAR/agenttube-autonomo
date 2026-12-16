@@ -1,56 +1,49 @@
-Data (UTC): 03/12/2026 12:40
+Data (UTC): 16/12/2026 16:54
 
 ERRO:
 Traceback (most recent call last):
-  File "/home/runner/work/agenttube-autonomo/agenttube-autonomo/diretor.py", line 339, in <module>
+  File "/home/runner/work/agenttube-autonomo/agenttube-autonomo/diretor.py", line 397, in <module>
     desfazer() if "--desfazer" in sys.argv else dirigir()
                                                 ^^^^^^^^^
-  File "/home/runner/work/agenttube-autonomo/agenttube-autonomo/diretor.py", line 259, in dirigir
+  File "/home/runner/work/agenttube-autonomo/agenttube-autonomo/diretor.py", line 317, in dirigir
     p = pedir_mudanca(agente, atual, numeros, historico, recusa)
         ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
-  File "/home/runner/work/agenttube-autonomo/agenttube-autonomo/diretor.py", line 211, in pedir_mudanca
-    raise RuntimeError(f"Nenhum modelo respondeu: {erro}")
-RuntimeError: Nenhum modelo respondeu: HTTP Error 503: Service Unavailable
+  File "/home/runner/work/agenttube-autonomo/agenttube-autonomo/diretor.py", line 219, in pedir_mudanca
+    raise RuntimeError("Nenhum modelo respondeu: " + " | ".join(erros))
+RuntimeError: Nenhum modelo respondeu: gemini-3-flash-preview: HTTPError: HTTP Error 503: Service Unavailable | gemini-3.8-flash: HTTPError: HTTP Error 503: Service Unavailable | gemini-3.7-flash: HTTPError: HTTP Error 503: Service Unavailable | gemini-3.6-flash: HTTPError: HTTP Error 503: Service Unavailable | gemini-3.1-pro-preview: HTTPError: HTTP Error 429: Too Many Requests | gemini-3.1-pro-preview-customtools: HTTPError: HTTP Error 429: Too Many Requests
 
 DIAGNÓSTICO DA IA (confira antes de aplicar):
-Aqui está uma explicação simples do que está acontecendo:
+O erro indica que o seu script tentou se comunicar com os modelos de inteligência artificial do Google (Gemini), mas **todos falharam** por motivos externos ao seu código.
 
-### A Causa Provável
-O erro **HTTP 503: Service Unavailable** significa que o servidor para o qual o seu script está enviando pedidos (provavelmente uma API de Inteligência Artificial, como OpenAI, Google Gemini ou Anthropic) está **temporariamente fora do ar ou sobrecarregado**.
+Aqui está a explicação simplificada:
 
-Não é um erro no seu código (a lógica está correta), mas sim uma resposta do "outro lado" dizendo: *"No momento, não consigo processar sua pergunta. Tente novamente mais tarde."*
+### 1. A Causa Provável
+O script percorreu uma lista de modelos e recebeu dois tipos de erro do servidor do Google:
 
-Como isso está rodando no GitHub Actions, o script simplesmente para porque não recebeu a resposta que precisava para continuar.
+*   **Erro 503 (Service Unavailable):** Significa que o serviço do Google estava instável ou sobrecarregado naquele exato momento. É como tentar entrar em um site que caiu.
+*   **Erro 429 (Too Many Requests):** Significa que você atingiu o limite de velocidade. Você enviou solicitações demais em um curto espaço de tempo ou ultrapassou a cota gratuita permitida para a sua chave de API.
+
+Como nenhum dos modelos da sua lista respondeu com sucesso, o script "desistiu" e gerou o `RuntimeError`.
 
 ---
 
-### O que fazer para corrigir
+### 2. O que fazer para corrigir
 
-Como o erro é externo (do servidor da API), você tem duas frentes de ação:
+Como o problema é de comunicação e limites, você pode seguir estes passos:
 
-#### 1. Ação Imediata (Manual)
-*   **Apenas tente rodar novamente:** Como o erro 503 costuma ser temporário, muitas vezes basta disparar o Workflow do GitHub Actions de novo e ele funcionará.
-*   **Verifique o Status:** Se o erro persistir, verifique a página de status do provedor da API que você está usando (ex: status.openai.com).
+**A. Simplesmente rodar de novo (Solução para o Erro 503):**
+Como o erro 503 é geralmente temporário, pode ser que, ao rodar o GitHub Action novamente agora, o serviço já tenha voltado ao normal.
 
-#### 2. Melhoria no Código (Prevenção)
-Para evitar que o script quebre toda vez que a API oscilar, você deve implementar uma **lógica de repetição (retry)**. 
+**B. Implementar um "Retry" (Tentativa Automática):**
+No seu código Python (especificamente na função `pedir_mudanca`), você deve adicionar uma pausa entre as tentativas. Se der erro, espere alguns segundos antes de tentar o próximo modelo ou tentar novamente. Isso ajuda a evitar o erro 429.
 
-No arquivo `diretor.py`, na função `pedir_mudanca`, você pode envolver a chamada da API em um laço que tenta novamente após alguns segundos se receber um erro 503.
+**C. Verificar suas Cotas no Google AI Studio / Google Cloud:**
+*   Acesse o console onde você gerou sua chave de API.
+*   Verifique se você não atingiu o limite diário de requisições ou de "tokens" (palavras).
+*   Se estiver usando o plano gratuito, os limites são bem baixos e o erro 429 será comum se o script fizer muitas perguntas seguidas.
 
-**Exemplo conceitual do que adicionar:**
-```python
-import time
+**D. Diminuir a frequência no GitHub Actions:**
+Se o seu script roda em intervalos muito curtos (ex: a cada 5 minutos), tente aumentar esse intervalo (ex: a cada 1 hora) para não estourar o limite da API.
 
-# ... dentro da função que faz a chamada ...
-for tentativa in range(3): # Tenta 3 vezes
-    try:
-        # código que chama a API
-        break # Se funcionar, sai do laço
-    except Exception as e:
-        if "503" in str(e) and tentativa < 2:
-            time.sleep(5) # Espera 5 segundos antes de tentar de novo
-            continue
-        raise e # Se falhar todas as vezes, aí sim dá o erro
-```
-
-**Resumo:** O problema é instabilidade no servidor da IA. Se você não quiser mudar o código agora, apenas execute a tarefa novamente no GitHub.
+**Observação sobre os modelos:**
+Notei no log nomes como `gemini-3-flash-preview`. Atualmente, as versões estáveis são `gemini-1.5-flash` ou `gemini-1.5-pro`. Se esses nomes de modelos foram inventados ou estão escritos errados no seu script, o Google pode retornar erros genéricos, embora o log aponte especificamente para problemas de disponibilidade e excesso de uso.
