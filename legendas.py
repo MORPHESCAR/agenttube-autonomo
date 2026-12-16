@@ -4,6 +4,7 @@ Se o SDK faltar ou falhar, o agente volta para a narração anterior e o texto f
 """
 import os
 import re
+import threading
 import xml.sax.saxutils as saxutils
 from pathlib import Path
 
@@ -67,6 +68,28 @@ def casar(texto, marcas, duracao=None):
     return [(inicio[i], fim[i], tokens[i][2]) for i in range(len(tokens))]
 
 
+
+def com_limite(funcao, segundos):
+    """Roda 'funcao' e desiste se passar do tempo (a chamada do SDK pode travar sem erro).
+    A falha faz o agente usar a voz de reserva, em vez de ficar parado até o fim do job."""
+    saida = {}
+
+    def rodar():
+        try:
+            saida["valor"] = funcao()
+        except BaseException as e:  # repassa o erro original para quem chamou
+            saida["erro"] = e
+
+    fio = threading.Thread(target=rodar, daemon=True)
+    fio.start()
+    fio.join(segundos)
+    if fio.is_alive():
+        raise TimeoutError(f"a síntese de voz passou de {segundos}s e foi abandonada")
+    if "erro" in saida:
+        raise saida["erro"]
+    return saida["valor"]
+
+
 def sintetizar(texto, destino, voz, velocidade="-8%", tom="-6%"):
     """Gera o MP3 e guarda os tempos das palavras. Levanta erro se não conseguir."""
     import azure.cognitiveservices.speech as sdk
@@ -85,7 +108,7 @@ def sintetizar(texto, destino, voz, velocidade="-8%", tom="-6%"):
             marcas.append((comeco, comeco + evento.duration.total_seconds(), evento.text))
 
     sintetizador.synthesis_word_boundary.connect(marcar)
-    resultado = sintetizador.speak_ssml_async(ssml(texto, voz, velocidade, tom)).get()
+    resultado = com_limite(lambda: sintetizador.speak_ssml_async(ssml(texto, voz, velocidade, tom)).get(), 90)
     if resultado.reason != sdk.ResultReason.SynthesizingAudioCompleted:
         detalhe = getattr(resultado, "cancellation_details", None)
         raise RuntimeError(f"síntese não concluída: {getattr(detalhe, 'error_details', resultado.reason)}")
