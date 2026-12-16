@@ -183,13 +183,16 @@ def titulos_recentes(youtube, quantidade=15):
         return []
 
 
+TAGS = ["bíblia", "fé", "Jesus", "salvação", "arrependimento", "reflexão"]
+
+
 def publicar(youtube, video, titulo, descricao):
     from googleapiclient.http import MediaFileUpload
 
     corpo = {
         "snippet": {"title": titulo[:100],
                     "description": descricao[:4900],
-                    "tags": ["bíblia", "fé", "Jesus", "salvação", "arrependimento", "reflexão"],
+                    "tags": TAGS,
                     "categoryId": "22", "defaultLanguage": "pt-BR"},
         # containsSyntheticMedia: o YouTube exige declarar cenas realistas geradas por IA.
         "status": {"privacyStatus": PRIVACIDADE, "selfDeclaredMadeForKids": False,
@@ -856,20 +859,37 @@ def gerar_short(m):
 
 
 def publicar_short(youtube, m, link_completo, teste):
-    """Gera e publica o Short. Uma falha aqui não derruba o vídeo completo, que já foi publicado."""
+    """Gera e publica o Short (antes do vídeo completo). Uma falha aqui não derruba o vídeo completo.
+    Devolve (id, título, descrição) do Short publicado, ou None."""
     try:
         video, titulo, fontes = gerar_short(m)
         if teste:
             print(f"Modo teste: Short gerado em {video} (nada foi publicado).")
-            return
+            return None
         corpo = ("Narração em voz sintética. Esta mensagem é um conteúdo de reflexão e não "
                  "substitui o acompanhamento de um psicólogo ou médico.")
         if fontes:
             corpo += "\n\nVídeos de fundo: " + " e ".join(fontes) + "."
         descricao = montar_descricao(m, corpo, link_completo)
-        publicar(youtube, video, titulo, descricao)
+        link = publicar(youtube, video, titulo, descricao)
+        return link.rsplit("/", 1)[1], titulo, descricao
     except Exception as e:
         print(f"::warning::O Short não foi publicado: {str(e)[:300]}", flush=True)
+        return None
+
+
+def ligar_short_ao_completo(youtube, short, link_completo):
+    """Depois que o vídeo completo sai, acrescenta o link dele na descrição do Short já publicado."""
+    if not short:
+        return
+    id_short, titulo, descricao = short
+    try:
+        nova = descricao.replace(CHAMADA, f"{CHAMADA}\n\nMensagem completa: {link_completo}", 1)
+        youtube.videos().update(part="snippet", body={"id": id_short, "snippet": {
+            "title": titulo[:100], "description": nova[:4900], "tags": TAGS,
+            "categoryId": "22", "defaultLanguage": "pt-BR"}}).execute()
+    except Exception as e:
+        print(f"::warning::Não consegui ligar o Short ao vídeo completo: {str(e)[:300]}", flush=True)
 
 
 def gerar_completo(teste):
@@ -893,6 +913,7 @@ def gerar_completo(teste):
     trechos = [(pi, t) for pi, par in enumerate(m["paragrafos"]) for t in dividir(par)]
     partes = []
     arte.planejar(sys.modules[__name__], m, [t for _, t in trechos])
+    curto = publicar_short(youtube, m, None, teste)  # o Short vai primeiro: é ele que mais prende o público
     intro = preparar_intro(SAIDA / "intro_pronta.mp4", "inicio.mp4", limite=ABERTURA_SEGUNDOS)
     if intro:
         partes.append(intro)
@@ -933,7 +954,6 @@ def gerar_completo(teste):
                     "-i", str(lista), "-c", "copy", str(video)], check=True)
     if teste:
         print(f"Modo teste: vídeo gerado em {video} (nada foi publicado).")
-        publicar_short(youtube, m, "", teste)
         return
     descricao = ("\n\n".join(m["paragrafos"])
                  + "\n\nNarração em voz sintética. Esta mensagem é um conteúdo de reflexão e não "
@@ -949,7 +969,7 @@ def gerar_completo(teste):
         video = saida_musica
     link = publicar(youtube, video, m["titulo"], montar_descricao(m, descricao))
     miniatura_do_video(youtube, link, m, SAIDA)
-    publicar_short(youtube, m, link, teste)
+    ligar_short_ao_completo(youtube, curto, link)
 
 
 def main():
