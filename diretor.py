@@ -148,8 +148,27 @@ def testar(codigo):
             raise ValueError(f"teste falhou: {r.stderr.strip()[-300:]}")
 
 
+def analytics_por_video(youtube):
+    """Retenção e tempo assistido de cada vídeo, via YouTube Analytics. Devolve {} se não houver acesso."""
+    try:
+        from datetime import date, timedelta
+        from googleapiclient.discovery import build
+        analytics = build("youtubeAnalytics", "v2", credentials=youtube._http.credentials)
+        r = analytics.reports().query(
+            ids="channel==MINE", startDate="2020-01-01", endDate=(date.today() - timedelta(days=1)).isoformat(),
+            dimensions="video", sort="-views", maxResults=200,
+            metrics="views,estimatedMinutesWatched,averageViewDuration,averageViewPercentage,subscribersGained",
+        ).execute()
+        nomes = [c["name"] for c in r["columnHeaders"]]
+        return {linha[0]: dict(zip(nomes[1:], linha[1:])) for linha in r.get("rows", [])}
+    except Exception as e:
+        print(f"Analytics indisponível ({type(e).__name__}: {str(e)[:120]}); seguindo só com visualizações e curtidas.")
+        return {}
+
+
 def coletar_numeros(agente):
     youtube = agente.conectar_youtube()
+    por_video = analytics_por_video(youtube)
     canal = youtube.channels().list(part="contentDetails", mine=True).execute()
     lista = canal["items"][0]["contentDetails"]["relatedPlaylists"]["uploads"]
     ids, pagina = [], None
@@ -170,11 +189,35 @@ def coletar_numeros(agente):
         if dias < 2:
             continue
         e = v.get("statistics", {})
-        saida.append({"titulo": v["snippet"]["title"],
-                      "tipo": "short" if "#Shorts" in v["snippet"]["title"] else "video", "publicado": publicado.isoformat(),
-                      "dias": round(dias, 1), "views": int(e.get("viewCount", 0)),
-                      "likes": int(e.get("likeCount", 0)), "comentarios": int(e.get("commentCount", 0))})
+        item = {"titulo": v["snippet"]["title"],
+                "tipo": "short" if "#Shorts" in v["snippet"]["title"] else "video", "publicado": publicado.isoformat(),
+                "dias": round(dias, 1), "views": int(e.get("viewCount", 0)),
+                "likes": int(e.get("likeCount", 0)), "comentarios": int(e.get("commentCount", 0))}
+        a = por_video.get(v["id"])
+        if a:
+            item.update({"minutos_assistidos": round(a.get("estimatedMinutesWatched", 0)),
+                         "duracao_media_s": round(a.get("averageViewDuration", 0)),
+                         "retencao_pct": round(a.get("averageViewPercentage", 0), 1),
+                         "inscritos_ganhos": int(a.get("subscribersGained", 0))})
+        saida.append(item)
     return saida
+
+
+def resumo_do_publico(numeros):
+    """Resumo legível (também vai para o log): o que segura e o que perde o público, por tipo."""
+    linhas = []
+    for tipo in ("video", "short"):
+        itens = [n for n in numeros if n["tipo"] == tipo and "retencao_pct" in n and n["views"] >= 10]
+        if len(itens) < 3:
+            continue
+        itens.sort(key=lambda n: n["retencao_pct"], reverse=True)
+        media = sum(n["retencao_pct"] for n in itens) / len(itens)
+        linhas.append(f"[{tipo}] retenção média {media:.0f}% em {len(itens)} envios")
+        for rotulo, grupo in (("melhores", itens[:3]), ("piores", itens[-3:])):
+            for n in grupo:
+                linhas.append(f"  {rotulo}: {n['retencao_pct']}% | {n['views']} views | "
+                              f"{n['inscritos_ganhos']} insc. | {n['titulo'][:60]}")
+    return "\n".join(linhas)
 
 
 def pedir_mudanca(agente, atual, numeros, historico, recusa=None):
@@ -190,7 +233,9 @@ def pedir_mudanca(agente, atual, numeros, historico, recusa=None):
     prompt = (
         "Você é o editor e diretor de um canal cristão em português sobre fé e saúde emocional. Analise os "
         "números e o histórico e proponha NO MÁXIMO UMA mudança para melhorar o interesse do público, sem "
-        f"clickbait enganoso.{cuidados} Compare "
+        f"clickbait enganoso.{cuidados} O que mais importa é segurar o espectador: priorize retenção "
+        "(retencao_pct e duracao_media_s), minutos_assistidos e inscritos_ganhos; visualizações sozinhas "
+        "valem menos. Compare "
         "vídeos com vídeos e Shorts com Shorts. Os temas do canal são fixos: não os troque nem acrescente outros. Considere que vídeos antigos acumulam mais visualizações. Se não houver sinal "
         "claro, use bloco \"nenhum\".\n"
         f"Blocos que pode reescrever: {', '.join(presentes)}. Devolva o bloco COMPLETO, mantendo nome e "
@@ -307,6 +352,9 @@ def dirigir():
             print(f"Última mudança há {dias:.1f} dias; aguardando.")
             return
     numeros = coletar_numeros(agente)
+    resumo = resumo_do_publico(numeros)
+    if resumo:
+        print("O QUE SEGURA O PÚBLICO:\n" + resumo)
     longos = sum(v["tipo"] == "video" for v in numeros)
     if longos < MINIMO_VIDEOS:
         print(f"{longos} vídeos com mais de 48 h; preciso de {MINIMO_VIDEOS}.")
@@ -394,7 +442,13 @@ def registrar_erro():
 
 if __name__ == "__main__":
     try:
-        desfazer() if "--desfazer" in sys.argv else dirigir()
+        if "--numeros" in sys.argv:  # só lê e mostra; não altera nada
+            import agente_autonomo as _agente
+            _n = coletar_numeros(_agente)
+            print(f"{len(_n)} envios com mais de 48 h; {sum('retencao_pct' in n for n in _n)} com dados do Analytics.")
+            print(resumo_do_publico(_n))
+        else:
+            desfazer() if "--desfazer" in sys.argv else dirigir()
     except Exception:
         registrar_erro()
         sys.exit(1)
