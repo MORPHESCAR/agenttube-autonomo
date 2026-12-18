@@ -94,6 +94,8 @@ def pagina(cfg, titulo, corpo, caminho, descricao=None, hero="", tipo="website",
     url = base + caminho
     titulo_full = cfg["nome"] if not titulo else f"{titulo} | {cfg['nome']}"
     desc = html.escape(descricao or cfg["descricao"])
+    if imagem and imagem.startswith("/"):
+        imagem = base + imagem
     og_img = f'<meta property="og:image" content="{html.escape(imagem)}">' if imagem else ""
     return f"""<!doctype html>
 <html lang="pt-BR"><head><meta charset="utf-8">
@@ -151,6 +153,8 @@ def main():
     posts.sort(key=lambda p: p["data"], reverse=True)
 
     (out / "style.css").write_text(CSS, encoding="utf-8")
+    if (AQUI / "img").exists():
+        shutil.copytree(AQUI / "img", out / "img")
     (out / "CNAME").write_text(cfg["dominio"] + "\n")
     (out / ".nojekyll").write_text("")
     (out / "robots.txt").write_text(f"User-agent: *\nAllow: /\nSitemap: https://{cfg['dominio']}/sitemap.xml\n")
@@ -174,7 +178,7 @@ def main():
     escrever(out, "blog", pagina(cfg, "Blog", f'<h2 class="sec">Todos os textos</h2>{lista}', "/blog/", "Reflexões e mensagens de fé do Mentes Inspiradoras."))
 
     # home
-    hero = (f'<section class="hero"><h1>{html.escape(cfg["slogan"])}</h1><p>Textos curtos e mensagens em vídeo para quem busca fé, sentido e um recomeço, com a Bíblia como ponto de partida.</p>'
+    hero = (f'<section class="hero"><h1>{html.escape(cfg["slogan"])}</h1><p>Reflexões para ler com calma e mensagens em vídeo, para quem busca fé, sentido e um recomeço, sempre com a Bíblia como ponto de partida.</p>'
             f'<a class="botao" href="/blog/">Ler os textos</a><a class="botao vazado" target="_blank" rel="noopener" href="{html.escape(cfg["youtube"])}">Ver os vídeos</a>{HERO_SVG}</section>')
     ultimos = "".join(cartao(p) for p in posts[:6])
     sec = f'<h2 class="sec">Últimos textos</h2><div class="grade">{ultimos}</div>' if posts else ""
