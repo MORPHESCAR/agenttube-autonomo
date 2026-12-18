@@ -136,8 +136,9 @@ BUSCAS_PADRAO = [
 
 # Como a IA escolhe o trecho que vira Short (o diretor pode reescrever este texto).
 INSTRUCAO_DESTAQUE = (
-    "Escolha o parágrafo em que deve começar um Short de menos de um minuto. Prefira o começo mais direto, "
-    "que faça a pessoa parar e pensar na própria vida diante de Cristo e que faça sentido sozinho."
+    "Selecione o trecho que inicia com a pergunta mais desconfortável ou a confissão de uma falha humana comum. "
+    "O Short deve começar atacando o fingimento ou o medo secreto do ouvinte, garantindo que o parágrafo "
+    "selecionado tenha força total sozinho e termine deixando uma dúvida latente no ar."
 )
 DURACAO_MAX_SHORT = 58.0  # segundos
 
