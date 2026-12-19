@@ -81,7 +81,8 @@ def pagina(cfg, titulo, corpo, caminho, descricao=None, home=False, tipo="websit
     url = base + caminho
     titulo_full = cfg["nome"] if not titulo else f"{titulo} | {cfg['nome']}"
     desc = esc(descricao or cfg["descricao"])
-    if imagem and imagem.startswith("/"):
+    imagem = imagem or "/img/compartilhar.jpg"
+    if imagem.startswith("/"):
         imagem = base + imagem
     og_img = f'<meta property="og:image" content="{esc(imagem)}">' if imagem else ""
     return f"""<!doctype html>
@@ -91,7 +92,7 @@ def pagina(cfg, titulo, corpo, caminho, descricao=None, home=False, tipo="websit
 <meta name="description" content="{desc}">
 <link rel="canonical" href="{url}">
 <meta property="og:type" content="{tipo}"><meta property="og:title" content="{esc(titulo_full)}">
-<meta property="og:description" content="{desc}"><meta property="og:url" content="{url}"><meta property="og:locale" content="pt_BR">{og_img}
+<meta property="og:description" content="{desc}"><meta property="og:url" content="{url}"><meta property="og:locale" content="pt_BR">{og_img}<meta name="twitter:card" content="summary_large_image">
 <link rel="preload" href="/fonts/cormorant-garamond-latin-300-normal.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="stylesheet" href="/style.css">
 {tags_ads(cfg)}
