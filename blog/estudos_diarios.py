@@ -45,7 +45,9 @@ Regras de conteúdo:
 - Comece o corpo com a linha "Texto base: {livro} {cap}." e siga com o estudo.
 - O estudo tem três movimentos, sempre em parágrafos corridos e sem rótulos: (1) contexto histórico e literário do capítulo (autoria tradicional, destinatários, época, costumes, o que o texto diz de fato); (2) leitura escatológica e cristológica: como o capítulo se liga a Cristo e ao desfecho da história bíblica (Novo Testamento, Apocalipse), apontando apenas ligações que o texto sustenta, sem forçar. Se o capítulo não tiver ligação direta, mostre o fio do plano de Deus; (3) aplicação para os dias de hoje, concreta e cotidiana.
 - Feche com uma pergunta ao leitor, de modo natural, sem resumo redondo.
-- Entre 900 e 1300 palavras. Português do Brasil, ortografia correta, voz humana e calorosa de pastor, frases de tamanhos variados.
+- Entre 900 e 1300 palavras. Português do Brasil, ortografia correta. Voz de pastor conversando com o leitor, como no púlpito: use "você" e "nós", frases curtas misturadas com algumas mais longas, uma imagem do cotidiano ou uma pergunta no meio do texto. Linguagem simples: evite palavras pomposas ou rebuscadas (outorgar, sublime, ardentemente, constituir, outrora, perfeita harmonia, rica tipologia) e evite abrir parágrafos com "Ao..." ou "Nesse sentido".
+- A aplicação para hoje deve ter peso real, com situações concretas de trabalho, família, emoções, dinheiro ou fé.
+- O ÚLTIMO parágrafo precisa terminar com uma pergunta ao leitor.
 - Não invente fatos, datas, estatísticas, citações de autores, nem versículos. Citações da Bíblia só curtas e fiéis, ou paráfrases claras. Quando houver mais de uma interpretação séria, diga isso. Evite polêmicas denominacionais.
 - Proibido: marcadores, listas, numeração, negrito, itálico, títulos, travessão (—), a construção "não só... mas também", frases como "é importante ressaltar" ou "vale destacar", enumerações sempre de três itens.
 
@@ -56,7 +58,7 @@ Responda SOMENTE com um JSON com estas chaves:
 "cena": descrição em inglês, até 30 palavras, de uma paisagem natural ou cena simbólica realista que represente o capítulo, sem rostos, sem Deus nem Jesus, sem texto;
 "corpo": o texto do estudo."""
 
-REVISAO = """Você é revisor de um blog bíblico evangélico brasileiro. Abaixo está um estudo de {livro} {cap}. Corrija: erros de português (ortografia brasileira, concordância, pontuação), qualquer afirmação histórica, bíblica ou teológica imprecisa ou inventada (remova ou corrija), e trechos com marcas de texto de máquina. Mantenha a voz, a estrutura em parágrafos corridos e o tamanho. Não use marcadores, negrito, títulos nem travessão. Responda SOMENTE com um JSON {{"corpo": "..."}}.
+REVISAO = """Você é revisor de um blog bíblico evangélico brasileiro. Abaixo está um estudo de {livro} {cap}. Corrija: erros de português (ortografia brasileira, concordância, pontuação), qualquer afirmação histórica, bíblica ou teológica imprecisa ou inventada (remova ou corrija), e trechos com marcas de texto de máquina. Troque palavras rebuscadas por simples e deixe a voz de pastor falando ao leitor. Garanta que o último parágrafo termine com uma pergunta ao leitor. Mantenha a estrutura em parágrafos corridos e o tamanho. Não use marcadores, negrito, títulos nem travessão. Responda SOMENTE com um JSON {{"corpo": "..."}}.
 
 {corpo}"""
 
