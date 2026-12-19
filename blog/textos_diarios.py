@@ -21,7 +21,7 @@ Escolha UMA passagem bíblica específica (um episódio, parábola ou trecho cur
 {usados}
 
 Regras do texto:
-- A primeira linha do corpo é "Texto base: <referência>." e depois o texto.
+- A primeira linha do corpo é "Texto base: <referência>." e depois o texto. Escreva as referências no padrão brasileiro com ponto entre capítulo e versículo (Marcos 10.17-22), nunca com dois-pontos.
 - Reflexão em parágrafos corridos, entre 700 e 1000 palavras: explique o contexto da passagem sem forçar o sentido, mostre Cristo no centro, e dê um olhar para a mente (o que a psicologia ajuda a entender sobre o tema, sem substituir cuidado profissional). Termine de forma natural ligada ao texto, sem resumo redondo, com uma pergunta ao leitor.
 - Voz de pastor conversando com o leitor: use "você" e "nós", frases curtas misturadas com algumas longas, uma imagem do cotidiano. Português do Brasil, ortografia correta, linguagem simples, sem palavras rebuscadas.
 - Não invente fatos, estatísticas, estudos, citações de autores nem versículos. Citações bíblicas só curtas e fiéis, ou paráfrases claras. Quando for ilustração, deixe claro que é ilustração.

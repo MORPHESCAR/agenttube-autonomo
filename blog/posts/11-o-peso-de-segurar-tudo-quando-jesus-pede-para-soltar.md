@@ -6,7 +6,7 @@ tags: Marcos 10 · Apego
 resumo: Uma conversa franca sobre o jovem rico, o medo de perder o controle e a coragem necessária para responder ao convite de Jesus.
 imagem: /img/o-peso-de-segurar-tudo-quando-jesus-pede-para-soltar.jpg
 ---
-Texto base: Marcos 10:17-22.
+Texto base: Marcos 10.17-22.
 
 Imagine alguém que corre na sua direção com pressa, cai de joelhos no chão poeirento e faz a pergunta mais importante que uma pessoa pode formular. Essa cena abre o relato do homem que se aproxima de Jesus no evangelho de Marcos. Ele queria saber o que precisava fazer para herdar a vida eterna. Não era um curioso qualquer zombando do Mestre. Havia urgência naquele coração. Ele tinha muitas posses e guardava uma lista exemplar de mandamentos desde a sua mocidade. Olhando de fora, parecia a pessoa mais bem resolvida do lugar. Só que quem se ajoelha com tanta pressa costuma carregar uma inquietação que nenhuma conta bancária e nenhum certificado moral conseguem calar.
 
