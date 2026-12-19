@@ -25,7 +25,7 @@ def main():
     ok = 0
     for slug, desc in fotos.items():
         tmp = AQUI / f"_{slug}.png"
-        r = cenas.criar(desc, ESTILO_PAISAGEM if (slug == "hero" or slug.startswith("estudo-")) else ESTILO, tmp)
+        r = cenas.criar(desc, ESTILO_PAISAGEM if slug == "hero" else ESTILO, tmp)
         if not r:
             print("falhou:", slug); continue
         im = Image.open(tmp).convert("RGB")

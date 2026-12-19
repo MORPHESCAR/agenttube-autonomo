@@ -55,7 +55,7 @@ Responda SOMENTE com um JSON com estas chaves:
 "titulo": o título completo no formato "{livro} {cap}: <tema curto em português>";
 "tema": o tema curto, em 2 a 4 palavras;
 "resumo": uma frase de até 200 caracteres;
-"cena": descrição em inglês, até 30 palavras, de uma paisagem natural ou cena simbólica realista que represente o capítulo, sem rostos, sem Deus nem Jesus, sem texto;
+"cena": descrição em inglês, até 35 palavras, de uma fotografia realista e humanizada que ilustre o tema do título: pessoas reais em uma situação concreta ligada ao capítulo (roupas simples da época bíblica nas cenas históricas, ou pessoas de hoje quando o tema for de aplicação), em um cenário natural ou cotidiano, luz natural. Rostos de costas, de perfil ou distantes. Nunca represente Deus nem Jesus, sem texto escrito;
 "corpo": o texto do estudo."""
 
 REVISAO = """Você é revisor de um blog bíblico evangélico brasileiro. Abaixo está um estudo de {livro} {cap}. Corrija: erros de português (ortografia brasileira, concordância, pontuação), qualquer afirmação histórica, bíblica ou teológica imprecisa ou inventada (remova ou corrija), e trechos com marcas de texto de máquina. Troque palavras rebuscadas por simples e deixe a voz de pastor falando ao leitor. Garanta que o último parágrafo termine com uma pergunta ao leitor. Mantenha a estrutura em parágrafos corridos e o tamanho. Não use marcadores, negrito, títulos nem travessão. Responda SOMENTE com um JSON {{"corpo": "..."}}.
@@ -144,7 +144,7 @@ def main():
     destino = RAIZ / "blog" / "img" / f"estudo-{nome}.jpg"
     from PIL import Image
     tmp = destino.with_suffix(".png")
-    if cenas.criar(r.get("cena", ""), "professional landscape photograph, natural light, uninhabited nature scene, sharp, no text, no letters, no watermark", tmp):
+    if cenas.criar(r.get("cena", ""), "realistic documentary photograph, natural light, ordinary people, natural anatomy and hands, faces turned away or distant, fully clothed, soft film grain, no text, no letters, no watermark", tmp):
         im = Image.open(tmp).convert("RGB"); w, h = im.size
         alvo = int(w * 630 / 1200); topo = int((h - alvo) * 0.45)
         im.crop((0, topo, w, topo + alvo)).resize((1200, 630), Image.LANCZOS).save(destino, quality=88)
