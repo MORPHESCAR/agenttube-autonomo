@@ -1,0 +1,35 @@
+#!/usr/bin/env python3
+"""Gera as fotos realistas (IA) dos textos do blog com o FLUX no Cloudflare.
+Le blog/fotos.json (slug -> descricao) e grava blog/img/<slug>.jpg (1200x630).
+Se uma imagem falhar, a anterior e mantida. Precisa dos secrets CLOUDFLARE_*."""
+import json, sys
+from pathlib import Path
+from PIL import Image
+sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
+import cenas
+
+ESTILO = ("realistic documentary photograph, natural light, natural anatomy and hands, faces not in focus or turned away, "
+          "ordinary people, authentic, soft film grain, no text, no letters, no watermark")
+AQUI = Path(__file__).resolve().parent
+
+def main():
+    if not cenas.ativo():
+        sys.exit("Sem secrets do Cloudflare.")
+    fotos = json.loads((AQUI / "fotos.json").read_text(encoding="utf-8"))
+    ok = 0
+    for slug, desc in fotos.items():
+        tmp = AQUI / f"_{slug}.png"
+        r = cenas.criar(desc, ESTILO, tmp)
+        if not r:
+            print("falhou:", slug); continue
+        im = Image.open(tmp).convert("RGB")
+        w, h = im.size
+        alvo_h = int(w * 630 / 1200)
+        topo = int((h - alvo_h) * 0.45)
+        im = im.crop((0, topo, w, topo + alvo_h)).resize((1200, 630), Image.LANCZOS)
+        im.save(AQUI / "img" / f"{slug}.jpg", quality=88)
+        tmp.unlink(); ok += 1; print("ok:", slug)
+    print(f"{ok}/{len(fotos)} imagens")
+
+if __name__ == "__main__":
+    main()
