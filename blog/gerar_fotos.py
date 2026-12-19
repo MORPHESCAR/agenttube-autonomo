@@ -30,10 +30,16 @@ def main():
             print("falhou:", slug); continue
         im = Image.open(tmp).convert("RGB")
         w, h = im.size
-        LW, LH = (1920, 1080) if slug == "hero" else (1200, 630)
+        LW, LH = {"hero": (1920, 1080), "sobre": (900, 1125)}.get(slug, (1200, 630))
         alvo_h = int(w * LH / LW)
-        topo = int((h - alvo_h) * 0.45)
-        im = im.crop((0, topo, w, topo + alvo_h)).resize((LW, LH), Image.LANCZOS)
+        if alvo_h <= h:
+            topo = int((h - alvo_h) * 0.45)
+            im = im.crop((0, topo, w, topo + alvo_h))
+        else:
+            alvo_w = int(h * LW / LH)
+            esq = (w - alvo_w) // 2
+            im = im.crop((esq, 0, esq + alvo_w, h))
+        im = im.resize((LW, LH), Image.LANCZOS)
         im.save(AQUI / "img" / f"{slug}.jpg", quality=88)
         tmp.unlink(); ok += 1; print("ok:", slug)
     print(f"{ok}/{len(fotos)} imagens")
