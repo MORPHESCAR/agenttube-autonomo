@@ -15,12 +15,12 @@ h1,h2,h3{font-family:var(--serif);font-weight:300;line-height:1.08;margin:0}
 .topo{background:var(--bg);border-bottom:1px solid var(--linha);position:relative;z-index:5}
 .topo .wrap{display:flex;align-items:center;justify-content:space-between;gap:20px;padding-top:26px;padding-bottom:26px;flex-wrap:wrap}
 .marca{text-decoration:none;display:block}
-.marca b{display:block;font:400 1.55rem/1 var(--serif);letter-spacing:.34em;text-transform:uppercase;font-weight:500}
+.marca b{display:block;font:400 1.4rem/1 var(--serif);letter-spacing:.3em;text-transform:uppercase;font-weight:500}
 .marca small{display:block;margin-top:9px;font:400 .58rem/1 var(--sans);letter-spacing:.42em;text-transform:uppercase;color:var(--suave)}
-.menu{display:flex;align-items:center;gap:38px;flex-wrap:wrap}
-.menu a{text-decoration:none;font:400 .68rem/1 var(--sans);letter-spacing:.28em;text-transform:uppercase}
+.menu{display:flex;align-items:center;gap:28px;flex-wrap:wrap}
+.menu a{text-decoration:none;font:400 .66rem/1 var(--sans);letter-spacing:.24em;text-transform:uppercase}
 .menu a:hover{color:var(--ouro)}
-.menu a.caixa{border:1px solid currentColor;padding:17px 26px}
+.menu a.caixa{border:1px solid currentColor;padding:16px 22px}
 .menu a.caixa:hover{background:var(--tinta);color:#fff;border-color:var(--tinta)}
 body.home .topo{position:absolute;inset:0 0 auto 0;background:transparent;border:0;color:#fff}
 body.home .marca small{color:#d6d3de}
@@ -113,3 +113,14 @@ footer .fim{width:100%;border-top:1px solid #2a2a2e;padding-top:30px;margin-top:
  .cartao{padding:40px 28px}.info{grid-template-columns:1fr}
  .marca b{font-size:1.2rem}
 }
+
+/* estudos */
+.destaque .wrap{display:grid;grid-template-columns:1.1fr 1fr;gap:64px;align-items:center}
+.destaque .foto img{width:100%;aspect-ratio:16/10;object-fit:cover;display:block}
+.destaque h2{font-family:var(--serif);font-weight:300;font-size:clamp(34px,4vw,52px);line-height:1.1;margin:8px 0 20px}
+.destaque .t{color:#6a6a6e;font-weight:300;line-height:1.9;margin-bottom:28px}
+.destaque .todos{margin-left:20px}
+h2.livro{font-family:var(--serif);font-weight:300;font-size:38px;margin:56px 0 8px;border-bottom:1px solid #e3e0d8;padding-bottom:12px}
+h2.livro:first-child{margin-top:0}
+.artigo .aviso{font-size:13px;color:#8a8a8e;border-top:1px solid #e3e0d8;margin-top:48px;padding-top:16px}
+@media(max-width:900px){.destaque .wrap{grid-template-columns:1fr;gap:28px}.destaque .todos{display:inline-block;margin:16px 0 0}}
