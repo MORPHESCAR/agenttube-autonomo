@@ -200,7 +200,7 @@ def main():
         aviso = ""
         if p.get("tipo") == "estudo":
             serie = "ESTUDO BÍBLICO · " + serie
-            aviso = '<p class="aviso">Estudo preparado com apoio de inteligência artificial. Confira sempre cada ponto com a sua Bíblia.</p>'
+            aviso = ""
         art = (f'<main><article class="artigo"><p class="eyebrow">{esc(serie)}</p><h1>{esc(p["titulo"])}</h1>'
                f'<div class="meta">{data_br(p["data"])} · Por {esc(cfg["autor"])}</div>{topo}{ht}{aviso}{convite(cfg)}</article></main>')
         escrever(out, p["url"].strip("/"), pagina(cfg, p["titulo"], art, p["url"], p["resumo"], tipo="article", imagem=p.get("imagem")))
