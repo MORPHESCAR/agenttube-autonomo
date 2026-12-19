@@ -1,14 +1,13 @@
 #!/usr/bin/env python3
 """Escreve o estudo biblico do dia (proximo capitulo, a partir de Genesis) com o Gemini
 e grava em blog/estudos/. Pula se ja existe estudo de hoje (use FORCAR=1 para ignorar)."""
-import json, os, re, sys
+import json, os, re, sys, time, urllib.request, urllib.error
 from datetime import datetime
 from pathlib import Path
 from zoneinfo import ZoneInfo
 
 RAIZ = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(RAIZ))
-import agente_autonomo as ag
 import cenas
 
 PASTA = RAIZ / "blog" / "estudos"
@@ -61,15 +60,31 @@ REVISAO = """Você é revisor de um blog bíblico evangélico brasileiro. Abaixo
 
 {corpo}"""
 
-def gemini(prompt, temperatura):
-    chave = ag._chave_gemini()
-    ultimo = None
-    for modelo in ag.modelos_de_texto(chave):
+def _post(url, chave, corpo, tentativas=3):
+    for t in range(tentativas):
+        req = urllib.request.Request(url, data=json.dumps(corpo).encode("utf-8"),
+                                     headers={"x-goog-api-key": chave, "Content-Type": "application/json"})
         try:
-            r = ag._http_json(f"https://generativelanguage.googleapis.com/v1beta/models/{modelo}:generateContent", chave,
+            with urllib.request.urlopen(req, timeout=180) as r:
+                return json.loads(r.read().decode("utf-8"))
+        except urllib.error.HTTPError as e:
+            if e.code not in (429, 500, 502, 503, 504) or t == tentativas - 1:
+                raise
+            time.sleep(10 * (t + 1))
+
+def gemini(prompt, temperatura):
+    chave = os.getenv("GEMINI_API_KEY") or os.getenv("GOOGLE_API_KEY")
+    if not chave:
+        raise RuntimeError("Sem GEMINI_API_KEY")
+    modelos = [os.getenv("MODELO_TEXTO")] if os.getenv("MODELO_TEXTO") else ["gemini-2.5-flash", "gemini-flash-latest", "gemini-2.0-flash", "gemini-2.5-pro"]
+    ultimo = None
+    for modelo in modelos:
+        try:
+            r = _post(f"https://generativelanguage.googleapis.com/v1beta/models/{modelo}:generateContent", chave,
                 {"contents": [{"parts": [{"text": prompt}]}],
-                 "generationConfig": {"responseMimeType": "application/json", "temperature": temperatura}}, timeout=180)
-            return ag._parse_json(r["candidates"][0]["content"]["parts"][0]["text"])
+                 "generationConfig": {"responseMimeType": "application/json", "temperature": temperatura}})
+            txt = r["candidates"][0]["content"]["parts"][0]["text"]
+            return json.loads(re.sub(r"^```(?:json)?|```$", "", txt.strip(), flags=re.M).strip())
         except Exception as e:
             ultimo = e
             print(f"{modelo} falhou: {str(e)[:120]}")
