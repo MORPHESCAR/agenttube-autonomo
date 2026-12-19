@@ -72,11 +72,28 @@ def _post(url, chave, corpo, tentativas=3):
                 raise
             time.sleep(10 * (t + 1))
 
+def lista_modelos(chave):
+    reserva = ["gemini-flash-latest", "gemini-2.5-flash", "gemini-2.0-flash", "gemini-2.5-pro"]
+    try:
+        req = urllib.request.Request("https://generativelanguage.googleapis.com/v1beta/models?pageSize=200", headers={"x-goog-api-key": chave})
+        dados = json.loads(urllib.request.urlopen(req, timeout=60).read().decode("utf-8"))
+    except Exception as e:
+        print("lista de modelos falhou:", str(e)[:100]); return reserva
+    evitar = ("image", "tts", "live", "audio", "embedding", "robotics", "computer", "vision", "learnlm", "lite", "preview", "exp")
+    def ver(n):
+        m = re.search(r"(\d+(?:\.\d+)*)", n); return tuple(int(x) for x in m.group(1).split(".")) if m else (0,)
+    ok = [m["name"].replace("models/", "") for m in dados.get("models", [])
+          if "generateContent" in m.get("supportedGenerationMethods", []) and m["name"].replace("models/", "").startswith("gemini")
+          and not any(x in m["name"] for x in evitar)]
+    flash = sorted((n for n in ok if "flash" in n), key=lambda n: tuple(-x for x in ver(n)))
+    pro = sorted((n for n in ok if "pro" in n), key=lambda n: tuple(-x for x in ver(n)))
+    return (flash[:3] + pro[:1]) or reserva
+
 def gemini(prompt, temperatura):
     chave = os.getenv("GEMINI_API_KEY") or os.getenv("GOOGLE_API_KEY")
     if not chave:
         raise RuntimeError("Sem GEMINI_API_KEY")
-    modelos = [os.getenv("MODELO_TEXTO")] if os.getenv("MODELO_TEXTO") else ["gemini-2.5-flash", "gemini-flash-latest", "gemini-2.0-flash", "gemini-2.5-pro"]
+    modelos = [os.getenv("MODELO_TEXTO")] if os.getenv("MODELO_TEXTO") else lista_modelos(chave)
     ultimo = None
     for modelo in modelos:
         try:
@@ -115,7 +132,10 @@ def main():
     except Exception as e:
         print("Revisao ignorada:", str(e)[:120])
     palavras = len(corpo.split())
-    if palavras < 650 or not corpo.startswith("Texto base"):
+    if "Texto base" not in corpo[:60]:
+        corpo = f"Texto base: {livro} {cap}.\n\n" + corpo
+    if palavras < 650:
+        print(corpo[:300])
         sys.exit(f"Estudo reprovado na checagem ({palavras} palavras). Nada publicado.")
     nome = f"{slug(livro)}-{cap}"
     img = ""
