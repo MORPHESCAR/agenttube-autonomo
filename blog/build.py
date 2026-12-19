@@ -196,10 +196,7 @@ def main():
 {convite(cfg)}</article>"""
     escrever(out, "sobre", pagina(cfg, "Sobre", sobre, "/sobre/", "Conheça o Mentes Inspiradoras e a proposta do canal e do blog."))
     contato = f"""<article><h1>Contato</h1><p>Quer enviar um pedido de oração, uma sugestão de tema ou um comentário? Escreva para nós:</p>
-<p style="font-size:1.25rem"><strong>{html.escape(cfg['email'])}</strong></p>
-<p><a class="botao" target="_blank" rel="noopener" href="https://mail.google.com/mail/?view=cm&fs=1&to={html.escape(cfg['email'])}&su=Contato%20pelo%20site">Escrever pelo Gmail</a>
-<a class="botao" href="mailto:{html.escape(cfg['email'])}">Abrir meu programa de e-mail</a></p>
-<p style="color:var(--suave);font-size:.95rem">Se nenhum botão funcionar no seu aparelho, copie o endereço acima e escreva do e-mail que você costuma usar.</p>
+<p><a class="botao" target="_blank" rel="noopener" href="https://mail.google.com/mail/?view=cm&fs=1&to={html.escape(cfg['email'])}&su=Contato%20pelo%20site">Escrever pelo Gmail</a></p>
 <p>Respondemos assim que possível. Você também pode falar com a gente pelos comentários dos vídeos no <a href="{html.escape(cfg['youtube'])}" target="_blank" rel="noopener">YouTube</a>.</p></article>"""
     escrever(out, "contato", pagina(cfg, "Contato", contato, "/contato/", "Fale com o Mentes Inspiradoras."))
     priv = f"""<article><h1>Política de Privacidade</h1><p>Atualizada em {data_br(date.today().isoformat())}.</p>
