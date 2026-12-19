@@ -4,6 +4,9 @@ on:
   schedule:
     - cron: '0 9 * * *'   # 06h no horario de Brasilia
   workflow_dispatch:
+  push:
+    paths:
+      - 'blog/estudos_diarios.py'
 
 permissions:
   contents: write
@@ -27,6 +30,7 @@ jobs:
           GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
           CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          FORCAR: ${{ contains(github.event.head_commit.message, '[forcar]') && '1' || '' }}
         run: python blog/estudos_diarios.py
       - name: Reconstruir o site
         run: python blog/build.py
