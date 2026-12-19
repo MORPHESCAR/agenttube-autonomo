@@ -2,6 +2,8 @@ titulo: Culpa e vergonha: o que a cruz faz com as duas
 slug: culpa-e-vergonha-a-cruz
 data: 2026-12-18
 imagem: /img/culpa-e-vergonha-a-cruz.jpg
+serie: Fé e emoções
+tags: Romanos 8 · Culpa e vergonha
 resumo: Culpa diz que fiz algo errado, vergonha diz que eu sou errado. Como a história de Adão, o Salmo 32 e a cruz de Cristo tratam das duas de maneira diferente.
 ---
 Texto base: Gênesis 3.7-10, Salmo 32, Romanos 8.1 e Hebreus 12.2.

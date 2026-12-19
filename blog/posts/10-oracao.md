@@ -2,6 +2,8 @@ titulo: Quando a oração parece sem resposta: Jesus orou três vezes
 slug: oracao-sem-resposta
 data: 2026-12-18
 imagem: /img/oracao-sem-resposta.jpg
+serie: Fé e emoções
+tags: Mateus 26 · Oração
 resumo: Jesus no Getsêmani e Paulo com o seu espinho pediram três vezes e ouviram um caminho diferente do que esperavam. O que isso ensina sobre orações que parecem não ser atendidas.
 ---
 Texto base: Mateus 26.39-44 e 2 Coríntios 12.7-10.

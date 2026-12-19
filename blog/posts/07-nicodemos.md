@@ -2,6 +2,8 @@ titulo: Nicodemos e a pergunta que ninguém quer fazer: como nascer de novo?
 slug: nicodemos-nascer-de-novo
 data: 2026-12-18
 imagem: /img/nicodemos-nascer-de-novo.jpg
+serie: Salvação e seguir a Cristo
+tags: João 3 · Nascer de novo
 resumo: Nicodemos tinha religião, posição e conhecimento, e ainda assim ouviu de Jesus que precisava nascer de novo. O que isso quer dizer e por que mudança de verdade começa por dentro.
 ---
 Texto base: João 3.1-21.

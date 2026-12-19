@@ -7,8 +7,10 @@ Cada post e um .md com cabecalho simples:
   titulo: ...
   data: 2026-12-18
   resumo: ...
-  video: ID_DO_YOUTUBE   (opcional)
-  imagem: URL            (opcional)
+  serie: Fe e emocoes          (opcional)
+  tags: Mateus 6 · Ansiedade   (opcional)
+  video: ID_DO_YOUTUBE         (opcional)
+  imagem: /img/arquivo.jpg     (opcional)
   ---
   texto em markdown
 """
@@ -19,10 +21,16 @@ import markdown
 
 AQUI = Path(__file__).resolve().parent
 MESES = ["janeiro","fevereiro","março","abril","maio","junho","julho","agosto","setembro","outubro","novembro","dezembro"]
+MES3 = ["jan","fev","mar","abr","mai","jun","jul","ago","set","out","nov","dez"]
+ICONE_YT = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M23.5 6.2a3 3 0 0 0-2.1-2.1C19.5 3.6 12 3.6 12 3.6s-7.5 0-9.4.5A3 3 0 0 0 .5 6.2C0 8.1 0 12 0 12s0 3.9.5 5.8a3 3 0 0 0 2.1 2.1c1.9.5 9.4.5 9.4.5s7.5 0 9.4-.5a3 3 0 0 0 2.1-2.1c.5-1.9.5-5.8.5-5.8s0-3.9-.5-5.8zM9.6 15.6V8.4l6.2 3.6-6.2 3.6z"/></svg>'
 
 def data_br(s):
     a, m, d = map(int, s.split("-"))
     return f"{d} de {MESES[m-1]} de {a}"
+
+def data_curta(s):
+    a, m, _ = map(int, s.split("-"))
+    return f"{MES3[m-1]} {a}"
 
 def slug(t):
     t = t.lower()
@@ -43,98 +51,103 @@ def ler_post(p):
     meta.setdefault("resumo", "")
     return meta
 
-CSS = """
-:root{--ceu1:#0b1530;--ceu2:#1d2f5e;--ceu3:#c9803f;--ouro:#e8b863;--papel:#faf7f1;--tinta:#1f2433;--suave:#5b6275;--linha:#e6dfd2}
-*{box-sizing:border-box}html{scroll-behavior:smooth}
-body{margin:0;font:18px/1.75 Georgia,'Times New Roman',serif;color:var(--tinta);background:var(--papel)}
-a{color:#8a4b12}a:hover{color:#5c3008}
-.topo{background:linear-gradient(180deg,var(--ceu1),var(--ceu2));color:#fff}
-.topo .in{max-width:1040px;margin:auto;padding:14px 20px;display:flex;align-items:center;justify-content:space-between;gap:16px;flex-wrap:wrap}
-.marca{color:#fff;text-decoration:none;font-size:1.25rem;letter-spacing:.02em}.marca b{color:var(--ouro);font-weight:700}
-nav a{color:#dfe6f7;text-decoration:none;margin-left:20px;font:600 .82rem/1 system-ui,sans-serif;letter-spacing:.08em;text-transform:uppercase}
-nav a:hover{color:var(--ouro)}
-.hero{background:linear-gradient(180deg,var(--ceu2) 0%,#5b4b7a 55%,var(--ceu3) 100%);color:#fff;text-align:center;padding:70px 20px 0;position:relative;overflow:hidden}
-.hero h1{font-size:clamp(2rem,5vw,3.2rem);line-height:1.15;margin:0 auto 14px;max-width:780px;font-weight:600}
-.hero p{max-width:620px;margin:0 auto 26px;color:#f1ead9;font-size:1.1rem}
-.hero svg{display:block;width:calc(100% + 40px);margin:20px -20px 0;height:130px}
-.botao{display:inline-block;background:var(--ouro);color:#2b1a05;padding:12px 26px;border-radius:999px;text-decoration:none;font:700 .95rem system-ui,sans-serif;margin:4px}
-.botao:hover{background:#f3cb86;color:#2b1a05}.botao.vazado{background:transparent;color:#fff;border:2px solid #ffffff88}
-main{max-width:1040px;margin:auto;padding:44px 20px}
-h2.sec{font-size:1.6rem;margin:0 0 22px;border-bottom:2px solid var(--linha);padding-bottom:10px}
-.grade{display:grid;grid-template-columns:repeat(auto-fill,minmax(290px,1fr));gap:24px}
-.cartao{background:#fff;border:1px solid var(--linha);border-radius:14px;overflow:hidden;display:flex;flex-direction:column;transition:.2s}
-.cartao:hover{transform:translateY(-3px);box-shadow:0 10px 24px #1d2f5e22}
-.cartao .img{height:150px;background:linear-gradient(135deg,var(--ceu2),var(--ceu3)) center/cover}
-.cartao .tx{padding:18px 20px 22px}.cartao h3{margin:6px 0 8px;font-size:1.2rem;line-height:1.3}
-.cartao h3 a{color:var(--tinta);text-decoration:none}.cartao p{margin:0;color:var(--suave);font-size:.97rem;line-height:1.55}
-.data{font:600 .75rem system-ui,sans-serif;color:#9a6a2a;letter-spacing:.06em;text-transform:uppercase}
-article{max-width:720px;margin:auto}article h1{font-size:clamp(1.8rem,4vw,2.5rem);line-height:1.2;margin:.2em 0 .3em}
-article .meta{color:var(--suave);font:.9rem system-ui,sans-serif;margin-bottom:28px}
-article img{max-width:100%;border-radius:10px}article h2{font-size:1.45rem;margin-top:1.8em}
-article blockquote{margin:1.6em 0;padding:6px 22px;border-left:4px solid var(--ouro);background:#fff;color:#3a3320;font-style:italic}
-.video{position:relative;padding-top:56.25%;margin:28px 0;border-radius:12px;overflow:hidden;background:#000}
-.video iframe{position:absolute;inset:0;width:100%;height:100%;border:0}
-.convite{background:linear-gradient(135deg,var(--ceu1),var(--ceu2));color:#fff;border-radius:16px;padding:34px 26px;text-align:center;margin-top:56px}
-.convite h3{margin:0 0 8px;font-size:1.5rem}.convite p{margin:0 0 16px;color:#dfe6f7}
-.vazio{padding:50px 20px;text-align:center;color:var(--suave)}
-footer{background:var(--ceu1);color:#b9c3dd;font:.9rem/1.7 system-ui,sans-serif;padding:36px 20px;text-align:center}
-footer a{color:#e8b863}footer .l a{margin:0 10px}
-@media(max-width:600px){body{font-size:17px}nav a{margin-left:12px}.hero{padding-top:50px}}
-"""
+def resumo_auto(txt):
+    t = re.sub(r"[#>*_`\[\]]|\(http[^)]*\)|\{\{[^}]*\}\}", "", txt)
+    t = " ".join(t.split())
+    return (t[:155].rsplit(" ", 1)[0] + "…") if len(t) > 160 else t
 
-HERO_SVG = """<svg viewBox="0 0 1200 130" preserveAspectRatio="none" aria-hidden="true"><path d="M0 130V88C170 62 300 100 470 78c170-22 290-52 470-28 120 16 190 40 260 30v50z" fill="#0b1530"/><g fill="#fff"><circle cx="160" cy="22" r="1.5"/><circle cx="420" cy="40" r="1"/><circle cx="880" cy="18" r="1.5"/><circle cx="1040" cy="48" r="1"/></g><g fill="#0b1530"><circle cx="602" cy="47" r="6"/><path d="M594 55h16l4 31h-24z"/></g></svg>"""
+def esc(x):
+    return html.escape(x, quote=True)
 
 def tags_ads(cfg):
     if not cfg.get("adsense_client"):
         return ""
-    return f'<script async src="https://pagead2.googlesyndication.com/pagead/js/adsbygoogle.js?client={html.escape(cfg["adsense_client"])}" crossorigin="anonymous"></script>'
+    return f'<script async src="https://pagead2.googlesyndication.com/pagead/js/adsbygoogle.js?client={esc(cfg["adsense_client"])}" crossorigin="anonymous"></script>'
 
-def pagina(cfg, titulo, corpo, caminho, descricao=None, hero="", tipo="website", imagem=None):
+def cabecalho(cfg, home=False):
+    return f"""<header class="topo"><div class="wrap">
+<a class="marca" href="/"><b>Mentes Inspiradoras</b><small>Reflexões de fé e vida</small></a>
+<nav class="menu"><a href="/">Início</a><a href="/sobre/">Sobre</a><a href="/blog/">Textos</a><a href="/contato/">Contato</a>
+<a class="caixa" href="{esc(cfg['youtube'])}" target="_blank" rel="noopener">Canal no YouTube</a></nav></div></header>"""
+
+def rodape(cfg):
+    return f"""<footer><div class="wrap">
+<a class="marca" href="/"><b>Mentes Inspiradoras</b><small>Reflexões de fé e vida</small></a>
+<nav><a href="/sobre/">Sobre</a><a href="/blog/">Textos</a><a href="/contato/">Contato</a><a href="/privacidade/">Privacidade</a><a href="{esc(cfg['youtube'])}" target="_blank" rel="noopener">YouTube</a></nav>
+<div class="fim">© {date.today().year} {esc(cfg['nome'])}. Todos os direitos reservados.</div></div></footer>"""
+
+def pagina(cfg, titulo, corpo, caminho, descricao=None, home=False, tipo="website", imagem=None):
     base = f"https://{cfg['dominio']}"
     url = base + caminho
     titulo_full = cfg["nome"] if not titulo else f"{titulo} | {cfg['nome']}"
-    desc = html.escape(descricao or cfg["descricao"])
+    desc = esc(descricao or cfg["descricao"])
     if imagem and imagem.startswith("/"):
         imagem = base + imagem
-    og_img = f'<meta property="og:image" content="{html.escape(imagem)}">' if imagem else ""
+    og_img = f'<meta property="og:image" content="{esc(imagem)}">' if imagem else ""
     return f"""<!doctype html>
 <html lang="pt-BR"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<title>{html.escape(titulo_full)}</title>
+<title>{esc(titulo_full)}</title>
 <meta name="description" content="{desc}">
 <link rel="canonical" href="{url}">
-<meta property="og:type" content="{tipo}"><meta property="og:title" content="{html.escape(titulo_full)}">
+<meta property="og:type" content="{tipo}"><meta property="og:title" content="{esc(titulo_full)}">
 <meta property="og:description" content="{desc}"><meta property="og:url" content="{url}"><meta property="og:locale" content="pt_BR">{og_img}
+<link rel="preload" href="/fonts/cormorant-garamond-latin-300-normal.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="stylesheet" href="/style.css">
 {tags_ads(cfg)}
-</head><body>
-<header class="topo"><div class="in"><a class="marca" href="/">Mentes <b>Inspiradoras</b></a>
-<nav><a href="/">Início</a><a href="/blog/">Blog</a><a href="/sobre/">Sobre</a><a href="{html.escape(cfg['youtube'])}" rel="noopener" target="_blank">Canal</a><a href="/contato/">Contato</a></nav></div></header>
-{hero}
-<main>{corpo}</main>
-<footer><div class="l"><a href="/sobre/">Sobre</a><a href="/contato/">Contato</a><a href="/privacidade/">Política de Privacidade</a><a href="{html.escape(cfg['youtube'])}" target="_blank" rel="noopener">YouTube</a></div>
-<p>© {date.today().year} {html.escape(cfg['nome'])}. Todos os direitos reservados.</p></footer>
+</head><body class="{'home' if home else ''}">
+{cabecalho(cfg, home)}
+{corpo}
+{rodape(cfg)}
 </body></html>"""
 
-def cartao(p):
-    img = f' style="background-image:url(\'{html.escape(p["imagem"])}\')"' if p.get("imagem") else ""
-    return (f'<div class="cartao"><a href="/blog/{p["slug"]}/" aria-label="{html.escape(p["titulo"])}"><div class="img"{img}></div></a>'
-            f'<div class="tx"><span class="data">{data_br(p["data"])}</span><h3><a href="/blog/{p["slug"]}/">{html.escape(p["titulo"])}</a></h3>'
-            f'<p>{html.escape(p["resumo"])}</p></div></div>')
+def item(p, n):
+    serie = (p.get("serie") or "Reflexão").upper()
+    foto = f'<img src="{esc(p["imagem"])}" alt="{esc(p["titulo"])}" loading="lazy">' if p.get("imagem") else ""
+    tags = f'<div class="tags">{esc(p["tags"])}</div>' if p.get("tags") else ""
+    return (f'<article class="item"><a class="foto" href="/blog/{p["slug"]}/" aria-label="{esc(p["titulo"])}">{foto}</a>'
+            f'<div class="meta"><span>{esc(serie)} · {data_curta(p["data"])}</span><span class="num">{n:02d}</span></div>'
+            f'<h3><a href="/blog/{p["slug"]}/">{esc(p["titulo"])}</a></h3><p>{esc(p["resumo"])}</p>{tags}</article>')
+
+def secao_contato(cfg):
+    yt = esc(cfg["youtube"])
+    gmail = f"https://mail.google.com/mail/?view=cm&fs=1&to={esc(cfg['email'])}&su=Contato%20pelo%20site"
+    return f"""<section class="sec bege"><div class="wrap contato">
+<div><p class="eyebrow">Contato</p><h2>Escreva para nós, com a calma de quem conversa.</h2>
+<p class="t">Se você quer um pedido de oração, uma sugestão de tema ou apenas dizer como um texto chegou até você, a porta está aberta.</p>
+<div class="info"><div><div class="r">E-mail</div><div class="v">{esc(cfg['email'])}</div></div>
+<div><div class="r">Canal</div><div class="v"><a href="{yt}" target="_blank" rel="noopener">Mentes Inspiradoras</a></div></div>
+<div><div class="r">Assuntos</div><div class="v">Oração, temas e sugestões</div></div>
+<div><div class="r">Resposta</div><div class="v">Assim que possível</div></div></div>
+<div class="social"><a href="{yt}" target="_blank" rel="noopener" aria-label="YouTube">{ICONE_YT}</a></div></div>
+<div class="cartao"><h3>Pedido de oração ou sugestão de tema</h3>
+<p>Escreva em poucas linhas. Cada mensagem é lida com respeito, e nada é publicado sem a sua permissão.</p>
+<a class="btn" target="_blank" rel="noopener" href="{gmail}">Escrever pelo Gmail</a></div></div></section>"""
+
+def secao_sobre(cfg, completo=False):
+    extra = ""
+    if completo:
+        extra = """<p class="t">As mensagens são escritas e revisadas com apoio de ferramentas de inteligência artificial, e os vídeos usam narração sintética e imagens geradas ou licenciadas. Dizemos isso com clareza porque o leitor merece saber. O conteúdo é preparado com cuidado e voltado à edificação.</p>
+<p class="t">Não estamos ligados a nenhuma denominação. A ideia é ajudar, não dividir.</p>"""
+    return f"""<section class="sec"><div class="wrap dois">
+<figure class="retrato"><img src="/img/sobre.jpg" alt="Uma figura pequena caminhando em direção à luz do amanhecer" loading="lazy"></figure>
+<div><p class="eyebrow">O projeto</p><h2>Fé lida com calma, vida vivida com direção.</h2>
+<p class="t">O Mentes Inspiradoras nasceu de um desejo simples: levar uma palavra de esperança a quem está cansado, em dúvida ou procurando um recomeço. No canal do YouTube publicamos mensagens em vídeo todos os dias. Aqui ficam os textos para ler com tempo, partindo sempre da Bíblia.</p>{extra}
+<div class="lista">
+<div class="li"><span class="n">01</span><h3>O texto bíblico primeiro</h3><p>Cada reflexão parte de uma passagem, lida no seu contexto e sem forçar o sentido.</p></div>
+<div class="li"><span class="n">02</span><h3>Cristo no centro</h3><p>As dores e as dúvidas da vida são olhadas a partir de quem Jesus é e do que ele fez.</p></div>
+<div class="li"><span class="n">03</span><h3>Um olhar para a mente</h3><p>A psicologia ajuda a entender o que sentimos, sem tomar o lugar do cuidado profissional.</p></div>
+<div class="li"><span class="n">04</span><h3>Linguagem simples</h3><p>Textos para qualquer pessoa, escritos como quem conversa, sem pressa e sem jargão.</p></div>
+</div></div></div></section>"""
 
 def convite(cfg):
-    return (f'<div class="convite"><h3>Receba uma palavra todos os dias</h3><p>Dois vídeos novos por dia no canal, com mensagens de fé para o seu coração.</p>'
-            f'<a class="botao" target="_blank" rel="noopener" href="{html.escape(cfg["youtube"])}">Assistir no YouTube</a></div>')
+    return (f'<div class="convite"><h3>Uma palavra todos os dias</h3><p>Mensagens novas em vídeo no canal, para ouvir no seu ritmo.</p>'
+            f'<a class="btn" target="_blank" rel="noopener" href="{esc(cfg["youtube"])}">Assistir no YouTube</a></div>')
 
 def escrever(out, caminho, conteudo):
     d = out / caminho.strip("/")
     d.mkdir(parents=True, exist_ok=True)
     (d / "index.html").write_text(conteudo, encoding="utf-8")
-
-def resumo_auto(txt):
-    t = re.sub(r"[#>*_`\[\]]|\(http[^)]*\)|\{\{[^}]*\}\}", "", txt)
-    t = " ".join(t.split())
-    return (t[:155].rsplit(" ", 1)[0] + "…") if len(t) > 160 else t
 
 def main():
     ap = argparse.ArgumentParser()
@@ -152,9 +165,10 @@ def main():
             p["resumo"] = resumo_auto(p["corpo"])
     posts.sort(key=lambda p: p["data"], reverse=True)
 
-    (out / "style.css").write_text(CSS, encoding="utf-8")
-    if (AQUI / "img").exists():
-        shutil.copytree(AQUI / "img", out / "img")
+    shutil.copy(AQUI / "style.css", out / "style.css")
+    for pasta in ("img", "fonts"):
+        if (AQUI / pasta).exists():
+            shutil.copytree(AQUI / pasta, out / pasta)
     (out / "CNAME").write_text(cfg["dominio"] + "\n")
     (out / ".nojekyll").write_text("")
     (out / "robots.txt").write_text(f"User-agent: *\nAllow: /\nSitemap: https://{cfg['dominio']}/sitemap.xml\n")
@@ -164,50 +178,57 @@ def main():
 
     # posts
     for p in posts:
-        corpo = p["corpo"]
-        corpo = re.sub(r"\{\{youtube:([\w-]+)\}\}", r'<div class="video"><iframe src="https://www.youtube-nocookie.com/embed/\1" loading="lazy" allowfullscreen title="Vídeo"></iframe></div>', corpo)
+        corpo = re.sub(r"\{\{youtube:([\w-]+)\}\}", r'<div class="video"><iframe src="https://www.youtube-nocookie.com/embed/\1" loading="lazy" allowfullscreen title="Vídeo"></iframe></div>', p["corpo"])
         ht = markdown.markdown(corpo, extensions=["extra", "sane_lists"])
-        topo_video = f'<div class="video"><iframe src="https://www.youtube-nocookie.com/embed/{p["video"]}" loading="lazy" allowfullscreen title="Vídeo"></iframe></div>' if p.get("video") else ""
-        img = f'<img src="{html.escape(p["imagem"])}" alt="{html.escape(p["titulo"])}" loading="lazy">' if p.get("imagem") and not p.get("video") else ""
-        art = (f'<article><span class="data">{data_br(p["data"])}</span><h1>{html.escape(p["titulo"])}</h1>'
-               f'<div class="meta">Por {html.escape(cfg["autor"])}</div>{topo_video}{img}{ht}{convite(cfg)}</article>')
+        ht = ht.replace("<p>Texto base:", '<p class="base">Texto base:', 1)
+        topo = ""
+        if p.get("video"):
+            topo = f'<div class="video"><iframe src="https://www.youtube-nocookie.com/embed/{esc(p["video"])}" loading="lazy" allowfullscreen title="Vídeo"></iframe></div>'
+        elif p.get("imagem"):
+            topo = f'<div class="capa"><img src="{esc(p["imagem"])}" alt="{esc(p["titulo"])}"></div>'
+        serie = (p.get("serie") or "Reflexão").upper()
+        art = (f'<main><article class="artigo"><p class="eyebrow">{esc(serie)}</p><h1>{esc(p["titulo"])}</h1>'
+               f'<div class="meta">{data_br(p["data"])} · Por {esc(cfg["autor"])}</div>{topo}{ht}{convite(cfg)}</article></main>')
         escrever(out, f"blog/{p['slug']}", pagina(cfg, p["titulo"], art, f"/blog/{p['slug']}/", p["resumo"], tipo="article", imagem=p.get("imagem")))
 
-    # blog
-    lista = '<div class="grade">' + "".join(cartao(p) for p in posts) + "</div>" if posts else '<div class="vazio">Os primeiros textos chegam em breve.</div>'
-    escrever(out, "blog", pagina(cfg, "Blog", f'<h2 class="sec">Todos os textos</h2>{lista}', "/blog/", "Reflexões e mensagens de fé do Mentes Inspiradoras."))
+    # lista de textos
+    if posts:
+        lista = '<div class="grade">' + "".join(item(p, i + 1) for i, p in enumerate(posts)) + "</div>"
+    else:
+        lista = '<div class="vazio">Os primeiros textos chegam em breve.</div>'
+    corpo = (f'<main><section class="titulo"><div class="wrap"><p class="eyebrow">Os textos</p><h1>Reflexões para ler com calma</h1>'
+             f'<p>Cada texto parte de uma passagem da Bíblia, olha para Cristo e para o que acontece dentro de nós.</p></div></section>'
+             f'<section class="sec"><div class="wrap">{lista}</div></section></main>')
+    escrever(out, "blog", pagina(cfg, "Textos", corpo, "/blog/", "Reflexões bíblicas sobre fé, emoções e vida, com Cristo no centro."))
 
     # home
-    hero = (f'<section class="hero"><h1>{html.escape(cfg["slogan"])}</h1><p>Reflexões para ler com calma e mensagens em vídeo, para quem busca fé, sentido e um recomeço, sempre com a Bíblia como ponto de partida.</p>'
-            f'<a class="botao" href="/blog/">Ler os textos</a><a class="botao vazado" target="_blank" rel="noopener" href="{html.escape(cfg["youtube"])}">Ver os vídeos</a>{HERO_SVG}</section>')
-    ultimos = "".join(cartao(p) for p in posts[:6])
-    sec = f'<h2 class="sec">Últimos textos</h2><div class="grade">{ultimos}</div>' if posts else ""
-    home = sec + convite(cfg)
-    escrever(out, "", pagina(cfg, "", home, "/", cfg["descricao"], hero=hero))
-    shutil.move(str(out / "index" / "index.html"), str(out / "index.html")) if (out / "index" / "index.html").exists() else None
+    hero = f"""<section class="hero"><div class="wrap"><p class="eyebrow">Mentes Inspiradoras · Reflexões bíblicas</p>
+<h1>Palavras de fé, esperança e direção para o seu dia</h1>
+<div class="base"><a class="ver" href="#textos">Ler os textos ↓</a>
+<p>Reflexões para ler com calma e mensagens em vídeo, para quem busca fé, sentido e um recomeço, sempre com a Bíblia como ponto de partida.</p></div></div></section>"""
+    recentes = ""
+    if posts:
+        recentes = (f'<section class="sec" id="textos"><div class="wrap"><div class="cab"><div><p class="eyebrow">Os textos</p><h2>Reflexões recentes</h2></div>'
+                    f'<a class="todos" href="/blog/">Ver todos os textos →</a></div>'
+                    f'<div class="grade">{"".join(item(p, i + 1) for i, p in enumerate(posts[:6]))}</div></div></section>')
+    home = hero + "<main>" + secao_sobre(cfg) + recentes + secao_contato(cfg) + "</main>"
+    (out / "index.html").write_text(pagina(cfg, "", home, "/", cfg["descricao"], home=True), encoding="utf-8")
 
     # paginas fixas
-    sobre = f"""<article><h1>Sobre o Mentes Inspiradoras</h1>
-<p>O Mentes Inspiradoras nasceu de um desejo simples: levar uma palavra de esperança a quem está cansado, em dúvida ou procurando um recomeço. O ponto de partida é sempre a Bíblia, lida com calma e sem fórmulas prontas.</p>
-<p>No canal do YouTube publicamos mensagens em vídeo todos os dias, sobre salvação, seguir a Cristo e a vida de fé no meio das emoções do dia a dia. Aqui no blog ficam os textos para ler com tempo, reflexões mais longas e os vídeos que acompanham cada tema.</p>
-<p>Não estamos ligados a nenhuma denominação. A ideia é ajudar, não dividir.</p>
-<h2>Como produzimos o conteúdo</h2>
-<p>As mensagens são escritas e revisadas com apoio de ferramentas de inteligência artificial, e os vídeos usam narração sintética e imagens geradas ou licenciadas. Dizemos isso com clareza porque o leitor merece saber. O conteúdo é preparado com cuidado e voltado à edificação.</p>
-{convite(cfg)}</article>"""
+    sobre = (f'<main><section class="titulo"><div class="wrap"><p class="eyebrow">Sobre</p><h1>Quem somos e como escrevemos</h1></div></section>'
+             f'{secao_sobre(cfg, True)}</main>')
     escrever(out, "sobre", pagina(cfg, "Sobre", sobre, "/sobre/", "Conheça o Mentes Inspiradoras e a proposta do canal e do blog."))
-    contato = f"""<article><h1>Contato</h1><p>Quer enviar um pedido de oração, uma sugestão de tema ou um comentário? Escreva para nós:</p>
-<p><a class="botao" target="_blank" rel="noopener" href="https://mail.google.com/mail/?view=cm&fs=1&to={html.escape(cfg['email'])}&su=Contato%20pelo%20site">Escrever pelo Gmail</a></p>
-<p>Respondemos assim que possível. Você também pode falar com a gente pelos comentários dos vídeos no <a href="{html.escape(cfg['youtube'])}" target="_blank" rel="noopener">YouTube</a>.</p></article>"""
+    contato = f'<main><section class="titulo"><div class="wrap"><p class="eyebrow">Fale com a gente</p><h1>Contato</h1></div></section>{secao_contato(cfg)}</main>'
     escrever(out, "contato", pagina(cfg, "Contato", contato, "/contato/", "Fale com o Mentes Inspiradoras."))
-    priv = f"""<article><h1>Política de Privacidade</h1><p>Atualizada em {data_br(date.today().isoformat())}.</p>
-<p>Esta política explica como o site {html.escape(cfg['dominio'])} trata informações dos visitantes, de acordo com a Lei Geral de Proteção de Dados (Lei 13.709/2018).</p>
+    priv = f"""<main><article class="artigo"><p class="eyebrow">Legal</p><h1>Política de Privacidade</h1><div class="meta">Atualizada em {data_br(date.today().isoformat())}</div>
+<p>Esta política explica como o site {esc(cfg['dominio'])} trata informações dos visitantes, de acordo com a Lei Geral de Proteção de Dados (Lei 13.709/2018).</p>
 <h2>Informações coletadas</h2><p>Não pedimos cadastro e não vendemos dados. Ao navegar, o site pode registrar dados técnicos anônimos, como páginas visitadas, tipo de aparelho e navegador. Se você nos escrever por e-mail, usamos o seu endereço apenas para responder.</p>
 <h2>Cookies e publicidade</h2><p>Este site pode exibir anúncios do Google AdSense. O Google e seus parceiros usam cookies para mostrar anúncios com base nas suas visitas a este e a outros sites. Você pode gerenciar ou desativar a publicidade personalizada em <a href="https://adssettings.google.com" rel="noopener" target="_blank">adssettings.google.com</a> e saber mais em <a href="https://policies.google.com/technologies/ads?hl=pt-BR" rel="noopener" target="_blank">policies.google.com/technologies/ads</a>. Você também pode bloquear cookies nas configurações do seu navegador.</p>
-<h2>Vídeos incorporados</h2><p>Os vídeos são do YouTube, exibidos pelo modo de privacidade aprimorado (youtube-nocookie.com). Ao reproduzi-los, valem os termos e a política de privacidade do Google.</p>
+<h2>Fontes e vídeos incorporados</h2><p>As fontes de letra são servidas pelo próprio site. Os vídeos são do YouTube, exibidos pelo modo de privacidade aprimorado (youtube-nocookie.com). Ao reproduzi-los, valem os termos e a política de privacidade do Google.</p>
 <h2>Links externos</h2><p>O site pode ter links para outros endereços. Não controlamos o conteúdo nem as práticas de privacidade desses sites.</p>
-<h2>Seus direitos</h2><p>Você pode pedir informações sobre os seus dados, a correção ou a exclusão deles, escrevendo para <a href="mailto:{html.escape(cfg['email'])}">{html.escape(cfg['email'])}</a>.</p></article>"""
+<h2>Seus direitos</h2><p>Você pode pedir informações sobre os seus dados, a correção ou a exclusão deles, escrevendo para <a href="mailto:{esc(cfg['email'])}">{esc(cfg['email'])}</a>.</p></article></main>"""
     escrever(out, "privacidade", pagina(cfg, "Política de Privacidade", priv, "/privacidade/", "Como o Mentes Inspiradoras trata os dados dos visitantes."))
-    (out / "404.html").write_text(pagina(cfg, "Página não encontrada", '<div class="vazio"><h1>Página não encontrada</h1><p><a href="/">Voltar ao início</a></p></div>', "/404.html"), encoding="utf-8")
+    (out / "404.html").write_text(pagina(cfg, "Página não encontrada", '<main><div class="vazio"><h1>Página não encontrada</h1><p><a href="/">Voltar ao início</a></p></div></main>', "/404.html"), encoding="utf-8")
 
     urls = ["/", "/blog/", "/sobre/", "/contato/", "/privacidade/"] + [f"/blog/{p['slug']}/" for p in posts]
     sm = "".join(f"<url><loc>https://{cfg['dominio']}{u}</loc></url>" for u in urls)

@@ -2,6 +2,8 @@ titulo: Ansiedade e o convite de Jesus para olhar as aves
 slug: ansiedade-e-o-olhar-de-jesus
 data: 2026-12-18
 imagem: /img/ansiedade-e-o-olhar-de-jesus.jpg
+serie: Fé e emoções
+tags: Mateus 6 · Ansiedade
 resumo: A mente que vive no futuro cansa o corpo. O que Jesus diz em Mateus 6 sobre a preocupação e o que a psicologia ajuda a entender sobre ela.
 ---
 Texto base: Mateus 6.25-34 e Filipenses 4.6-7.

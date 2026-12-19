@@ -2,6 +2,8 @@ titulo: O filho que voltou e o irmão que ficou do lado de fora
 slug: filho-prodigo-e-irmao-mais-velho
 data: 2026-12-18
 imagem: /img/filho-prodigo-e-irmao-mais-velho.jpg
+serie: Salvação e seguir a Cristo
+tags: Lucas 15 · Voltar para casa
 resumo: A parábola do filho pródigo fala da vergonha de voltar para casa e também da mágoa de quem nunca saiu. Duas formas de estar longe do pai, e o pai que sai ao encontro das duas.
 ---
 Texto base: Lucas 15.11-32.

@@ -2,6 +2,8 @@ titulo: Jesus chorou: o luto não é falta de fé
 slug: jesus-chorou-luto
 data: 2026-12-18
 imagem: /img/jesus-chorou-luto.jpg
+serie: Fé e emoções
+tags: João 11 · Luto
 resumo: Em João 11, Jesus chora diante do túmulo de Lázaro mesmo sabendo que vai ressuscitá-lo. O que isso ensina a quem vive uma perda e o que a psicologia diz sobre o luto.
 ---
 Texto base: João 11.1-44.

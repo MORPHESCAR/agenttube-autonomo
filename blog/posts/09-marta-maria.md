@@ -2,6 +2,8 @@ titulo: Marta, Maria e a ansiedade de dar conta de tudo
 slug: marta-maria-perfeccionismo
 data: 2026-12-18
 imagem: /img/marta-maria-perfeccionismo.jpg
+serie: Fé e emoções
+tags: Lucas 10 · Autocobrança
 resumo: Jesus não repreendeu Marta por servir, mas pela ansiedade com que servia. O que Lucas 10 diz sobre perfeccionismo, autocobrança e o valor que não depende do desempenho.
 ---
 Texto base: Lucas 10.38-42.

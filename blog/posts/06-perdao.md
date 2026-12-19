@@ -2,6 +2,8 @@ titulo: Perdoar não é esquecer: a parábola do servo que não perdoou
 slug: servo-que-nao-perdoou
 data: 2026-12-18
 imagem: /img/servo-que-nao-perdoou.jpg
+serie: Fé e emoções
+tags: Mateus 18 · Perdão
 resumo: A mágoa guardada prende quem a carrega. O que a parábola de Mateus 18 ensina sobre perdoar, o que o perdão não significa e como a psicologia entende o ressentimento.
 ---
 Texto base: Mateus 18.21-35 e Colossenses 3.13.

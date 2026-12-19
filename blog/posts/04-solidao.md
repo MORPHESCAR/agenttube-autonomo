@@ -2,6 +2,8 @@ titulo: Getsêmani: quando até Jesus quis companhia
 slug: getsemani-solidao
 data: 2026-12-18
 imagem: /img/getsemani-solidao.jpg
+serie: Fé e emoções
+tags: Mateus 26 · Solidão
 resumo: Na noite mais difícil da vida, Jesus pediu que os amigos ficassem por perto. O que o Getsêmani ensina a quem se sente sozinho e por que pedir companhia não é fraqueza.
 ---
 Texto base: Mateus 26.36-46.

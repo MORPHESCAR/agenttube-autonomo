@@ -2,6 +2,8 @@ titulo: Vinde a mim: o descanso que Jesus oferece a quem está no limite
 slug: vinde-a-mim-descanso
 data: 2026-12-18
 imagem: /img/vinde-a-mim-descanso.jpg
+serie: Fé e emoções
+tags: Mateus 11 · Esgotamento
 resumo: Esgotamento não é preguiça nem falta de espiritualidade. O que Jesus, Elias e a ciência do cansaço têm a dizer a quem não aguenta mais.
 ---
 Texto base: Mateus 11.28-30, Marcos 6.31 e 1 Reis 19.1-8.

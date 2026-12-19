@@ -224,6 +224,38 @@ CENAS = {
     "marta-maria-perfeccionismo": cena_marta, "oracao-sem-resposta": cena_oracao,
 }
 
+def cena_hero(r):
+    # 1920x1080: ceu imenso, figura minuscula
+    b = ceu([(0, "#060b22"), (.42, "#262e6c"), (.66, "#9c5a7e"), (.84, "#ee9f5c"), (1, "#ffd28c")])
+    b = estrelas(b, 220, r, .36, .65)
+    b = nuvens(b, 9, r, .12, .52, "#c88aa0", 70, (320, 700))
+    b = brilho(b, 1360, 800, 430, "#ffb870", .85); b = brilho(b, 1360, 805, 150, "#ffe7b8", .9)
+    b = disco(b, 1360, 808, 46, "#fff6dc")
+    b, ys = colina(b, 868, 30, "#2a1f3f", r, .9, .55)
+    b, ys2 = colina(b, 955, 26, "#0f0b21", r, 2.8, .5)
+    b, ys3 = colina(b, 1030, 16, "#07050f", r, 4.4, .5)
+    return figura(b, 1180, ys2, escala=2.3)
+
+def cena_sobre(r):
+    # retrato vertical 900x1125: caminho ate a luz
+    b = ceu([(0, "#1b2858"), (.42, "#7d6a9c"), (.7, "#f0b274"), (1, "#ffe6b0")])
+    b = nuvens(b, 5, r, .1, .45, "#f2c0a0", 80, (240, 460))
+    b = brilho(b, 450, 700, 330, "#ffd68a", .9); b = disco(b, 450, 706, 38, "#fffbea")
+    b, ys = colina(b, 770, 26, "#3a3050", r, 1.4, .8)
+    b, ys2 = colina(b, 900, 30, "#150f24", r, 3.3, .8)
+    b = estrada(b, [(450, 800), (470, 860), (420, 940), (460, 1030), (430, 1125)], "#e6b878", 150)
+    b, ys3 = colina(b, 1090, 14, "#0a0716", r, 5.0, .8)
+    return figura(b, 440, ys2, escala=2.2)
+
+def gerar_extra(destino):
+    global W, H
+    destino.mkdir(parents=True, exist_ok=True)
+    for nome, fn, (w, h) in [("hero", cena_hero, (1920, 1080)), ("sobre", cena_sobre, (900, 1125))]:
+        W, H = w, h
+        vinheta(fn(random.Random(nome))).save(destino / f"{nome}.jpg", quality=86, optimize=True)
+        print("imagem:", nome)
+    W, H = 1200, 630
+
 def gerar(destino, so=None):
     destino.mkdir(parents=True, exist_ok=True)
     for slug, fn in CENAS.items():
@@ -235,3 +267,4 @@ def gerar(destino, so=None):
 
 if __name__ == "__main__":
     gerar(AQUI / "img")
+    gerar_extra(AQUI / "img")
