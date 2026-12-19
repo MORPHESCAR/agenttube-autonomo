@@ -16,6 +16,11 @@ def main():
     if not cenas.ativo():
         sys.exit("Sem secrets do Cloudflare.")
     fotos = json.loads((AQUI / "fotos.json").read_text(encoding="utf-8"))
+    so = AQUI / "refazer.txt"
+    if so.exists():
+        pedidos = set(so.read_text().split())
+        fotos = {k: v for k, v in fotos.items() if k in pedidos}
+        so.unlink()
     ok = 0
     for slug, desc in fotos.items():
         tmp = AQUI / f"_{slug}.png"
