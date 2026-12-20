@@ -2,6 +2,11 @@ name: Medir experimento (antes e depois)
 
 on:
   workflow_dispatch:
+  schedule:
+    # Só lê os números. Datas do experimento (horário de Brasília entre parênteses):
+    - cron: '0 22 20 12 *'   # 20/12 (19h): ponto de partida, inscritos de hoje e semana "antes"
+    - cron: '0 12 28 12 *'   # 28/12 (09h): leitura parcial
+    - cron: '0 12 2 1 *'     # 02/01 (09h): leitura completa
 
 permissions:
   contents: write
