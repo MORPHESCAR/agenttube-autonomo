@@ -185,6 +185,7 @@ def garantir_playlists(youtube, orc):
     saida = {}
     for chave, (titulo, descricao) in PLAYLISTS.items():
         pid = existentes.get(titulo)
+        nova = False
         if pid is None:
             criada = {}
 
@@ -194,17 +195,22 @@ def garantir_playlists(youtube, orc):
                     "status": {"privacyStatus": "public"}}).execute()["id"]
             if orc.agir("playlist_criada", titulo, criar):
                 pid = criada.get("id") or ("(nova)" if ENSAIO else None)
+                nova = True    # o YouTube demora a enxergar a playlist recém-criada: os itens entram na próxima execução
         if pid is None:
             continue
         itens, pagina = set(), None
-        for _ in range(4 if pid != "(nova)" else 0):
-            r = youtube.playlistItems().list(part="contentDetails", playlistId=pid, maxResults=50,
-                                             pageToken=pagina).execute()
-            itens |= {i["contentDetails"]["videoId"] for i in r.get("items", [])}
-            pagina = r.get("nextPageToken")
-            if not pagina:
-                break
-        saida[chave] = {"id": pid, "itens": itens}
+        try:
+            for _ in range(0 if nova else 4):
+                r = youtube.playlistItems().list(part="contentDetails", playlistId=pid, maxResults=50,
+                                                 pageToken=pagina).execute()
+                itens |= {i["contentDetails"]["videoId"] for i in r.get("items", [])}
+                pagina = r.get("nextPageToken")
+                if not pagina:
+                    break
+        except Exception as erro:
+            log(f"Não consegui ler a playlist {titulo} ({str(erro)[:100]}); ela fica para a próxima execução.")
+            nova = True
+        saida[chave] = {"id": pid, "itens": itens, "nova": nova}
     return saida
 
 
@@ -288,7 +294,7 @@ def rodar():
         for e in envios:
             chave = "shorts" if e["tipo"] == "short" else e["serie"]
             pl = playlists.get(chave)
-            if pl and e["id"] not in pl["itens"]:
+            if pl and not pl["nova"] and e["id"] not in pl["itens"]:
                 if orc.agir("playlist_item", f"{e['titulo'][:50]} -> {PLAYLISTS[chave][0]}", lambda e=e, pl=pl:
                             youtube.playlistItems().insert(part="snippet", body={"snippet": {
                                 "playlistId": pl["id"],
