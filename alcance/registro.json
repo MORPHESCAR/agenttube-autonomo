@@ -4,5 +4,53 @@
   "acao": "playlist_criada",
   "alvo": "Fé e emoções",
   "resultado": "ok"
+ },
+ {
+  "quando": "2026-12-20T10:59:55.876583+00:00",
+  "acao": "playlist_criada",
+  "alvo": "Mensagens curtas",
+  "resultado": "ok"
+ },
+ {
+  "quando": "2026-12-20T10:59:56.320366+00:00",
+  "acao": "playlist_item",
+  "alvo": "O seu extrato bancário é o seu novo deus? -> Fé e emoções",
+  "resultado": "ok"
+ },
+ {
+  "quando": "2026-12-20T10:59:57.047130+00:00",
+  "acao": "descricao",
+  "alvo": "O seu extrato bancário é o seu novo deus?",
+  "resultado": "ok"
+ },
+ {
+  "quando": "2026-12-20T10:59:57.329504+00:00",
+  "acao": "playlist_item",
+  "alvo": "O fim do seu teatro espiritual -> Salvação e seguir a Cristo",
+  "resultado": "ok"
+ },
+ {
+  "quando": "2026-12-20T10:59:58.058344+00:00",
+  "acao": "descricao",
+  "alvo": "O fim do seu teatro espiritual",
+  "resultado": "ok"
+ },
+ {
+  "quando": "2026-12-20T10:59:58.619997+00:00",
+  "acao": "playlist_item",
+  "alvo": "Você prefere ter razão ou ter a sua família? -> Fé e emoções",
+  "resultado": "ok"
+ },
+ {
+  "quando": "2026-12-20T10:59:59.387679+00:00",
+  "acao": "descricao",
+  "alvo": "Você prefere ter razão ou ter a sua família?",
+  "resultado": "ok"
+ },
+ {
+  "quando": "2026-12-20T10:59:59.733127+00:00",
+  "acao": "playlist_item",
+  "alvo": "A armadilha de se sentir superior aos outros -> Salvação e seguir a Cristo",
+  "resultado": "ok"
  }
 ]
