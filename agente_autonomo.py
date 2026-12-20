@@ -22,6 +22,7 @@ Variáveis de ambiente:
 import asyncio
 import cenas as arte
 import legendas
+import leitura_biblica
 import revisor
 from musica import clima_do_tema, escolher_musica, misturar_musica
 from miniatura import miniatura_do_video
@@ -598,6 +599,7 @@ def narrar(texto, destino):
 
     Pelo Speech SDK, guarda o momento de cada palavra para a legenda sincronizada.
     """
+    texto = leitura_biblica.para_a_voz(texto)  # "Lucas 18:9-14" vira "capítulo 18, versículos 9 ao 14"
     legendas.TEMPOS.pop(str(destino), None)
     for tentativa in (1, 2):
         try:

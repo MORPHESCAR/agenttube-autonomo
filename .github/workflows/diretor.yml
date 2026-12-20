@@ -52,8 +52,22 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: gh workflow run "Publicar Video Diario"
 
+      # Experimento de uma semana (21/12 a 27/12/2026, leitura completa em 02/01/2027): as análises agendadas
+      # ficam em pausa para não misturar causas na comparação. O socorro de falhas (passos acima) continua
+      # ligado, e uma execução manual (Run workflow) ignora a pausa. A retomada é automática: a partir de
+      # 03/01/2027 a pausa deixa de valer sozinha, sem precisar mexer em nada.
+      - name: Verificar pausa do experimento
+        id: pausa
+        run: |
+          if [ "${{ github.event_name }}" = "schedule" ] && [[ "$(date -u +%F)" < "2027-01-03" ]]; then
+            echo "pausado=true" >> "$GITHUB_OUTPUT"
+            echo "Análise agendada em pausa até 03/01/2027 (experimento de antes e depois)."
+          else
+            echo "pausado=false" >> "$GITHUB_OUTPUT"
+          fi
+
       - name: Analisar e dirigir
-        if: github.event_name != 'workflow_run'
+        if: github.event_name != 'workflow_run' && steps.pausa.outputs.pausado != 'true'
         env:
           GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
           TOKEN_JSON: ${{ secrets.TOKEN_NOVO_JSON || secrets.TOKEN_JSON }}

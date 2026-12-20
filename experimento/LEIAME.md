@@ -26,3 +26,8 @@ No GitHub: Actions, "Medir experimento (antes e depois)", Run workflow, branch m
 - O "Diretor do Canal" continua podendo reescrever prompts 3 vezes por semana. O histórico dele (`diretor_historico.json`) mostra as datas das mudanças; olhe lá antes de concluir qualquer coisa.
 - Poucos envios por grupo dão resultado instável: um único vídeo muito bom ou muito ruim mexe na média. Compare também a mediana.
 - Feriados e fim de ano mudam o comportamento do público.
+
+## Ajustes feitos durante o experimento
+
+- 20/12: o Diretor do Canal ficou em pausa (só a análise agendada) de 21/12 até 02/01/2027 e volta sozinho em 03/01/2027. O socorro de falhas de publicação continua ligado.
+- 20/12: a narração passou a ler citações bíblicas por extenso ("Lucas, capítulo 18, versículos 9 ao 14", em vez de "Lucas 18 horas e 9 minutos"). Vale para todos os vídeos do período "depois", então não separa efeito de imagem e de tema, mas corrige um erro de áudio que existia desde o primeiro vídeo.
