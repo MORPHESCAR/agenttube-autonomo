@@ -38,7 +38,7 @@ import urllib.error
 import urllib.parse
 import urllib.request
 import xml.sax.saxutils as saxutils
-from datetime import datetime, timezone
+from datetime import date, datetime, timedelta, timezone
 from pathlib import Path
 
 import edge_tts
@@ -102,6 +102,38 @@ TEMAS_EMOCIONAIS = [
 ]
 
 TEMAS = TEMAS_SALVACAO + TEMAS_EMOCIONAIS
+
+# Rodízio de temas: um tema por dia em cada série, sem repetir até a lista acabar. A ordem é fixa
+# (embaralhada com semente), então o tema do dia só depende da data de Brasília e nada precisa ser guardado.
+# Os temas que mais renderam (conflito emocional e hipocrisia, segundo o Analytics) entram duas vezes por ciclo.
+INICIO_RODIZIO = date(2026, 12, 21)
+DESLOCAMENTO = 13   # ponto de partida no ciclo: a primeira semana traz 2 temas de reforço na manhã e 3 à noite
+REFORCO = (
+    "frequentar a igreja não é o mesmo que seguir a Cristo", "fé que não muda a vida",
+    "orgulho e a justiça própria", "inveja e como lidar com ela", "autocobrança e perfeccionismo",
+    "conflitos na família", "relacionamentos que machucam", "ser forte o tempo todo",
+    "decisões difíceis", "comparação com os outros",
+)
+
+
+def ciclo_de_temas(temas):
+    """Ordem fixa dos temas de uma série: todos uma vez e, no fim, os de reforço uma segunda vez."""
+    base = list(temas)
+    random.Random(12).shuffle(base)      # sementes escolhidas para o mesmo tema nunca voltar em menos de 9 dias
+    extras = [t for t in base if t in REFORCO]
+    random.Random(17).shuffle(extras)
+    return base + extras
+
+
+def tema_do_rodizio(temas, agora=None):
+    """Tema de hoje (data de Brasília) na série. Se algo falhar, sorteia como antes."""
+    try:
+        brasilia = timezone(timedelta(hours=-3))
+        hoje = (agora or datetime.now(brasilia)).astimezone(brasilia).date()
+        ciclo = ciclo_de_temas(temas)
+        return ciclo[((hoje - INICIO_RODIZIO).days + DESLOCAMENTO) % len(ciclo)]
+    except Exception:
+        return random.choice(temas)
 
 
 def grupo_do_turno(agora=None):
@@ -374,9 +406,9 @@ def prompt_humanizar(rascunho):
 def gerar_mensagem(ja_usados):
     chave = _chave_gemini()
     grupo, temas = grupo_do_turno()
-    tema = random.choice(temas)
+    tema = tema_do_rodizio(temas)
     foco = FOCO_SALVACAO if temas is TEMAS_SALVACAO else ""
-    log(f"Série: {grupo}. Tema sorteado: {tema}")
+    log(f"Série: {grupo}. Tema do rodízio: {tema}")
     ultimo = None
     for modelo in modelos_de_texto(chave):
         for tentativa in (1, 2):
