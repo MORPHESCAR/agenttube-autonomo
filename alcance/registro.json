@@ -100,5 +100,53 @@
   "acao": "playlist_item",
   "alvo": "O que sua superioridade tenta esconder? #Shorts -> Mensagens curtas",
   "resultado": "ok"
+ },
+ {
+  "quando": "2026-12-20T18:44:14.634407+00:00",
+  "acao": "playlist_item",
+  "alvo": "O perigo de ser um santo na igreja e um tirano em  -> Fé e emoções",
+  "resultado": "ok"
+ },
+ {
+  "quando": "2026-12-20T18:44:15.381384+00:00",
+  "acao": "descricao",
+  "alvo": "O perigo de ser um santo na igreja e um tirano em casa",
+  "resultado": "ok"
+ },
+ {
+  "quando": "2026-12-20T18:44:15.839508+00:00",
+  "acao": "playlist_item",
+  "alvo": "Por que você reserva o seu pior veneno para quem m -> Mensagens curtas",
+  "resultado": "ok"
+ },
+ {
+  "quando": "2026-12-20T18:44:16.389749+00:00",
+  "acao": "playlist_item",
+  "alvo": "O que restará da sua fé quando o seu tesouro sumir -> Salvação e seguir a Cristo",
+  "resultado": "ok"
+ },
+ {
+  "quando": "2026-12-20T18:44:17.177879+00:00",
+  "acao": "descricao",
+  "alvo": "O que restará da sua fé quando o seu tesouro sumir?",
+  "resultado": "ok"
+ },
+ {
+  "quando": "2026-12-20T18:44:17.555762+00:00",
+  "acao": "playlist_item",
+  "alvo": "Seu deus é o saldo bancário ou a sua reputação? #S -> Mensagens curtas",
+  "resultado": "ok"
+ },
+ {
+  "quando": "2026-12-20T18:44:18.043336+00:00",
+  "acao": "playlist_item",
+  "alvo": "Por que o sucesso dos outros te incomoda tanto? -> Fé e emoções",
+  "resultado": "ok"
+ },
+ {
+  "quando": "2026-12-20T18:44:18.509519+00:00",
+  "acao": "descricao",
+  "alvo": "Por que o sucesso dos outros te incomoda tanto?",
+  "resultado": "ok"
  }
 ]
