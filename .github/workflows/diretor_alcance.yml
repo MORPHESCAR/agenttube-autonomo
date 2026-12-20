@@ -57,6 +57,7 @@ jobs:
         run: rm -f token.json
 
       - name: Guardar o registro no repositório
+        if: always()
         run: |
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"

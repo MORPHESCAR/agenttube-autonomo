@@ -326,8 +326,17 @@ def rodar():
 
 
 if __name__ == "__main__":
+    falha = PASTA / "ultima_falha.txt"
     try:
         rodar()
+        if falha.exists():
+            falha.unlink()
     except Exception as e:
-        print(f"Falhou: {type(e).__name__}: {str(e)[:300]}")
+        texto = f"{datetime.now(timezone.utc).isoformat()}\n{type(e).__name__}: {str(e)[:500]}"
+        print(f"Falhou: {texto}")
+        try:
+            PASTA.mkdir(exist_ok=True)
+            falha.write_text(texto, encoding="utf-8")   # o workflow guarda este arquivo, para ver o motivo sem abrir o log
+        except Exception:
+            pass
         sys.exit(1)
