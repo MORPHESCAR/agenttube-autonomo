@@ -10,6 +10,7 @@ on:
 
 permissions:
   contents: write
+  issues: write
 
 jobs:
   medir:
@@ -30,9 +31,11 @@ jobs:
           pip install edge-tts pillow google-api-python-client google-auth-oauthlib
 
       - name: Medir (só lê os números, não publica nem altera o canal)
+        id: medir
+        shell: bash
         env:
           TOKEN_JSON: ${{ secrets.TOKEN_NOVO_JSON || secrets.TOKEN_JSON }}
-        run: python medir.py
+        run: python medir.py | tee resumo.txt
 
       - name: Apagar credenciais
         if: always()
@@ -45,3 +48,27 @@ jobs:
           git add experimento
           git diff --cached --quiet || git commit -m "Medição do experimento"
           git push
+
+      # Nas leituras agendadas, abre uma Issue marcando o dono do repositório: o GitHub manda o e-mail sozinho,
+      # sem depender de ninguém estar com a conversa aberta. Se a medição falhar, o aviso diz isso.
+      - name: Avisar por e-mail (abre uma Issue)
+        if: always() && github.event_name == 'schedule'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          RESULTADO: ${{ steps.medir.outcome }}
+        run: |
+          data=$(TZ=America/Sao_Paulo date +%d/%m/%Y)
+          {
+            echo "@MORPHESCAR, leitura automática do experimento do canal em $data."
+            echo
+            if [ "$RESULTADO" = "success" ] && [ -s resumo.txt ]; then
+              echo '```'
+              cat resumo.txt
+              echo '```'
+            else
+              echo "A medição falhou. Veja o registro desta execução na aba Actions e avise na conversa."
+            fi
+            echo
+            echo "Os números completos ficam em experimento/medicao_*.json."
+          } > corpo.md
+          gh issue create --title "Experimento do canal: leitura de $data" --body-file corpo.md
