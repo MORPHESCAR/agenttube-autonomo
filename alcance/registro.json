@@ -52,5 +52,53 @@
   "acao": "playlist_item",
   "alvo": "A armadilha de se sentir superior aos outros -> Salvação e seguir a Cristo",
   "resultado": "ok"
+ },
+ {
+  "quando": "2026-12-20T13:20:16.124163+00:00",
+  "acao": "playlist_item",
+  "alvo": "O que resta quando o tempo acaba? -> Salvação e seguir a Cristo",
+  "resultado": "ok"
+ },
+ {
+  "quando": "2026-12-20T13:20:17.068913+00:00",
+  "acao": "descricao",
+  "alvo": "O que resta quando o tempo acaba?",
+  "resultado": "ok"
+ },
+ {
+  "quando": "2026-12-20T13:20:17.383405+00:00",
+  "acao": "playlist_item",
+  "alvo": "O que sobraria se sua vida acabasse agora? #Shorts -> Mensagens curtas",
+  "resultado": "ok"
+ },
+ {
+  "quando": "2026-12-20T13:20:17.743490+00:00",
+  "acao": "playlist_item",
+  "alvo": "O seu extrato bancário é o seu verdadeiro altar? # -> Mensagens curtas",
+  "resultado": "ok"
+ },
+ {
+  "quando": "2026-12-20T13:20:18.113104+00:00",
+  "acao": "playlist_item",
+  "alvo": "Sua espiritualidade precisa de plateia para existi -> Mensagens curtas",
+  "resultado": "ok"
+ },
+ {
+  "quando": "2026-12-20T13:20:18.597833+00:00",
+  "acao": "playlist_item",
+  "alvo": "O preço de querer ter sempre a razão #Shorts -> Mensagens curtas",
+  "resultado": "ok"
+ },
+ {
+  "quando": "2026-12-20T13:20:18.841582+00:00",
+  "acao": "descricao",
+  "alvo": "A armadilha de se sentir superior aos outros",
+  "resultado": "ok"
+ },
+ {
+  "quando": "2026-12-20T13:20:19.171094+00:00",
+  "acao": "playlist_item",
+  "alvo": "O que sua superioridade tenta esconder? #Shorts -> Mensagens curtas",
+  "resultado": "ok"
  }
 ]
