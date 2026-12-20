@@ -1,0 +1,28 @@
+# Experimento de uma semana (21/12 a 27/12/2026)
+
+Objetivo: ver se o pacote de mudanças aumenta visualizações e inscritos, comparando a semana anterior com a semana seguinte.
+
+## O que muda
+- Imagens de transição naturais e humanizadas (20/12).
+- Rodízio de temas sem repetição, com reforço dos que mais renderam (a partir de 21/12).
+- Ajustes de alcance: comentário fixado ligando Short e vídeo completo, mais Shorts por dia, playlists por série (entram conforme forem aprovados e ficam anotados aqui).
+
+As mudanças entram juntas, então a medição avalia o pacote, não cada uma sozinha.
+
+## Janelas de comparação
+- Antes: envios publicados de 13/12 a 19/12.
+- Transição: 20/12 (fica de fora).
+- Depois: envios publicados de 21/12 a 27/12.
+
+Cada envio é medido só nos 4 primeiros dias (visualizações, retenção, inscritos ganhos), para comparar vídeos de idades diferentes em condições iguais. Entram só envios com pelo menos 6 dias de vida.
+
+## Como medir
+No GitHub: Actions, "Medir experimento (antes e depois)", Run workflow, branch main. O resultado aparece no log e fica salvo em `experimento/medicao_AAAA-MM-DD.json`.
+- Rodar hoje (20/12): guarda o número de inscritos de partida.
+- Leitura parcial: 28/12.
+- Leitura completa: 02/01/2027, quando o último vídeo da semana de teste completa 6 dias.
+
+## Cuidados para a comparação valer
+- O "Diretor do Canal" continua podendo reescrever prompts 3 vezes por semana. O histórico dele (`diretor_historico.json`) mostra as datas das mudanças; olhe lá antes de concluir qualquer coisa.
+- Poucos envios por grupo dão resultado instável: um único vídeo muito bom ou muito ruim mexe na média. Compare também a mediana.
+- Feriados e fim de ano mudam o comportamento do público.
