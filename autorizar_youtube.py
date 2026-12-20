@@ -11,7 +11,8 @@ from pathlib import Path
 from google_auth_oauthlib.flow import InstalledAppFlow
 
 ESCOPOS = [
-    "https://www.googleapis.com/auth/youtube",                 # enviar vídeos, playlists, comentários, editar
+    "https://www.googleapis.com/auth/youtube",                 # enviar vídeos, playlists, editar
+    "https://www.googleapis.com/auth/youtube.force-ssl",       # comentar (usado pelo Diretor de Alcance)
     "https://www.googleapis.com/auth/yt-analytics.readonly",   # ler retenção e desempenho
 ]
 
