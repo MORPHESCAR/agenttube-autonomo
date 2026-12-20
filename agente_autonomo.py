@@ -945,7 +945,12 @@ def gerar_completo(teste):
     criar_fundo_estatico(fundo_png)
     usados, cache, com_video = set(), {}, 0
 
-    trechos = [(pi, t) for pi, par in enumerate(m["paragrafos"]) for t in dividir(par)]
+    paragrafos = list(m["paragrafos"])
+    abertura = leitura_biblica.abertura(m["referencia"], paragrafos)  # só no vídeo completo; o Short vai direto ao gancho
+    if abertura and paragrafos:
+        paragrafos[0] = f"{abertura} {paragrafos[0]}"
+        log(f"Abertura com a passagem: {abertura}")
+    trechos = [(pi, t) for pi, par in enumerate(paragrafos) for t in dividir(par)]
     partes = []
     arte.planejar(sys.modules[__name__], m, [t for _, t in trechos])
     curto = publicar_short(youtube, m, None, teste)  # o Short vai primeiro: é ele que mais prende o público

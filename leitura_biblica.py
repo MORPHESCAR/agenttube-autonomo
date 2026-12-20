@@ -58,3 +58,21 @@ def _abreviacao(m):
 def para_a_voz(texto):
     texto = CITACAO.sub(_citacao, texto)
     return ABREV.sub(_abreviacao, texto)
+
+
+def abertura(referencia, paragrafos):
+    """Frase de abertura do vídeo completo, dita uma vez: "A palavra de hoje está em Lucas, capítulo 18...".
+
+    Devolve "" se a referência não puder ser lida com segurança ou se a mensagem já cita a passagem.
+    """
+    ref = (referencia or "").strip().rstrip(".")
+    if not ref:
+        return ""
+    achou = CITACAO.search(ref)
+    if not achou and not re.fullmatch(rf"(?:[123]\s*)?(?:{_livro})\s+{NUM}", ref, re.IGNORECASE):
+        return ""  # só abre com passagem que o programa sabe ler: livro conhecido, com capítulo e versículo
+    livro = achou.group("livro") if achou else ref.split()[0]
+    if any(livro.lower() in p.lower() for p in paragrafos):
+        return ""
+    falada = para_a_voz(ref)
+    return f"A palavra de hoje está em {falada}."
