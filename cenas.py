@@ -1,4 +1,7 @@
-"""Mistura vídeos reais com imagens de IA nos momentos principais, no estilo "figura pequena diante de um céu imenso".
+"""Mistura vídeos reais com imagens de IA nos momentos principais (abertura, texto bíblico, virada e fechamento).
+
+O estilo é de foto natural e humana: pessoas comuns em lugares reais, luz suave e clima calmo. Nada de céu
+escuro, tempestade ou silhueta solitária, que deixavam parte do público desconfortável.
 
 Usa o FLUX.1 schnell no Cloudflare Workers AI (há cota diária gratuita). Secrets necessários:
   CLOUDFLARE_ACCOUNT_ID e CLOUDFLARE_API_TOKEN
@@ -14,9 +17,11 @@ from pathlib import Path
 from PIL import Image
 
 MODELO = "@cf/black-forest-labs/flux-1-schnell"
-ESTILO = ("photorealistic cinematic photograph, immense real clouds, one tiny lone human silhouette seen "
-          "from far behind, epic sense of scale, natural volumetric light, deep teal and warm gold tones, "
-          "nothing artificial, no text, no letters, no watermark")
+ESTILO = ("natural candid photograph taken with a real camera, ordinary person in a real everyday place, "
+          "seen from behind, from the side or at a medium distance, soft warm daylight, calm and peaceful "
+          "mood, gentle natural colors, natural anatomy and hands, relaxed natural posture, shallow depth of "
+          "field, nothing dark, nothing ominous, no silhouette, no dramatic sky, no storm, no text, no "
+          "letters, no watermark")
 ESTILO_REAL = ("realistic documentary photograph, ordinary people in a real everyday place, natural light, "
                "natural anatomy and hands, one clear subject, no surgical masks, no text, no letters, "
                "no watermark")
@@ -49,9 +54,13 @@ def planejar(agente, mensagem, trechos):
         f"'{mensagem['titulo']}' ({mensagem['referencia']}). The video mixes real stock footage (everyday life, "
         "people, concrete actions) with symbolic artwork (the opening, the Bible passage, the turn toward hope "
         "and the closing). Choose artwork for between one third and one half of the lines, always including "
-        "the first and the last. For each artwork line, describe in English, in at most 25 words, a vast "
-        "landscape of sky, clouds, sea, desert or mountains with a single tiny person that expresses its "
-        "meaning, starting darker and ending brighter. Never depict God, Jesus or faces, and no written words. "
+        "the first and the last. For each artwork line, describe in English, in at most 25 words, a natural, "
+        "realistic, warm photograph of ordinary life that expresses its meaning: an everyday person in a "
+        "real place (a kitchen table, a window, a park path, a quiet street, an open field, a lake shore, "
+        "hands holding an open Bible), seen from behind, from the side or at a medium distance, in soft "
+        "daylight and a calm mood. Start with quiet, pensive soft light and end with warm, hopeful light. "
+        "Never dark, stormy, gloomy or ominous, no silhouettes, no dramatic skies, and no close-up faces. "
+        "Never depict God or Jesus, and no written words. "
         "For each real footage line, use an empty string. Answer only with a JSON array of exactly "
         f"{len(trechos)} strings.\n\n" + json.dumps(trechos, ensure_ascii=False))
     try:

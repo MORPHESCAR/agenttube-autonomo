@@ -1,7 +1,7 @@
 """Revisa o fundo de cada cena ANTES da montagem e troca o que não serve.
 
 O Gemini olha um quadro de cada cena (várias numa só consulta) e dá nota de 0 a 10. Abaixo de 6:
-  1ª troca: outro vídeo do Pixabay (cena do dia a dia) ou outra imagem de IA (cena grandiosa);
+  1ª troca: outro vídeo do Pixabay (cena do dia a dia) ou outra imagem de IA (foto natural e calorosa);
   2ª troca: foto realista gerada por IA.
 Fica a opção de maior nota. Se o Gemini falhar, o vídeo segue sem revisão.
 """
@@ -21,7 +21,9 @@ CRITERIOS = (
     "meaning of the line; it takes a figurative word literally (e.g. surgical masks for a 'mask' of "
     "appearances); it has deformed bodies, hands or faces, impossible or artificial looking objects, or "
     "garbled text or watermarks; the main subject is unclear; or it could embarrass or offend. "
-    "Surreal grand skies with a tiny lone figure are intentional and good when they look photographic. "
+    "Also give 5 or less to images that are dark, gloomy, stormy or ominous, to eerie silhouettes or lone "
+    "figures against a dramatic sky, and to people who look artificial or unsettling. "
+    "Natural, warm, calm photographs of ordinary people in real places are good. "
     "For every item also give 'busca': 2 to 4 English words to search concrete, realistic stock footage for "
     "the line, and 'cena': an English description, at most 25 words, of a realistic photo for it. "
     "Answer only with a JSON array, one object per item, in order: "
