@@ -21,8 +21,8 @@ import leitura_biblica
 from build import ler_post
 
 VOZ = os.environ.get("BLOG_VOZ", "pt-BR-AntonioNeural")
-VELOCIDADE = os.environ.get("BLOG_VELOCIDADE", "-14%")
-TOM = os.environ.get("BLOG_TOM", "-6Hz")
+VELOCIDADE = os.environ.get("BLOG_VELOCIDADE", "-3%")
+TOM = os.environ.get("BLOG_TOM", "-5Hz")
 POR_EXECUCAO = int(os.environ.get("BLOG_MAX_AUDIOS", "30"))
 PASTA = AQUI / "audio"
 INDICE = PASTA / "indice.json"
