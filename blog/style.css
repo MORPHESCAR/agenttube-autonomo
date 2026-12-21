@@ -124,3 +124,7 @@ h2.livro{font-family:var(--serif);font-weight:300;font-size:38px;margin:56px 0 8
 h2.livro:first-child{margin-top:0}
 .artigo .aviso{font-size:13px;color:#8a8a8e;border-top:1px solid #e3e0d8;margin-top:48px;padding-top:16px}
 @media(max-width:900px){.destaque .wrap{grid-template-columns:1fr;gap:28px}.destaque .todos{display:inline-block;margin:16px 0 0}}
+
+.ouvir{display:flex;align-items:center;gap:18px;flex-wrap:wrap;margin:0 0 44px;padding:16px 20px;background:var(--bege);border-left:2px solid var(--ouro)}
+.ouvir span{font:400 .64rem/1 var(--sans);letter-spacing:.3em;text-transform:uppercase;color:var(--suave)}
+.ouvir audio{flex:1;min-width:220px;height:40px}

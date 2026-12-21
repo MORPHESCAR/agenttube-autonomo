@@ -7,6 +7,7 @@ on:
   push:
     paths:
       - 'blog/estudos_diarios.py'
+      - 'blog/narrar_blog.py'
       - 'blog/textos_diarios.py'
 
 permissions:
@@ -19,13 +20,13 @@ concurrency:
 jobs:
   estudo:
     runs-on: ubuntu-latest
-    timeout-minutes: 20
+    timeout-minutes: 45
     steps:
       - uses: actions/checkout@v5
       - uses: actions/setup-python@v6
         with:
           python-version: '3.11'
-      - run: pip install pillow markdown
+      - run: pip install pillow markdown edge-tts
       - name: Escrever o estudo do dia
         continue-on-error: true
         env:
@@ -42,6 +43,9 @@ jobs:
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
           FORCAR: ${{ contains(github.event.head_commit.message, '[forcar-texto]') && '1' || '' }}
         run: python blog/textos_diarios.py
+      - name: Narrar os textos novos (player de audio)
+        continue-on-error: true
+        run: python blog/narrar_blog.py
       - name: Reconstruir o site
         run: python blog/build.py
       - name: Publicar

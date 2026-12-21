@@ -177,7 +177,7 @@ def main():
     recentes_est = sorted(estudos, key=lambda p: (p["data"], int(p["ordem"])), reverse=True)
 
     shutil.copy(AQUI / "style.css", out / "style.css")
-    for pasta in ("img", "fonts"):
+    for pasta in ("img", "fonts", "audio"):
         if (AQUI / pasta).exists():
             shutil.copytree(AQUI / pasta, out / pasta)
     (out / "CNAME").write_text(cfg["dominio"] + "\n")
@@ -202,8 +202,13 @@ def main():
         if p.get("tipo") == "estudo":
             serie = "ESTUDO BÍBLICO · " + serie
             aviso = ""
+        nome_mp3 = f"{'estudo' if p.get('tipo') == 'estudo' else 'blog'}-{p['slug']}.mp3"
+        ouvir = ""
+        if (AQUI / "audio" / nome_mp3).exists():
+            ouvir = ('<div class="ouvir"><span>Ouça este texto</span>'
+                     f'<audio controls preload="none" src="/audio/{nome_mp3}">Seu navegador não toca áudio.</audio></div>')
         art = (f'<main><article class="artigo"><p class="eyebrow">{esc(serie)}</p><h1>{esc(p["titulo"])}</h1>'
-               f'<div class="meta">{data_br(p["data"])} · Por {esc(cfg["autor"])}</div>{topo}{ht}{aviso}{convite(cfg)}</article></main>')
+               f'<div class="meta">{data_br(p["data"])} · Por {esc(cfg["autor"])}</div>{ouvir}{topo}{ht}{aviso}{convite(cfg)}</article></main>')
         escrever(out, p["url"].strip("/"), pagina(cfg, p["titulo"], art, p["url"], p["resumo"], tipo="article", imagem=p.get("imagem")))
 
     # lista de textos
