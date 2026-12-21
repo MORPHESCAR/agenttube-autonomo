@@ -148,5 +148,53 @@
   "acao": "descricao",
   "alvo": "Por que o sucesso dos outros te incomoda tanto?",
   "resultado": "ok"
+ },
+ {
+  "quando": "2026-12-21T01:22:28.473335+00:00",
+  "acao": "playlist_item",
+  "alvo": "O peso insuportável de fingir que você é inabaláve -> Fé e emoções",
+  "resultado": "ok"
+ },
+ {
+  "quando": "2026-12-21T01:22:29.032530+00:00",
+  "acao": "descricao",
+  "alvo": "O peso insuportável de fingir que você é inabalável",
+  "resultado": "ok"
+ },
+ {
+  "quando": "2026-12-21T01:22:29.445747+00:00",
+  "acao": "playlist_item",
+  "alvo": "Vale a pena morrer por dentro para sustentar uma i -> Mensagens curtas",
+  "resultado": "ok"
+ },
+ {
+  "quando": "2026-12-21T01:22:30.635329+00:00",
+  "acao": "playlist_item",
+  "alvo": "Jesus e a comparação: O que importa a você? #Short -> Mensagens curtas",
+  "resultado": "ok"
+ },
+ {
+  "quando": "2026-12-21T01:22:31.025841+00:00",
+  "acao": "playlist_item",
+  "alvo": "Sua bondade não é suficiente para te salvar #Short -> Mensagens curtas",
+  "resultado": "ok"
+ },
+ {
+  "quando": "2026-12-21T01:22:31.436096+00:00",
+  "acao": "playlist_item",
+  "alvo": "Sua bondade não pode te salvar -> Salvação e seguir a Cristo",
+  "resultado": "ok"
+ },
+ {
+  "quando": "2026-12-21T01:22:31.998578+00:00",
+  "acao": "descricao",
+  "alvo": "Sua bondade não pode te salvar",
+  "resultado": "ok"
+ },
+ {
+  "quando": "2026-12-21T01:22:32.324568+00:00",
+  "acao": "playlist_item",
+  "alvo": "Por que você insiste em medir um valor que já foi  -> Fé e emoções",
+  "resultado": "ok"
  }
 ]
