@@ -1,0 +1,25 @@
+name: Testar narracao do blog (sem publicar)
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  amostras:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-python@v6
+        with:
+          python-version: '3.11'
+      - run: pip install edge-tts
+      - name: Gerar amostras
+        run: python blog/testar_narracao.py
+      - uses: actions/upload-artifact@v4
+        with:
+          name: amostras-narracao
+          path: saida_narracao/
+          retention-days: 3
