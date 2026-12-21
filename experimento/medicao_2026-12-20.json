@@ -1,0 +1,122 @@
+{
+  "gerado_em": "2026-12-21T00:50:39.189791+00:00",
+  "inscritos_do_canal": 23,
+  "resumo": {
+    "video": {
+      "antes": {
+        "envios": 4,
+        "views_media": 2.5,
+        "views_mediana": 2.5,
+        "retencao_media_pct": null,
+        "inscritos_ganhos": 0,
+        "inscritos_por_envio": 0.0
+      },
+      "depois": null
+    },
+    "short": {
+      "antes": {
+        "envios": 4,
+        "views_media": 18.8,
+        "views_mediana": 14.0,
+        "retencao_media_pct": 65.8,
+        "inscritos_ganhos": 1,
+        "inscritos_por_envio": 0.25
+      },
+      "depois": null
+    }
+  },
+  "ainda_sem_6_dias": {
+    "antes": 21,
+    "depois": 0
+  },
+  "envios": [
+    {
+      "id": "84gSJ7abU8U",
+      "titulo": "Sua autonomia não é liberdade, é uma cela #Shorts",
+      "tipo": "short",
+      "publicado": "2026-12-14T13:12:25+00:00",
+      "grupo": "antes",
+      "views_4d": 14,
+      "minutos_4d": 4,
+      "retencao_pct": 56.9,
+      "inscritos_4d": 1
+    },
+    {
+      "id": "tullQrzopgM",
+      "titulo": "Até quando você vai fingir que não está com fome?",
+      "tipo": "video",
+      "publicado": "2026-12-14T13:09:56+00:00",
+      "grupo": "antes",
+      "views_4d": 0,
+      "minutos_4d": 0,
+      "retencao_pct": 0,
+      "inscritos_4d": 0
+    },
+    {
+      "id": "Y8xIgJlyy6A",
+      "titulo": "Jesus não morreu na cruz para te deixar empoderado #Shorts",
+      "tipo": "short",
+      "publicado": "2026-12-14T01:07:52+00:00",
+      "grupo": "antes",
+      "views_4d": 1,
+      "minutos_4d": 0,
+      "retencao_pct": 15.5,
+      "inscritos_4d": 0
+    },
+    {
+      "id": "Arsw-HEzPjY",
+      "titulo": "O fim da escravidão de agradar aos outros",
+      "tipo": "video",
+      "publicado": "2026-12-14T01:05:52+00:00",
+      "grupo": "antes",
+      "views_4d": 2,
+      "minutos_4d": 0,
+      "retencao_pct": 10.3,
+      "inscritos_4d": 0
+    },
+    {
+      "id": "Nwd18GFy1ZQ",
+      "titulo": "Você está exausto de fingir? Pare de polir o que está em ruínas #Shorts",
+      "tipo": "short",
+      "publicado": "2026-12-13T15:06:50+00:00",
+      "grupo": "antes",
+      "views_4d": 14,
+      "minutos_4d": 4,
+      "retencao_pct": 82.4,
+      "inscritos_4d": 0
+    },
+    {
+      "id": "yn9HG27vJYk",
+      "titulo": "Por que você ainda tenta consertar o que deveria morrer?",
+      "tipo": "video",
+      "publicado": "2026-12-13T15:05:08+00:00",
+      "grupo": "antes",
+      "views_4d": 5,
+      "minutos_4d": 2,
+      "retencao_pct": 16.1,
+      "inscritos_4d": 0
+    },
+    {
+      "id": "3SduzWwBaBg",
+      "titulo": "A inveja diz que Deus errou na bênção do outro #Shorts",
+      "tipo": "short",
+      "publicado": "2026-12-13T05:16:12+00:00",
+      "grupo": "antes",
+      "views_4d": 46,
+      "minutos_4d": 11,
+      "retencao_pct": 58.0,
+      "inscritos_4d": 0
+    },
+    {
+      "id": "35pv7CvHqTE",
+      "titulo": "Por que o sucesso alheio te incomoda tanto?",
+      "tipo": "video",
+      "publicado": "2026-12-13T05:08:33+00:00",
+      "grupo": "antes",
+      "views_4d": 3,
+      "minutos_4d": 0,
+      "retencao_pct": 15.5,
+      "inscritos_4d": 0
+    }
+  ]
+}
