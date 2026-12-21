@@ -238,5 +238,35 @@
   "acao": "playlist_item",
   "alvo": "Sua autonomia não é liberdade, é uma cela #Shorts -> Mensagens curtas",
   "resultado": "ok"
+ },
+ {
+  "quando": "2026-12-21T13:09:07.203679+00:00",
+  "acao": "playlist_item",
+  "alvo": "A sua religião não engana quem colhe o seu fruto -> Salvação e seguir a Cristo",
+  "resultado": "ok"
+ },
+ {
+  "quando": "2026-12-21T13:09:08.107583+00:00",
+  "acao": "descricao",
+  "alvo": "A sua religião não engana quem colhe o seu fruto",
+  "resultado": "ok"
+ },
+ {
+  "quando": "2026-12-21T13:09:08.766625+00:00",
+  "acao": "playlist_item",
+  "alvo": "O que as pessoas que moram com você diriam da sua  -> Mensagens curtas",
+  "resultado": "ok"
+ },
+ {
+  "quando": "2026-12-21T13:09:09.936671+00:00",
+  "acao": "playlist_item",
+  "alvo": "Até quando você vai fingir que não está com fome? -> Salvação e seguir a Cristo",
+  "resultado": "ok"
+ },
+ {
+  "quando": "2026-12-21T13:09:10.445828+00:00",
+  "acao": "descricao",
+  "alvo": "Até quando você vai fingir que não está com fome?",
+  "resultado": "ok"
  }
 ]
