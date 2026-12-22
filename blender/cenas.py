@@ -194,7 +194,7 @@ def cena_luz(sc):
         p.location.x = x + 0.8 * (1 if i % 2 else -1)
         p.keyframe_insert('location', frame=sc.frame_end)
     # poeira: pequenas esferas emissivas subindo devagar
-    md = material_emissivo('poeira', (1.0, 0.7, 0.32, 1), 2.2)
+    md = material_emissivo('poeira', (1.0, 0.7, 0.32, 1), 1.5)
     for i in range(170):
         x = random.uniform(-9, 9); z = random.uniform(-1, 9); y = random.uniform(-2, 8)
         r = random.uniform(0.008, 0.026)

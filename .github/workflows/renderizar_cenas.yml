@@ -1,0 +1,78 @@
+name: Renderizar cenas 3D (Blender)
+
+# Renderiza uma vez as cenas 3D que o agente usa como fundo de alguns trechos dos vídeos.
+# Resultado: cenas3d/<cena>_h.mp4 (1920x1080) e cenas3d/<cena>_v.mp4 (1080x1920), loops de 8,5 s.
+# Roda sozinho quando blender/cenas.py ou este arquivo mudam, e também pelo botão "Run workflow".
+on:
+  workflow_dispatch:
+  push:
+    paths:
+      - 'blender/**'
+      - '.github/workflows/renderizar_cenas.yml'
+
+permissions:
+  contents: write
+
+concurrency:
+  group: renderizar-cenas
+  cancel-in-progress: true
+
+jobs:
+  renderizar:
+    runs-on: ubuntu-latest
+    timeout-minutes: 340
+    strategy:
+      fail-fast: false
+      matrix:
+        cena: [mar, estrelas, luz]
+        formato: [h, v]
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-python@v6
+        with:
+          python-version: '3.11'
+      - name: Instalar o Blender (modulo bpy) e o ffmpeg
+        run: |
+          pip install bpy
+          sudo apt-get update -qq && sudo apt-get install -y -qq ffmpeg libegl1 libgl1 > /dev/null
+      - name: Renderizar os quadros
+        run: |
+          extra=""
+          [ "${{ matrix.formato }}" = "v" ] && extra="--vertical"
+          python blender/cenas.py --cena ${{ matrix.cena }} --saida quadros --animar --largura 1280 --amostras 24 $extra
+          ls quadros | wc -l
+      - name: Montar o loop final
+        run: |
+          mkdir -p saida
+          if [ "${{ matrix.formato }}" = "v" ]; then L=1080; A=1920; else L=1920; A=1080; fi
+          blender/finalizar.sh quadros saida/${{ matrix.cena }}_${{ matrix.formato }}.mp4 $L $A
+          ls -la saida
+      - uses: actions/upload-artifact@v4
+        with:
+          name: cena-${{ matrix.cena }}-${{ matrix.formato }}
+          path: saida/*.mp4
+          retention-days: 3
+
+  guardar:
+    needs: renderizar
+    if: ${{ !cancelled() }}
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: cena-*
+          path: baixados
+          merge-multiple: true
+      - name: Guardar no repositorio
+        run: |
+          mkdir -p cenas3d
+          cp baixados/*.mp4 cenas3d/ || { echo "nenhuma cena renderizada"; exit 1; }
+          du -sh cenas3d; ls -la cenas3d
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add cenas3d
+          git diff --cached --quiet && { echo "sem mudanças"; exit 0; }
+          git commit -m "Cenas 3D renderizadas (Blender) [skip ci]"
+          git pull --rebase origin main
+          git push
