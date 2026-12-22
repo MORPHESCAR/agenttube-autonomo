@@ -268,5 +268,23 @@
   "acao": "descricao",
   "alvo": "Até quando você vai fingir que não está com fome?",
   "resultado": "ok"
+ },
+ {
+  "quando": "2026-12-22T01:09:33.307796+00:00",
+  "acao": "playlist_item",
+  "alvo": "O que te importa a vida do outro? -> Fé e emoções",
+  "resultado": "ok"
+ },
+ {
+  "quando": "2026-12-22T01:09:33.826447+00:00",
+  "acao": "descricao",
+  "alvo": "O que te importa a vida do outro?",
+  "resultado": "ok"
+ },
+ {
+  "quando": "2026-12-22T01:09:34.171762+00:00",
+  "acao": "playlist_item",
+  "alvo": "O veneno que mata a sua identidade #Shorts -> Mensagens curtas",
+  "resultado": "ok"
  }
 ]
