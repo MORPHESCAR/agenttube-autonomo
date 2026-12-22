@@ -286,5 +286,23 @@
   "acao": "playlist_item",
   "alvo": "O veneno que mata a sua identidade #Shorts -> Mensagens curtas",
   "resultado": "ok"
+ },
+ {
+  "quando": "2026-12-22T13:09:15.606777+00:00",
+  "acao": "playlist_item",
+  "alvo": "Sua fé é uma âncora real ou apenas um disfarce? -> Salvação e seguir a Cristo",
+  "resultado": "ok"
+ },
+ {
+  "quando": "2026-12-22T13:09:15.905920+00:00",
+  "acao": "descricao",
+  "alvo": "Sua fé é uma âncora real ou apenas um disfarce?",
+  "resultado": "ok"
+ },
+ {
+  "quando": "2026-12-22T13:09:16.670611+00:00",
+  "acao": "playlist_item",
+  "alvo": "Quem governa seu coração quando as luzes se apagam -> Mensagens curtas",
+  "resultado": "ok"
  }
 ]
