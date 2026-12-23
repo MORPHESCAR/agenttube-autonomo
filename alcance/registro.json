@@ -322,5 +322,23 @@
   "acao": "playlist_item",
   "alvo": "Oração ou Covardia? O Perigo de Negociar com Deus  -> Mensagens curtas",
   "resultado": "ok"
+ },
+ {
+  "quando": "2026-12-23T13:11:32.329284+00:00",
+  "acao": "playlist_item",
+  "alvo": "Por que sua perseverança depende do seu conforto? -> Salvação e seguir a Cristo",
+  "resultado": "ok"
+ },
+ {
+  "quando": "2026-12-23T13:11:32.583272+00:00",
+  "acao": "descricao",
+  "alvo": "Por que sua perseverança depende do seu conforto?",
+  "resultado": "ok"
+ },
+ {
+  "quando": "2026-12-23T13:11:33.317250+00:00",
+  "acao": "playlist_item",
+  "alvo": "Para onde você pretende ir além de Jesus? #Shorts -> Mensagens curtas",
+  "resultado": "ok"
  }
 ]
