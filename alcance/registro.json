@@ -304,5 +304,23 @@
   "acao": "playlist_item",
   "alvo": "Quem governa seu coração quando as luzes se apagam -> Mensagens curtas",
   "resultado": "ok"
+ },
+ {
+  "quando": "2026-12-23T01:10:38.430156+00:00",
+  "acao": "playlist_item",
+  "alvo": "A obediência custa caro, mas a omissão custa a alm -> Fé e emoções",
+  "resultado": "ok"
+ },
+ {
+  "quando": "2026-12-23T01:10:38.858466+00:00",
+  "acao": "descricao",
+  "alvo": "A obediência custa caro, mas a omissão custa a alma",
+  "resultado": "ok"
+ },
+ {
+  "quando": "2026-12-23T01:10:39.417323+00:00",
+  "acao": "playlist_item",
+  "alvo": "Oração ou Covardia? O Perigo de Negociar com Deus  -> Mensagens curtas",
+  "resultado": "ok"
  }
 ]
