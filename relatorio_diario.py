@@ -27,6 +27,10 @@ def hora(iso):
     return datetime.fromisoformat(iso.replace("Z", "+00:00")).astimezone(BRASILIA).strftime("%H:%M")
 
 
+def dia_hora(iso):
+    return datetime.fromisoformat(iso.replace("Z", "+00:00")).astimezone(BRASILIA).strftime("%d/%m %H:%M")
+
+
 def main():
     agora = datetime.now(BRASILIA)
     hoje = agora.date()
@@ -49,7 +53,7 @@ def main():
                 continue
             achou = True
             tipo = "Short" if a._segundos(v["contentDetails"].get("duration")) <= 90 else "Vídeo"
-            L.append(f"- {hora(v['snippet']['publishedAt'])} · {tipo}: {v['snippet']['title']} · {v['statistics'].get('viewCount', '0')} visualizações · https://youtu.be/{v['id']}")
+            L.append(f"- {dia_hora(v['snippet']['publishedAt'])} · {tipo}: {v['snippet']['title']} · {v['statistics'].get('viewCount', '0')} visualizações · https://youtu.be/{v['id']}")
         if not achou:
             L.append("- Nenhum envio nas últimas 24 horas.")
     except Exception as e:
