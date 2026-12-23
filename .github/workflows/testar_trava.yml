@@ -31,9 +31,12 @@ jobs:
           print(f"Janela da trava: {a.JANELA_DUPLICACAO_HORAS} horas")
           print("Short encontrado:   ", (short[0], short[1]) if short else None)
           print("Completo encontrado:", (completo[0], completo[1]) if completo else None)
-          print("Decisão se rodasse agora:",
-                "PARARIA (vídeo completo já publicado)" if completo else
-                ("publicaria só o vídeo completo" if short else "publicaria Short e vídeo completo"))
+          decisao = ("PARARIA (vídeo completo já publicado)" if completo else
+                     ("publicaria só o vídeo completo" if short else "publicaria Short e vídeo completo"))
+          print("Decisão se rodasse agora:", decisao)
+          # aviso visível na página da execução (e legível sem abrir o registro)
+          resumo = f"short={(short[0], short[1]) if short else None} | completo={(completo[0], completo[1]) if completo else None} | decisao={decisao}"
+          print(f"::notice title=Resultado da trava::{resumo}")
           PY
       - name: Apagar credenciais
         if: always()
