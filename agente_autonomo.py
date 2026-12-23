@@ -202,6 +202,53 @@ def conectar_youtube():
     return build("youtube", "v3", credentials=cred)
 
 
+JANELA_DUPLICACAO_HORAS = 6   # uma nova execução dentro deste prazo não repete o que já foi publicado
+AVISO_PUBLICACAO = BASE / "aviso_publicacao.md"
+
+
+def _segundos(duracao_iso):
+    """Converte a duração do YouTube (ex.: PT7M12S) em segundos."""
+    m = re.fullmatch(r"P(?:\d+D)?T?(?:(\d+)H)?(?:(\d+)M)?(?:(\d+)S)?", duracao_iso or "")
+    if not m:
+        return 0
+    h, mi, se = (int(x or 0) for x in m.groups())
+    return h * 3600 + mi * 60 + se
+
+
+def envios_recentes(youtube):
+    """Trava contra duplicação: devolve (short, completo) com o que já foi publicado nas últimas horas.
+    Cada um é None ou (id, título, descrição). Se não conseguir consultar, não bloqueia (devolve None, None)."""
+    try:
+        canal = youtube.channels().list(part="contentDetails", mine=True).execute()
+        lista = canal["items"][0]["contentDetails"]["relatedPlaylists"]["uploads"]
+        itens = youtube.playlistItems().list(part="contentDetails", playlistId=lista, maxResults=10).execute().get("items", [])
+        ids = [i["contentDetails"]["videoId"] for i in itens]
+        if not ids:
+            return None, None
+        videos = youtube.videos().list(part="snippet,contentDetails", id=",".join(ids)).execute().get("items", [])
+        limite = datetime.now(timezone.utc) - timedelta(hours=JANELA_DUPLICACAO_HORAS)
+        short = completo = None
+        for v in videos:
+            quando = datetime.fromisoformat(v["snippet"]["publishedAt"].replace("Z", "+00:00"))
+            if quando < limite:
+                continue
+            achado = (v["id"], v["snippet"]["title"], v["snippet"].get("description", ""))
+            if _segundos(v["contentDetails"].get("duration")) <= 90:
+                short = short or achado
+            else:
+                completo = completo or achado
+        return short, completo
+    except Exception as e:
+        print(f"::warning::Não consegui conferir os envios recentes ({str(e)[:200]}); seguindo sem a trava.", flush=True)
+        return None, None
+
+
+def registrar_aviso(texto):
+    """Deixa um aviso para o fluxo abrir uma Issue (o GitHub manda o e-mail)."""
+    AVISO_PUBLICACAO.write_text(texto, encoding="utf-8")
+    print(f"::warning::{texto}", flush=True)
+
+
 def titulos_recentes(youtube, quantidade=15):
     """Títulos dos últimos vídeos do canal (para não repetir tema). Falha em silêncio."""
     if youtube is None:
@@ -944,6 +991,18 @@ def gerar_completo(teste):
             raise
         log(f"Modo teste sem YouTube ({str(e)[:100]}); seguindo sem checar vídeos recentes.")
 
+    curto_existente = None
+    if youtube is not None and not teste and os.getenv("FORCAR_PUBLICACAO") != "1":
+        curto_existente, completo_existente = envios_recentes(youtube)
+        if completo_existente:
+            registrar_aviso(
+                f"A trava contra duplicação interrompeu esta execução: o vídeo completo \"{completo_existente[1]}\" "
+                f"(https://youtu.be/{completo_existente[0]}) já foi publicado nas últimas {JANELA_DUPLICACAO_HORAS} horas. "
+                "Nada foi publicado agora. Se a repetição era proposital, rode de novo marcando a opção 'forcar'.")
+            return
+        if curto_existente:
+            log(f"O Short já foi publicado nesta rodada ({curto_existente[0]}); vou gerar só o vídeo completo.")
+
     m = gerar_mensagem(titulos_recentes(youtube))
     print(f"Vídeo completo: {m['titulo']} ({m['referencia']})")
 
@@ -961,7 +1020,7 @@ def gerar_completo(teste):
     trechos = [(pi, t) for pi, par in enumerate(paragrafos) for t in dividir(par)]
     partes = []
     arte.planejar(sys.modules[__name__], m, [t for _, t in trechos])
-    curto = publicar_short(youtube, m, None, teste)  # o Short vai primeiro: é ele que mais prende o público
+    curto = curto_existente or publicar_short(youtube, m, None, teste)  # o Short vai primeiro: é ele que mais prende o público
     intro = preparar_intro(SAIDA / "intro_pronta.mp4", "inicio.mp4", limite=ABERTURA_SEGUNDOS)
     if intro:
         partes.append(intro)

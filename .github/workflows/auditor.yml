@@ -1,0 +1,45 @@
+name: Auditor do repositório
+
+on:
+  schedule:
+    - cron: '0 12 * * 0'   # domingo, 09h no horário de Brasília
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths:
+      - 'auditor.py'
+      - '.github/workflows/auditor.yml'
+
+# Só lê o repositório e o histórico de execuções; abre uma Issue com o relatório. Não usa nenhum segredo do canal.
+permissions:
+  contents: read
+  actions: read
+  issues: write
+
+concurrency:
+  group: auditor
+  cancel-in-progress: false
+
+jobs:
+  auditar:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-python@v6
+        with:
+          python-version: '3.11'
+      - name: Auditar
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+          GITHUB_REPOSITORY: ${{ github.repository }}
+        run: python auditor.py --saida relatorio.md
+      - name: Resumo da execução
+        run: cat relatorio.md >> "$GITHUB_STEP_SUMMARY"
+      - name: Abrir a Issue com o relatório
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          data=$(TZ=America/Sao_Paulo date +%d/%m/%Y)
+          { echo "@MORPHESCAR"; echo; cat relatorio.md; } > corpo.md
+          gh issue create --title "Auditoria do repositório: $data" --body-file corpo.md

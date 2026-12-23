@@ -12,6 +12,14 @@ on:
           - automatico
           - salvacao
           - emocoes
+      forcar:
+        description: 'Forçar: publica mesmo que já exista um envio nas últimas 6 horas (desliga a trava contra duplicação)'
+        type: boolean
+        default: false
+
+permissions:
+  contents: read
+  issues: write
 
 concurrency:
   group: video-youtube
@@ -45,7 +53,9 @@ jobs:
           echo "$TOKEN_JSON" > token.json
 
       - name: Executar Agentes Autônomos e Postar
+        id: publicar
         env:
+          FORCAR_PUBLICACAO: ${{ inputs.forcar && '1' || '0' }}
           GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
           PIXABAY_API_KEY: ${{ secrets.PIXABAY_API_KEY }}
           AZURE_SPEECH_KEY: ${{ secrets.AZURE_SPEECH_KEY }}
@@ -58,3 +68,28 @@ jobs:
       - name: Apagar credenciais
         if: always()
         run: rm -f token.json client_secrets.json
+
+      # Se a publicação falhar, ou se a trava contra duplicação interromper a execução, abre uma Issue
+      # marcando o dono do repositório: o GitHub manda o e-mail sozinho.
+      - name: Avisar por e-mail (abre uma Issue)
+        if: always() && (steps.publicar.outcome == 'failure' || hashFiles('aviso_publicacao.md') != '')
+        env:
+          GH_TOKEN: ${{ github.token }}
+          RESULTADO: ${{ steps.publicar.outcome }}
+          URL_EXECUCAO: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+        run: |
+          agora=$(TZ=America/Sao_Paulo date '+%d/%m/%Y %H:%M')
+          {
+            echo "@MORPHESCAR, aviso da publicação automática do canal em $agora."
+            echo
+            if [ "$RESULTADO" = "failure" ]; then
+              echo "A publicação falhou e talvez o vídeo de hoje não tenha saído. Veja o registro desta execução: $URL_EXECUCAO"
+              echo "Se o Short já tiver sido publicado, rodar de novo é seguro: a trava contra duplicação não repete o Short."
+            else
+              cat aviso_publicacao.md
+              echo
+              echo "Registro da execução: $URL_EXECUCAO"
+            fi
+          } > corpo.md
+          if [ "$RESULTADO" = "failure" ]; then titulo="Publicação do canal falhou em $agora"; else titulo="Trava contra duplicação acionada em $agora"; fi
+          gh issue create --title "$titulo" --body-file corpo.md
