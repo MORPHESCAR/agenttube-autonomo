@@ -135,6 +135,8 @@ def conferir_validacao_do_diretor():
             continue
         precisa.add(m)
         fila += list(importados_por(BASE / f"{m}.py", locais))
+    if re.search(r"BASE\.glob\(\"\*\.py\"\)", texto(diretor)):
+        return  # o teste do Diretor copia todos os módulos da pasta, nada a conferir
     m = re.search(r"for modulo in \(([^)]*)\)", texto(diretor))
     copiados = set(re.findall(r"\"(\w+)\.py\"", m.group(1))) if m else set()
     falta = sorted(precisa - copiados)
