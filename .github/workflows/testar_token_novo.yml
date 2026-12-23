@@ -1,5 +1,8 @@
 name: Testar token novo do YouTube
 on: workflow_dispatch
+permissions:
+  contents: read
+
 jobs:
   testar:
     runs-on: ubuntu-latest

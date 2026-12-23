@@ -1,5 +1,8 @@
 name: Diretor - so leitura dos numeros
 on: workflow_dispatch
+permissions:
+  contents: read
+
 jobs:
   ler:
     runs-on: ubuntu-latest

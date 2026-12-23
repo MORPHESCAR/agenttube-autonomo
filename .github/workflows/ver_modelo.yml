@@ -1,0 +1,32 @@
+name: Ver modelo de texto em uso (só leitura)
+
+on:
+  workflow_dispatch:
+  push:
+    paths:
+      - '.github/workflows/ver_modelo.yml'
+
+# Só lista os modelos do Gemini que o agente escolheria agora. Não gera texto e não publica nada.
+permissions:
+  contents: read
+
+jobs:
+  ver:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-python@v6
+        with:
+          python-version: '3.11'
+      - run: pip install edge-tts gTTS pillow google-api-python-client google-auth-oauthlib
+      - name: Listar modelos
+        env:
+          GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
+        run: |
+          python - <<'PY'
+          import agente_autonomo as a
+          m = a.modelos_de_texto(a._chave_gemini())
+          print(m)
+          print(f"::notice title=Modelos em ordem de tentativa::{' > '.join(m)}")
+          PY

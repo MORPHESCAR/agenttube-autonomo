@@ -137,9 +137,11 @@ def testar(codigo):
     """Executa o código candidato isolado, sem nenhuma chave no ambiente."""
     with tempfile.TemporaryDirectory() as d:
         Path(d, "candidato.py").write_text(codigo, encoding="utf-8")
-        for modulo in ("musica.py", "miniatura.py", "cenas.py", "revisor.py", "legendas.py"):  # o agente importa estes arquivos
-            if (BASE / modulo).exists():
-                shutil.copy(BASE / modulo, Path(d, modulo))
+        # o agente importa vários arquivos da pasta; copia todos (menos ele mesmo e o próprio diretor) para o teste não
+        # quebrar toda vez que um módulo novo aparecer
+        for arquivo in BASE.glob("*.py"):
+            if arquivo.name not in ("agente_autonomo.py", "diretor.py"):
+                shutil.copy(arquivo, Path(d, arquivo.name))
         Path(d, "teste.py").write_text(TESTE, encoding="utf-8")
         limpo = {k: v for k, v in os.environ.items() if k in ("PATH", "HOME", "SYSTEMROOT")}
         r = subprocess.run([sys.executable, "teste.py", d], cwd=d, env=limpo,

@@ -3,6 +3,9 @@ name: Testar Video (sem publicar)
 on:
   workflow_dispatch:
 
+permissions:
+  contents: read
+
 jobs:
   testar:
     runs-on: ubuntu-latest

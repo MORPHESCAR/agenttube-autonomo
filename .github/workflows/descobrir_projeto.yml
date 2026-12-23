@@ -1,5 +1,8 @@
 name: Descobrir projeto Google (diagnostico)
 on: workflow_dispatch
+permissions:
+  contents: read
+
 jobs:
   descobrir:
     runs-on: ubuntu-latest
