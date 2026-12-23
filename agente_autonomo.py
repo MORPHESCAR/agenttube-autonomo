@@ -22,7 +22,6 @@ Variáveis de ambiente:
 import asyncio
 import cenas as arte
 import legendas
-import cenas3d
 import leitura_biblica
 import revisor
 from musica import clima_do_tema, escolher_musica, misturar_musica
@@ -732,7 +731,7 @@ def renderizar_parte(fundo, overlay, audio, destino, tamanho=(1920, 1080)):
     tipo, caminho = fundo
     if tipo == "arte":
         entrada = ["-i", str(caminho)]
-    elif tipo in ("video", "cena3d"):
+    elif tipo == "video":
         entrada = ["-stream_loop", "-1", "-i", str(caminho)]
     else:
         entrada = ["-loop", "1", "-framerate", "30", "-i", str(caminho)]
@@ -875,11 +874,8 @@ def gerar_short(m):
         criar_tela_short("" if legendas.tem(audio) else trecho, m["referencia"], overlay)
         fundo = ("imagem", fundo_png)
         clipe = SAIDA / f"short_clipe{i:03}.mp4"
-        cena_3d = cenas3d.escolher(i, m["titulo"], vertical=True)
-        imagem = None if cena_3d else arte.gerar(trecho, buscas[pi % len(buscas)], SAIDA / f"short_cena{i:03}.png")
-        if cena_3d:
-            fundo = ("cena3d", cena_3d)
-        elif imagem:
+        imagem = arte.gerar(trecho, buscas[pi % len(buscas)], SAIDA / f"short_cena{i:03}.png")
+        if imagem:
             fundo = ("arte", imagem)
         elif baixar_clipe(buscas[pi % len(buscas)], clipe, usados, cache, vertical=True):
             fundo = ("video", clipe)
@@ -976,13 +972,8 @@ def gerar_completo(teste):
         criar_tela("" if legendas.tem(audio) else trecho, m["referencia"], overlay)
 
         fundo = ("imagem", fundo_png)
-        cena_3d = cenas3d.escolher(i, m["titulo"])
-        imagem = None if cena_3d else arte.gerar(trecho, buscas[pi % len(buscas)], SAIDA / f"cena{i:03}.png")
-        if cena_3d:
-            fundo = ("cena3d", cena_3d)
-            com_video += 1
-            log(f"Trecho {i + 1}/{len(trechos)}: cena 3D {cena_3d.stem}")
-        elif imagem:
+        imagem = arte.gerar(trecho, buscas[pi % len(buscas)], SAIDA / f"cena{i:03}.png")
+        if imagem:
             fundo = ("arte", imagem)
             com_video += 1
         elif tem_fundo:
