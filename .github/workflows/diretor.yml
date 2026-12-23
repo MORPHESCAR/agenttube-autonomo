@@ -41,6 +41,7 @@ jobs:
         if: github.event_name == 'workflow_run'
         env:
           GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
+          MODELO_TEXTO: ${{ vars.MODELO_TEXTO || 'gemini-3-flash-preview' }}  # fixa o modelo; para trocar, crie a variável MODELO_TEXTO em Settings
           GH_TOKEN: ${{ github.token }}
           FAILED_RUN_ID: ${{ github.event.workflow_run.id }}
         run: python diretor.py --desfazer
@@ -70,6 +71,7 @@ jobs:
         if: github.event_name != 'workflow_run' && steps.pausa.outputs.pausado != 'true'
         env:
           GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
+          MODELO_TEXTO: ${{ vars.MODELO_TEXTO || 'gemini-3-flash-preview' }}  # fixa o modelo; para trocar, crie a variável MODELO_TEXTO em Settings
           TOKEN_JSON: ${{ secrets.TOKEN_NOVO_JSON || secrets.TOKEN_JSON }}
         run: python diretor.py
 

@@ -347,10 +347,17 @@ def _versao(nome):
 
 
 def modelos_de_texto(chave):
-    """Lista os modelos de texto disponíveis para a chave, priorizando Flash e mantendo Pro como reserva."""
-    forcado = os.getenv("MODELO_TEXTO")
+    """Modelos de texto na ordem de tentativa. Com MODELO_TEXTO definido, ele vai primeiro e os demais ficam de
+    reserva, para uma queda desse modelo (como o erro 503) não impedir a publicação."""
+    forcado = (os.getenv("MODELO_TEXTO") or "").replace("models/", "").strip()
+    lista = _modelos_automaticos(chave)
     if forcado:
-        return [forcado.replace("models/", "")]
+        return [forcado] + [m for m in lista if m != forcado]
+    return lista
+
+
+def _modelos_automaticos(chave):
+    """Lista os modelos de texto disponíveis para a chave, priorizando Flash e mantendo Pro como reserva."""
     reserva = ["gemini-2.5-flash", "gemini-flash-latest", "gemini-2.0-flash", "gemini-2.5-pro"]
     try:
         dados = _http_json("https://generativelanguage.googleapis.com/v1beta/models?pageSize=200", chave)

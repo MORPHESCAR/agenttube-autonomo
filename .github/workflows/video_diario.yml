@@ -57,6 +57,7 @@ jobs:
         env:
           FORCAR_PUBLICACAO: ${{ inputs.forcar && '1' || '0' }}
           GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
+          MODELO_TEXTO: ${{ vars.MODELO_TEXTO || 'gemini-3-flash-preview' }}  # fixa o modelo; para trocar, crie a variável MODELO_TEXTO em Settings
           PIXABAY_API_KEY: ${{ secrets.PIXABAY_API_KEY }}
           AZURE_SPEECH_KEY: ${{ secrets.AZURE_SPEECH_KEY }}
           AZURE_SPEECH_REGION: ${{ secrets.AZURE_SPEECH_REGION }}
