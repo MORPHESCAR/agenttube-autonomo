@@ -1,0 +1,32 @@
+name: Vigia da main (aviso de commit fora do combinado)
+
+on:
+  push:
+    branches: [main]
+
+# Só avisa. Não bloqueia nem desfaz nada. Autores combinados: Claude, robô do GitHub e agenttube;
+# mesclas de PR (mensagem terminada em "(#número)") também são aceitas.
+permissions:
+  contents: read
+  issues: write
+
+jobs:
+  vigiar:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Conferir os autores do push
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+          ANTES: ${{ github.event.before }}
+          DEPOIS: ${{ github.sha }}
+        run: |
+          [ "$ANTES" = "0000000000000000000000000000000000000000" ] && exit 0
+          gh api "repos/$REPO/compare/$ANTES...$DEPOIS" --jq '.commits[] | [.sha[0:7], .commit.author.name, (.commit.message | split("\n")[0])] | @tsv' > commits.tsv || exit 0
+          estranhos=$(awk -F'\t' '$2!="Claude" && $2!="github-actions[bot]" && $2!="agenttube" && $3 !~ /\(#[0-9]+\)$/ {print "- " $1 " (" $2 "): " $3}' commits.tsv)
+          if [ -n "$estranhos" ]; then
+            { echo "@MORPHESCAR, entrou na main commit de autor fora do combinado (Claude, robô do GitHub, agenttube):"; echo; echo "$estranhos"; echo;
+              echo "Se foi você ou o Muse por uma proposta já revisada, pode ignorar. Se não reconhece, veja o Security log da sua conta."; } > corpo.md
+            gh issue create --repo "$REPO" --title "Commit fora do combinado na main" --body-file corpo.md
+          fi

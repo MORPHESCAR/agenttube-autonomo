@@ -1,0 +1,48 @@
+name: Decisão do PR 17 (uso único)
+
+on:
+  push:
+    paths:
+      - '.github/workflows/decisao_pr17.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: write
+  pull-requests: write
+
+concurrency:
+  group: decisao-pr17
+  cancel-in-progress: false
+
+jobs:
+  decidir:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          fetch-depth: 0
+      - name: Mesclar, comentar e arrumar os documentos
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+        run: |
+          estado=$(gh pr view 17 --repo "$REPO" --json state --jq .state)
+          echo "Estado do PR 17: $estado"
+          if [ "$estado" = "OPEN" ]; then
+            gh pr merge 17 --repo "$REPO" --squash --delete-branch --subject "Muse: especificação de integração e calendário de 30 dias (#17)"
+            gh pr comment 17 --repo "$REPO" --body-file estrategia/comentario_pr17.md
+          else
+            echo "PR já não está aberto; nada a mesclar."
+          fi
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git pull --rebase origin main
+          mkdir -p estrategia/muse
+          for f in ESPECIFICACAO_INTEGRACAO_E_TRANSICAO.md CALENDARIO_E_ESTRUTURA_30_DIAS.md; do
+            [ -f "$f" ] && git mv "$f" estrategia/muse/"$f"
+          done
+          if ! git diff --cached --quiet; then
+            git commit -m "Documentos do Muse movidos para estrategia/muse [skip ci]"
+            git push origin HEAD:main
+          fi

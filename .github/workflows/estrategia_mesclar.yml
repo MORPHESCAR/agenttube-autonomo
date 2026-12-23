@@ -1,0 +1,35 @@
+name: Mesclar proposta do Muse (só dados)
+
+# pull_request_target roda sempre a versão da main deste arquivo e deste script. Nada que venha do PR é executado:
+# o script só lê a lista de arquivos e o calendário pela API. Veja estrategia/avaliar_pr.py.
+on:
+  pull_request_target:
+    types: [opened, synchronize, reopened, ready_for_review]
+
+permissions:
+  contents: write
+  pull-requests: write
+
+concurrency:
+  group: mesclar-pr-${{ github.event.pull_request.number }}
+  cancel-in-progress: true
+
+jobs:
+  avaliar:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v5            # a main, não o PR
+      - uses: actions/setup-python@v6
+        with:
+          python-version: '3.11'
+      - name: Avaliar e mesclar se for só dados válidos
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+          PR: ${{ github.event.pull_request.number }}
+          HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+          HEAD_REF: ${{ github.event.pull_request.head.ref }}
+          HEAD_REPO: ${{ github.event.pull_request.head.repo.full_name }}
+          DRAFT: ${{ github.event.pull_request.draft }}
+        run: python estrategia/avaliar_pr.py

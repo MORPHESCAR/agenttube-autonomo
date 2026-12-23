@@ -1,0 +1,186 @@
+{
+ "versao": 1,
+ "descricao": "Calendário editorial (proposta do Muse, aprovada pelo Claude). Cada dia tem o tema do vídeo longo das 10h (salvacao), o do vídeo das 22h (emocoes) e os ganchos de Short (por enquanto só registrados, ainda sem uso no fluxo).",
+ "dias": {
+  "2026-12-23": {
+   "salvacao": "Você não precisa se consertar para se aproximar de Deus",
+   "short_1230": "E se eu nunca estiver pronto?",
+   "short_1930": "Por que eu não consigo descansar?",
+   "emocoes": "A ansiedade de querer controlar tudo"
+  },
+  "2026-12-24": {
+   "salvacao": "Piloto de Natal: Deus entrou na sua casa bagunçada",
+   "short_1230": "Ele não esperou a casa arrumar",
+   "short_1930": "E se eu não for à ceia?",
+   "emocoes": "Natal em família: quando a mesa vira campo de batalha"
+  },
+  "2026-12-25": {
+   "salvacao": "Piloto de Natal: o presente que você não consegue comprar",
+   "short_1230": "O que eu realmente queria ganhar",
+   "short_1930": "Todo mundo feliz, menos eu",
+   "emocoes": "A solidão de quem sorri nas fotos de Natal"
+  },
+  "2026-12-26": {
+   "salvacao": "Depois do Natal, a fé continua na segunda-feira",
+   "short_1230": "E quando a festa acaba?",
+   "short_1930": "Por que eu digo sim querendo dizer não?",
+   "emocoes": "O cansaço de agradar todo mundo"
+  },
+  "2026-12-27": {
+   "salvacao": "Graça não é licença para continuar igual",
+   "short_1230": "Posso continuar assim?",
+   "short_1930": "Se soubessem de mim...",
+   "emocoes": "A vergonha que você esconde de Deus"
+  },
+  "2026-12-28": {
+   "salvacao": "Arrependimento não é remorso: é mudança de rota",
+   "short_1230": "Chorar não é mudar",
+   "short_1930": "Nunca está bom o bastante",
+   "emocoes": "O perfeccionismo que te afasta de quem você ama"
+  },
+  "2026-12-29": {
+   "salvacao": "Seguir a Cristo quando ninguém está olhando",
+   "short_1230": "Quem sou eu no secreto?",
+   "short_1930": "Por que a vitória dele me dói?",
+   "emocoes": "Inveja: a dor de ver o outro vencer"
+  },
+  "2026-12-30": {
+   "salvacao": "A oração que Deus ouve quando faltam palavras",
+   "short_1230": "Eu nem sei orar",
+   "short_1930": "E se eu fizer a escolha errada?",
+   "emocoes": "Medo do futuro: e se tudo der errado?"
+  },
+  "2026-12-31": {
+   "salvacao": "Perdão não é fingir que não doeu",
+   "short_1230": "Preciso perdoar mesmo assim?",
+   "short_1930": "Ele nem pediu desculpas",
+   "emocoes": "Mágoa antiga, prisão nova"
+  },
+  "2027-01-01": {
+   "salvacao": "Dinheiro, ídolos e o coração dividido",
+   "short_1230": "Meu extrato me conhece",
+   "short_1930": "Todo mundo está na frente",
+   "emocoes": "Comparação: a vida dos outros nas redes sociais"
+  },
+  "2027-01-02": {
+   "salvacao": "A fé que sobrevive ao silêncio de Deus",
+   "short_1230": "Deus ficou em silêncio",
+   "short_1930": "Hoje a saudade venceu",
+   "emocoes": "Luto: quando a saudade aperta sem avisar"
+  },
+  "2027-01-03": {
+   "salvacao": "Orgulho: o pecado que se disfarça de virtude",
+   "short_1230": "Eu não sou como os outros",
+   "short_1930": "Na minha casa ninguém me ouve",
+   "emocoes": "Família: amar quem pensa diferente de você"
+  },
+  "2027-01-04": {
+   "salvacao": "Véspera de Ano Novo: o que você precisa deixar em 2026",
+   "short_1230": "O que eu levo comigo?",
+   "short_1930": "E se eu desistir de novo?",
+   "emocoes": "Promessas de Ano Novo e o medo de falhar de novo"
+  },
+  "2027-01-05": {
+   "salvacao": "Ano Novo: começar de novo sem se enganar",
+   "short_1230": "Página em branco, de verdade",
+   "short_1930": "E se 2027 for igual?",
+   "emocoes": "Ansiedade com o ano que começa"
+  },
+  "2027-01-06": {
+   "salvacao": "Santidade no trabalho: fé de segunda a sexta",
+   "short_1230": "Meu chefe não sabe da minha fé",
+   "short_1930": "Estou cansado de estar cansado",
+   "emocoes": "Esgotamento: quando até descansar cansa"
+  },
+  "2027-01-07": {
+   "salvacao": "A Bíblia não é um amuleto: é alimento",
+   "short_1230": "Só abro quando aperta",
+   "short_1930": "Deus está decepcionado comigo?",
+   "emocoes": "Culpa: a voz que nunca te deixa em paz"
+  },
+  "2027-01-08": {
+   "salvacao": "Seguir a Cristo custa: você calculou?",
+   "short_1230": "Vale a pena perder isso?",
+   "short_1930": "A gente virou colega de quarto",
+   "emocoes": "Casamento: o silêncio que distancia"
+  },
+  "2027-01-09": {
+   "salvacao": "Graça para pais que erram",
+   "short_1230": "Errei com meu filho",
+   "short_1930": "E se eu estragar tudo?",
+   "emocoes": "Filhos: o medo de não ser suficiente"
+  },
+  "2027-01-10": {
+   "salvacao": "O Deus que vê quem ninguém vê",
+   "short_1230": "Ninguém repara em mim",
+   "short_1930": "Estou sozinho no meio da multidão",
+   "emocoes": "Solidão mesmo cercado de gente"
+  },
+  "2027-01-11": {
+   "salvacao": "Fé e dúvida podem morar na mesma casa",
+   "short_1230": "E se minha fé for fraca?",
+   "short_1930": "Meu passado me persegue",
+   "emocoes": "Vergonha do passado que volta à noite"
+  },
+  "2027-01-12": {
+   "salvacao": "A tentação de parecer espiritual",
+   "short_1230": "Minha fé precisa de plateia?",
+   "short_1930": "Explodi de novo",
+   "emocoes": "Raiva: o que ela está tentando te dizer"
+  },
+  "2027-01-13": {
+   "salvacao": "Descanso também é obediência",
+   "short_1230": "Parar é pecado?",
+   "short_1930": "Não tenho tempo para ninguém",
+   "emocoes": "A pressa que rouba sua família"
+  },
+  "2027-01-14": {
+   "salvacao": "Deus não desiste de quem tropeça",
+   "short_1230": "Caí de novo",
+   "short_1930": "Se não gostarem de mim?",
+   "emocoes": "Vício em aprovação: viver pelo aplauso"
+  },
+  "2027-01-15": {
+   "salvacao": "O coração generoso numa cultura de escassez",
+   "short_1230": "E se faltar para mim?",
+   "short_1930": "Meu tempo já passou?",
+   "emocoes": "Medo de envelhecer e ficar para trás"
+  },
+  "2027-01-16": {
+   "salvacao": "Oração em família sem encenação",
+   "short_1230": "Em casa a gente não ora",
+   "short_1930": "Quero ter razão ou ter paz?",
+   "emocoes": "Conflitos em casa: vencer ou reconciliar?"
+  },
+  "2027-01-17": {
+   "salvacao": "A cruz e o seu pior dia",
+   "short_1230": "Hoje eu não aguento",
+   "short_1930": "Orar não está resolvendo",
+   "emocoes": "Tristeza que não passa: fé e saúde emocional"
+  },
+  "2027-01-18": {
+   "salvacao": "Seguir a Cristo na era da distração",
+   "short_1230": "Meu celular me discipula",
+   "short_1930": "O outro é mais usado por Deus",
+   "emocoes": "Comparação no ministério e na igreja"
+  },
+  "2027-01-19": {
+   "salvacao": "Humildade: força que não precisa aparecer",
+   "short_1230": "Preciso ser reconhecido?",
+   "short_1930": "Minha fé nunca é suficiente",
+   "emocoes": "Perfeccionismo espiritual: nunca oro o bastante"
+  },
+  "2027-01-20": {
+   "salvacao": "Esperança quando o diagnóstico assusta",
+   "short_1230": "E se for grave?",
+   "short_1930": "Quem cuida de mim?",
+   "emocoes": "Cuidar de quem cuida: o peso invisível"
+  },
+  "2027-01-21": {
+   "salvacao": "Recomeçar aos 30 dias: o que Deus já mudou em você",
+   "short_1230": "Olha o quanto eu mudei",
+   "short_1930": "Posso agradecer e chorar?",
+   "emocoes": "Gratidão sem negar a dor"
+  }
+ }
+}

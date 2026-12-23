@@ -469,9 +469,16 @@ def prompt_humanizar(rascunho):
 def gerar_mensagem(ja_usados):
     chave = _chave_gemini()
     grupo, temas = grupo_do_turno()
-    tema = tema_do_rodizio(temas)
+    serie = "salvacao" if temas is TEMAS_SALVACAO else "emocoes"
+    planejado = None
+    try:
+        import planejamento   # calendário editorial (estrategia/calendario.json); falhou? segue o rodízio
+        planejado = planejamento.tema_planejado(serie)
+    except Exception:
+        pass
+    tema = planejado or tema_do_rodizio(temas)
     foco = FOCO_SALVACAO if temas is TEMAS_SALVACAO else ""
-    log(f"Série: {grupo}. Tema do rodízio: {tema}")
+    log(f"Série: {grupo}. Tema {'do calendário editorial' if planejado else 'do rodízio'}: {tema}")
     ultimo = None
     for modelo in modelos_de_texto(chave):
         for tentativa in (1, 2):

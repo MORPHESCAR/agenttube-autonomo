@@ -165,6 +165,29 @@ def conferir_trava_de_duplicacao():
               "Uma segunda execução ou um disparo duplo do agendador publicaria outro Short e outro vídeo.")
 
 
+def conferir_regras_inegociaveis():
+    agente = texto(BASE / "agente_autonomo.py")
+    faltando = [n for n in ("inicio.mp4", "final.mp4") if not (BASE / n).exists() or n not in agente]
+    if faltando:
+        achar("crítico", "Tela inicial ou final do canal ausente ou sem uso",
+              "Regra do canal: o logo abre e a tela de inscrição fecha todos os vídeos. Problema com: " + ", ".join(faltando))
+
+
+def conferir_calendario():
+    cal = BASE / "estrategia" / "calendario.json"
+    if not cal.exists():
+        return
+    try:
+        import sys
+        sys.path.insert(0, str(BASE / "estrategia"))
+        import validar
+        erros = validar.validar(cal)
+    except Exception as e:
+        erros = [f"validador falhou: {e}"]
+    if erros:
+        achar("alto", "Calendário editorial inválido", "O agente ignora o calendário e volta ao rodízio de temas. " + "; ".join(erros[:5]))
+
+
 def conferir_saude_das_execucoes():
     token, repo = os.getenv("GITHUB_TOKEN"), os.getenv("GITHUB_REPOSITORY")
     if not token or not repo:
@@ -249,7 +272,7 @@ def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--saida")
     a = ap.parse_args()
-    for verificacao in (conferir_segredos, conferir_trava_de_duplicacao, conferir_validacao_do_diretor, conferir_modelo_de_ia,
+    for verificacao in (conferir_segredos, conferir_trava_de_duplicacao, conferir_regras_inegociaveis, conferir_calendario, conferir_validacao_do_diretor, conferir_modelo_de_ia,
                         conferir_permissoes, conferir_versoes, conferir_saude_das_execucoes, conferir_higiene):
         try:
             verificacao()
