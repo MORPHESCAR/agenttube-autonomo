@@ -485,6 +485,15 @@ def montar_reel(m, pasta, origem_video, override):
     return ["reel.mp4"], legenda_de(m, override)
 
 
+def revisao_editorial(textos):
+    try:
+        from revisor_editorial import revisar
+        return revisar(textos)
+    except Exception as e:      # o revisor nunca derruba a publicação por defeito próprio
+        log(f"Revisor editorial indisponível ({str(e)[:80]}); seguindo com as travas de saúde do validador.")
+        return []
+
+
 def montar(insumos, ensaio_serie=None, ensaio_real=False):
     """Monta o que falta e devolve a lista de itens novos. Com ensaio_serie, usa o roteiro do dia, não grava registro.
     Com ensaio_real, usa o episódio real gerado em 'insumos' (Short e cenas), faz os três formatos e não grava registro."""
@@ -537,6 +546,14 @@ def montar(insumos, ensaio_serie=None, ensaio_real=False):
             item = {"chave": chave, "data": data, "tipo": tipo, "titulo": m["titulo"], "estado": "falhou",
                     "motivo": str(e)[:200], "criado": agora().isoformat()}
             log(f"{chave}: não foi possível montar ({e})")
+            novos.append(item)
+            continue
+        problemas = revisao_editorial([m["titulo"], *m["paragrafos"], legenda])
+        if problemas:
+            shutil.rmtree(pasta, ignore_errors=True)
+            item = {"chave": chave, "data": data, "tipo": tipo, "titulo": m["titulo"], "estado": "barrado",
+                    "motivo": "revisão editorial: " + "; ".join(problemas)[:200], "criado": agora().isoformat()}
+            log(f"{chave}: barrado pela revisão editorial ({item['motivo']})")
             novos.append(item)
             continue
         item = {"chave": chave, "data": data, "tipo": tipo, "titulo": m["titulo"], "serie": m["serie"], "estado": "montado",

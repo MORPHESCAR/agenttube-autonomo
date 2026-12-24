@@ -140,6 +140,19 @@ def main():
         L.append(f"- Não consegui ler o registro do Instagram ({type(e).__name__}).")
 
     # 5) pendências
+    L += ["", "### Agentes de apoio"]
+    try:
+        runs_a = api("actions/runs?per_page=100")["workflow_runs"]
+        for nome, funcao in (("Vigia de publicação", "confere se o vídeo das 10h e das 22h foi disparado"),
+                             ("Auditor do repositório", "confere logo, tela final, trava e calendário"),
+                             ("Diretor de Alcance", "lê o alcance e ajusta o rodízio de temas")):
+            do = [x for x in runs_a if x["name"].startswith(nome)]
+            L.append(f"- {nome} ({funcao}): " + (f"última execução {dia_hora(do[0]['created_at'])}, {do[0]['conclusion'] or do[0]['status']}." if do else "ainda sem execução."))
+        L.append("- Revisor editorial (regras de saúde, denominação, pedido de dinheiro): roda antes de montar cada item do Instagram; "
+                 "itens barrados aparecem na seção do Instagram.")
+    except Exception as e:
+        L.append(f"- Não consegui listar os agentes ({str(e)[:80]}).")
+
     L += ["", "### Mesa Muse–Claude"]
     try:
         achadas = [i for i in api("issues?state=open&per_page=50") if i["title"].startswith("Mesa Muse")

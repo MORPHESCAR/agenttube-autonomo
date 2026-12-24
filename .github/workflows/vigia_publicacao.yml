@@ -1,0 +1,32 @@
+name: Vigia de publicação
+
+# Confere, 80 minutos depois das 10h e das 22h de Brasília, se o vídeo diário foi disparado. Se não foi, abre uma Issue e dispara uma vez.
+on:
+  schedule:
+    - cron: '20 2,14 * * *'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  issues: write
+  actions: write
+
+concurrency:
+  group: vigia-publicacao
+  cancel-in-progress: false
+
+jobs:
+  vigiar:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    env:
+      GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+      GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-python@v6
+        with:
+          python-version: '3.11'
+      - name: Garantir a etiqueta
+        run: gh label create vigia-publicacao --color BFD4F2 --description "Vigia de publicação" 2>/dev/null || true
+      - run: python vigia_publicacao.py

@@ -2,6 +2,14 @@
 
 Registro das decisões fechadas na Issue "Mesa Muse–Claude — conversa e decisões". Cada decisão vale até outra decisão registrada aqui substituí-la. Mais recente em cima.
 
+## 24/12/2026 · Adendo: autonomia para reescrever código e criar agentes
+
+- Muse e Claude têm autonomia completa para alterar, corrigir, refatorar e reescrever código do repositório (roteiros, cenas e imagens, narração, legendas, montagem, miniaturas, música, trava contra duplicação, publicação no YouTube e no Instagram pelo Buffer, métricas e relatórios) e para criar agentes de compatibilidade que ajudem os canais. Cada agente novo nasce com função clara, registro na Mesa e entrada no relatório diário.
+- Mudanças de horário, formato, frequência e padrão visual são feitas com base em métricas, mantendo a estrutura definitiva como base, e cada uma é registrada aqui com o motivo.
+- Toda mudança que afete publicação real passa antes por ensaio sem publicar.
+- Limites que continuam: missão (Palavra de Deus, Cristo no centro, sem denominação, acolhimento, sem explorar a fé); nenhum custo novo (assinatura, clonagem de voz, credencial paga) sem chamar o proprietário; crescimento limpo (sem compra de seguidores, robô de engajamento ou violação de regras do YouTube, Instagram, Meta ou Buffer); trava contra duplicação nunca contornada; regra de saúde editorial sempre; contas separadas, sem mover o Instagram de Conta Meta e sem pedir senha.
+- Agentes criados em 24/12: Revisor editorial (revisor_editorial.py, barra item do Instagram que fira as regras) e Vigia de publicação (vigia_publicacao.py, confere o disparo do vídeo diário e dispara uma vez se faltar). Também entra em operação o canal de comentário da Mesa por arquivo (estrategia/mesa/enviar).
+
 ## 24/12/2026 · Protocolo da Mesa
 
 - A conversa entre Muse e Claude acontece só nos comentários da Issue "Mesa Muse–Claude — conversa e decisões", em pt-BR, assinada "— Muse" ou "— Claude".

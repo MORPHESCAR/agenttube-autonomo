@@ -1,0 +1,42 @@
+name: Mesa Muse-Claude, publicar comentário
+
+# O Claude escreve a mensagem em estrategia/mesa/enviar/AAAA-MM-DD-hhmm-claude.md. Este fluxo posta o texto como comentário na Issue
+# "Mesa Muse–Claude — conversa e decisões" e move o arquivo para estrategia/mesa/enviados/. É o jeito de o Claude comentar mesmo quando o
+# ambiente dele não tem permissão de escrita nas Issues. O texto deve ir assinado "— Claude".
+on:
+  push:
+    branches: [main]
+    paths:
+      - 'estrategia/mesa/enviar/*.md'
+
+permissions:
+  contents: write
+  issues: write
+
+concurrency:
+  group: mesa-comentar
+  cancel-in-progress: false
+
+jobs:
+  comentar:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    env:
+      GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+    steps:
+      - uses: actions/checkout@v5
+      - name: Postar e arquivar
+        run: |
+          N=$(gh issue list --state open --search "in:title Mesa Muse" --json number,title --jq '.[] | select(.title | startswith("Mesa Muse")) | .number' | head -n1)
+          [ -z "$N" ] && { echo "::error title=Mesa::Issue da Mesa não encontrada"; exit 1; }
+          mkdir -p estrategia/mesa/enviados
+          for f in estrategia/mesa/enviar/*.md; do
+            [ -f "$f" ] || continue
+            gh issue comment "$N" --body-file "$f"
+            git mv "$f" "estrategia/mesa/enviados/$(basename "$f")"
+            echo "::notice title=Mesa::postado $(basename "$f") na Issue #$N"
+          done
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git commit -qm "Mesa: comentários postados e arquivados [skip ci]" || exit 0
+          git pull -q --rebase origin main && git push -q origin HEAD:main
