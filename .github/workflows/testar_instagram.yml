@@ -59,3 +59,4 @@ jobs:
           BUFFER_API_KEY: ${{ secrets.BUFFER_API_KEY }}
         run: python instagram.py rascunhos
 # conferência 01:45
+# conferência 01:50
