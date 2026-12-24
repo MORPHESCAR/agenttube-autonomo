@@ -27,7 +27,7 @@ jobs:
           python-version: '3.11'
       - run: |
           sudo apt-get update -qq && sudo apt-get install -y -qq ffmpeg fonts-dejavu-core
-          pip install -q pillow edge-tts gTTS google-api-python-client google-auth-oauthlib azure-cognitiveservices-speech==1.53.1
+          pip install -q pillow "opencv-python-headless==4.10.0.84" "numpy<2.3" edge-tts gTTS google-api-python-client google-auth-oauthlib azure-cognitiveservices-speech==1.53.1
       - name: Gerar um episódio real de ensaio (mesmo pipeline dos Shorts, sem YouTube)
         env:
           SERIE: emocoes

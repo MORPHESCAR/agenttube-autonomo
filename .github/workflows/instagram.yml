@@ -37,7 +37,7 @@ jobs:
       - name: Instalar FFmpeg, fontes e Pillow
         run: |
           sudo apt-get update -qq && sudo apt-get install -y -qq ffmpeg fonts-dejavu-core
-          pip install -q pillow
+          pip install -q pillow "opencv-python-headless==4.10.0.84" "numpy<2.3"
 
       - name: Pegar os insumos da execução do YouTube
         if: github.event_name == 'workflow_run' && github.event.workflow_run.conclusion != 'cancelled'

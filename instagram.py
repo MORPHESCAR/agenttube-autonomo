@@ -189,19 +189,40 @@ def _cobrir(im, tamanho):
 
 
 def extrair_cenas(pasta):
-    """Tira um quadro de cada clipe de fundo do Short (as mesmas pessoas e cenas reais do vídeo). Sem custo."""
+    """Tira quadros de cada clipe de fundo do Short (as mesmas pessoas e cenas reais do vídeo). Sem custo."""
     pasta = Path(pasta)
     n = 0
     for i, clipe in enumerate(sorted(pasta.glob("short_clipe*.mp4"))):
-        destino = pasta / f"cena_clipe{i:03}.png"
         try:
             dur = duracao_e_codecs(clipe)[0]
-            subprocess.run(["ffmpeg", "-y", "-loglevel", "error", "-ss", f"{min(1.2, dur / 3):.2f}", "-i", str(clipe),
-                            "-frames:v", "1", str(destino)], check=True)
-            n += 1
         except Exception as e:
-            log(f"  -> quadro de {clipe.name} indisponível ({str(e)[:80]})")
+            log(f"  -> {clipe.name} ilegível ({str(e)[:80]})")
+            continue
+        for k, frac in enumerate((0.15, 0.45, 0.75)):
+            destino = pasta / f"cena_clipe{i:03}_{k}.png"
+            try:
+                subprocess.run(["ffmpeg", "-y", "-loglevel", "error", "-ss", f"{dur * frac:.2f}", "-i", str(clipe),
+                                "-frames:v", "1", str(destino)], check=True)
+                n += 1
+            except Exception as e:
+                log(f"  -> quadro de {clipe.name} indisponível ({str(e)[:80]})")
     log(f"Quadros de clipes reais extraídos: {n}")
+
+
+def _com_pessoas(caminho):
+    """Quantos rostos aparecem no quadro (0 se o detector não estiver disponível). Pessoas primeiro nas imagens."""
+    try:
+        import cv2
+        det = _com_pessoas.det = getattr(_com_pessoas, "det", None) or cv2.CascadeClassifier(
+            cv2.data.haarcascades + "haarcascade_frontalface_default.xml")
+        img = cv2.imread(str(caminho), cv2.IMREAD_GRAYSCALE)
+        if img is None:
+            return 0
+        escala = 640 / max(img.shape)
+        img = cv2.resize(img, None, fx=escala, fy=escala)
+        return len(det.detectMultiScale(img, scaleFactor=1.15, minNeighbors=5, minSize=(40, 40)))
+    except Exception:
+        return 0
 
 
 def carregar_cenas(pasta):
@@ -218,7 +239,10 @@ def carregar_cenas(pasta):
         if chave not in vistos:
             vistos.add(chave)
             CENAS.append(p)
-    log(f"Cenas reais disponíveis para as imagens do Instagram: {len(CENAS)}")
+    # imagens de arte já geradas para o Short têm prioridade; depois quadros com pessoas; depois o resto
+    CENAS.sort(key=lambda p: (0 if "short_cena" in p.name or p.name.startswith("cena0") else 1, -min(_com_pessoas(p), 2)))
+    com = sum(1 for p in CENAS if _com_pessoas(p))
+    log(f"Cenas reais disponíveis para as imagens do Instagram: {len(CENAS)} ({com} com pessoas)")
 
 
 def imagem_de_fundo(tamanho, indice, buscar_arte=True):
