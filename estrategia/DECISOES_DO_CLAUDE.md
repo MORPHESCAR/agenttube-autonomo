@@ -46,3 +46,15 @@ Como funciona na prática:
 6. **Trava contra duplicação.** Passou a reconhecer o Short pelo `#Shorts` no título (ou duração até 45 segundos), porque um episódio do Muse na horizontal pode ter pouco mais de um minuto e continua sendo vídeo completo.
 7. **Mescla.** A cada 15 minutos o repositório avalia os PRs abertos de ramos `muse/...`. Se só trazem calendário, roteiros ou notas válidos, são mesclados sozinhos. Do contrário recebem o rótulo `revisar-claude` e um comentário com o motivo, e o Claude revisa.
 8. **Relatório.** Diário, às 23h30 de Brasília, em Issue.
+
+## Instagram @mentesinspiradoras72026 (decisão de 23/12/2026)
+
+Publicação definitiva, espelhando o canal, até o proprietário pedir para parar. Nada de seguidores comprados, robô de curtidas ou comentários, nem resposta a mensagens privadas.
+
+- **Conteúdo.** Carrossel por volta das 10h (série Salvação e seguir a Cristo), Reel por volta das 22h (Fé e emoções) e 1 story por dia com a pergunta de acolhimento. Tudo sai da mesma mensagem do vídeo do dia (roteiro do Muse; Gemini só de reserva). O Reel é o próprio Short do dia, com voz e legendas já queimadas no vídeo. Os slides têm o título na capa, os parágrafos em pedaços curtos e a pergunta no fim; a legenda leva o título, o gancho, a pergunta, a chamada para o vídeo completo no YouTube, o aviso de que não substitui psicólogo ou médico e as hashtags.
+- **Texto do Muse para o Instagram.** Opcional: `estrategia/instagram/AAAA-MM-DD-10h.md` (carrossel), `-22h.md` (Reel) ou `-story.md`, com `Legenda:` e, no carrossel, `Slides:` (um texto por parágrafo, até 9). Passa pelas mesmas regras editoriais e é mesclado sozinho, como os roteiros. Sem esse arquivo, vale o texto da mensagem.
+- **Como roda.** O fluxo "Instagram" começa depois de cada execução do YouTube (10h e 22h de Brasília) e a cada 3 horas para publicar o que ficou montado. A mídia fica no ramo `midia-instagram`, servida pelo jsDelivr fixado no commit (o endereço direto do GitHub entrega .mp4 com tipo errado).
+- **Trava contra duplicação, sem opção de forçar.** Antes de publicar, o fluxo consulta a conta: não publica carrossel ou Reel se já houver um do mesmo tipo nas últimas 6 horas ou com o mesmo título, nem um segundo story no mesmo dia. Se não conseguir consultar a conta, não publica e tenta de novo depois. Só publica se o token for da conta @mentesinspiradoras72026.
+- **Sem token.** Tudo é montado e guardado. Quando o segredo `IG_ACCESS_TOKEN` for cadastrado, o que ainda estiver dentro de 36 horas é publicado sozinho. Passo a passo para o proprietário em `instagram/PASSO_UNICO.md`.
+- **Registro e relatório.** `instagram/registro.json` guarda o estado de cada item (montado, publicado, barrado, falhou, vencido). O relatório diário traz publicado, aguardando, bloqueios, aviso de renovação do token (a partir do dia 50) e o plano do dia seguinte.
+- **Custo.** Nenhum novo: reaproveita o Short, as imagens do Cloudflare e os fluxos do GitHub já em uso.
