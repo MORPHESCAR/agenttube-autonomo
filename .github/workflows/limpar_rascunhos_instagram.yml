@@ -1,0 +1,25 @@
+name: Limpar rascunhos antigos do Buffer
+
+# Roda só quando este arquivo muda (depois que o padrão novo for aprovado). Apaga no Buffer os rascunhos do ensaio antigo
+# ("ENSAIO sem publicar") e nada mais: posts agendados ou publicados nunca são tocados.
+on:
+  push:
+    paths:
+      - '.github/workflows/limpar_rascunhos_instagram.yml'
+
+permissions:
+  contents: read
+
+jobs:
+  limpar:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-python@v6
+        with:
+          python-version: '3.11'
+      - run: pip install -q pillow
+      - env:
+          BUFFER_API_KEY: ${{ secrets.BUFFER_API_KEY }}
+        run: python instagram.py limpar_rascunhos
