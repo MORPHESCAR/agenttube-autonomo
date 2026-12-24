@@ -27,6 +27,10 @@ def hora(iso):
     return datetime.fromisoformat(iso.replace("Z", "+00:00")).astimezone(BRASILIA).strftime("%H:%M")
 
 
+def hora_dia(iso):
+    return datetime.fromisoformat(iso.replace("Z", "+00:00")).astimezone(BRASILIA).date()
+
+
 def dia_hora(iso):
     return datetime.fromisoformat(iso.replace("Z", "+00:00")).astimezone(BRASILIA).strftime("%d/%m %H:%M")
 
@@ -136,6 +140,23 @@ def main():
         L.append(f"- Não consegui ler o registro do Instagram ({type(e).__name__}).")
 
     # 5) pendências
+    L += ["", "### Mesa Muse–Claude"]
+    try:
+        achadas = [i for i in api("issues?state=open&per_page=50") if i["title"].startswith("Mesa Muse")
+                   and "pull_request" not in i]
+        if not achadas:
+            L.append("- A Issue da Mesa ainda não existe.")
+        else:
+            mesa = achadas[0]
+            cs = api(f"issues/{mesa['number']}/comments?per_page=100")
+            hoje_cs = [c for c in cs if hora_dia(c["created_at"]) == hoje]
+            ultimo = cs[-1]["body"].strip().splitlines()[-1] if cs else ""
+            pendente = bool(cs) and "— Claude" not in ultimo
+            L.append(f"- Issue #{mesa['number']}: {len(cs)} comentário(s) no total, {len(hoje_cs)} hoje.")
+            L.append("- Resposta pendente do Claude: " + ("sim, a última mensagem é do Muse." if pendente else "não."))
+    except Exception as e:
+        L.append(f"- Não consegui ler a Mesa ({str(e)[:80]}).")
+
     L += ["", "### O que precisa de você"]
     try:
         pend = []
