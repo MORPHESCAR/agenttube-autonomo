@@ -43,9 +43,10 @@ jobs:
         run: |
           python instagram.py hospedar
           sleep 20
+          sha=$(cat instagram_saida/_sha.txt)
           for u in 2026-12-24-carrossel/slide01.jpg 2026-12-24-story/story.jpg 2026-12-24-reel/reel.mp4; do
-            r=$(curl -sIL "https://raw.githubusercontent.com/${GITHUB_REPOSITORY}/midia-instagram/$u" | tr -d '\r' | grep -iE '^(HTTP|content-type|content-length)' | tr '\n' ' ')
-            echo "::notice title=URL $u::$r"
+            r=$(curl -sIL "https://cdn.jsdelivr.net/gh/${GITHUB_REPOSITORY}@${sha}/$u" | tr -d '\r' | grep -iE '^(HTTP|content-type|content-length)' | tr '\n' ' ')
+            echo "::notice title=jsDelivr $u::$r"
           done
       - name: Conferir o token (somente leitura)
         env:

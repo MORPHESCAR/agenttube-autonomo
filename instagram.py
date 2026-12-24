@@ -433,6 +433,10 @@ def duplicado(item, midias, historias, reg):
 
 
 def url_publica(item, arquivo):
+    """O raw.githubusercontent.com entrega .mp4 como application/octet-stream; o jsDelivr entrega com o tipo certo
+    e fixado no commit que contém a mídia (imutável, sem cache velho)."""
+    if item.get("url_base"):
+        return f"{item['url_base']}/{arquivo}"
     return f"https://raw.githubusercontent.com/{REPO}/{RAMO_MIDIA}/{item['chave']}/{arquivo}"
 
 
@@ -542,7 +546,14 @@ def hospedar():
     if git("status", "--porcelain").stdout.strip():
         git("commit", "-q", "-m", "Midia do Instagram [skip ci]")
         git("push", "-q", "--force", "origin", f"limpo:{RAMO_MIDIA}")
-        log("Mídia hospedada no ramo " + RAMO_MIDIA)
+        sha = git("rev-parse", "HEAD").stdout.strip()
+        log("Mídia hospedada no ramo " + RAMO_MIDIA + f" ({sha[:7]})")
+        SAIDA.mkdir(exist_ok=True)
+        (SAIDA / "_sha.txt").write_text(sha, encoding="utf-8")
+        for item in reg["itens"]:
+            if item["estado"] == "montado":
+                item["url_base"] = f"https://cdn.jsdelivr.net/gh/{REPO}@{sha}/{item['chave']}"
+        salvar_registro(reg)
     shutil.rmtree(pasta, ignore_errors=True)
 
 
