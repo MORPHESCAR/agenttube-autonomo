@@ -73,6 +73,22 @@ def main():
             motivos.append(f"`{nome}` não está na lista de arquivos de dados permitidos (calendário, roteiros e notas)")
     if linhas > MAX_LINHAS:
         motivos.append(f"o PR mexe em {linhas} linhas (o limite automático é {MAX_LINHAS})")
+    if not motivos:
+        for f in arquivos:
+            nome = f["filename"]
+            if nome == "estrategia/calendario.json":
+                continue
+            code, saida = gh("api", f"repos/{REPO}/contents/{nome}?ref={SHA}", "--jq", ".content")
+            if code != 0:
+                motivos.append(f"não consegui ler `{nome}`")
+                continue
+            tmp = Path(tempfile.mkdtemp()) / Path(nome).name
+            tmp.write_bytes(base64.b64decode(saida))
+            if nome.startswith("estrategia/roteiros/"):
+                _, erros = validar.validar_roteiro(tmp, Path(nome).name)
+            else:
+                erros = validar.validar_nota(tmp)
+            motivos += [f"`{nome}`: {e}" for e in erros[:6]]
     if any(f["filename"] == "estrategia/calendario.json" for f in arquivos) and not motivos:
         code, saida = gh("api", f"repos/{REPO}/contents/estrategia/calendario.json?ref={SHA}", "--jq", ".content")
         if code != 0:

@@ -20,6 +20,91 @@ PROIBIDOS = re.compile(
 LIVRE = re.compile(r"^[\wÀ-ÿ ,.:;?!'’\"“”()\-–/%]+$")
 
 
+SERIES = {"10h": "Salvação e seguir a Cristo", "22h": "Fé e emoções"}
+NOME_ROTEIRO = re.compile(r"^(\d{4}-\d{2}-\d{2})-(10h|22h)\.md$")
+PERIGOSO = re.compile(r"(<|>|\{|\}|`|https?:|www\.|\$\()", re.I)
+ROTULO_PERGUNTA = re.compile(r"^pergunta para os coment[aá]rios:\s*", re.I)
+
+
+def ler_roteiro(texto):
+    """Lê o roteiro do Muse (markdown simples). Devolve (dados, erros).
+
+    Formato: linha '# ...' opcional, linhas 'Título:', 'Série:', 'Voz:' e, depois de uma linha em branco,
+    os parágrafos que serão falados palavra por palavra. O último pode começar com 'Pergunta para os comentários:'.
+    """
+    erros, cab, blocos = [], {}, []
+    atual = []
+    corpo = False
+    for linha in texto.replace("\r", "").split("\n"):
+        if not corpo:
+            if linha.startswith("#") or not linha.strip():
+                if not linha.strip() and cab:
+                    corpo = True
+                continue
+            m = re.match(r"^(T[ií]tulo|S[eé]rie|Voz):\s*(.+)$", linha.strip(), re.I)
+            if not m:
+                corpo = True
+            else:
+                cab[m.group(1).lower().replace("í", "i").replace("é", "e")] = m.group(2).strip()
+                continue
+        if linha.strip():
+            atual.append(linha.strip())
+        elif atual:
+            blocos.append(" ".join(atual))
+            atual = []
+    if atual:
+        blocos.append(" ".join(atual))
+    if not cab.get("titulo"):
+        erros.append("falta a linha 'Título:'")
+    if not cab.get("serie"):
+        erros.append("falta a linha 'Série:'")
+    if blocos:
+        if ROTULO_PERGUNTA.match(blocos[-1]):
+            resto = ROTULO_PERGUNTA.sub("", blocos[-1])
+            blocos[-1] = resto[:1].upper() + resto[1:]
+    return {"titulo": cab.get("titulo", ""), "serie": cab.get("serie", ""), "paragrafos": blocos}, erros
+
+
+def validar_roteiro(caminho, nome=None):
+    """Confere um roteiro: nome do arquivo, série coerente com o horário, tamanho e conteúdo permitido."""
+    nome = nome or Path(caminho).name
+    try:
+        texto = Path(caminho).read_text(encoding="utf-8")
+    except Exception as e:
+        return None, [f"não consegui ler o arquivo: {e}"]
+    achou = NOME_ROTEIRO.match(nome)
+    if not achou:
+        return None, [f"{nome}: o nome precisa ser AAAA-MM-DD-10h.md ou AAAA-MM-DD-22h.md"]
+    try:
+        date.fromisoformat(achou.group(1))
+    except ValueError:
+        return None, [f"{nome}: data inválida"]
+    dados, erros = ler_roteiro(texto)
+    if dados["serie"] and dados["serie"] != SERIES[achou.group(2)]:
+        erros.append(f"{nome}: a série '{dados['serie']}' não bate com o horário {achou.group(2)}")
+    if len(dados["titulo"]) > 95:
+        erros.append("título passa de 95 caracteres")
+    palavras = sum(len(p.split()) for p in dados["paragrafos"])
+    if len(dados["paragrafos"]) < 3 or not 60 <= palavras <= 800:
+        erros.append(f"o roteiro precisa de 3 ou mais parágrafos e de 60 a 800 palavras (tem {len(dados['paragrafos'])} e {palavras})")
+    if PERIGOSO.search(texto):
+        erros.append("o roteiro tem link, código ou símbolo não permitido")
+    if PROIBIDOS.search(texto):
+        erros.append("conteúdo fora das regras editoriais (saúde e tratamento)")
+    dados["data"], dados["horario"] = achou.group(1), achou.group(2)
+    return dados, erros
+
+
+def validar_nota(caminho):
+    texto = Path(caminho).read_text(encoding="utf-8")
+    erros = []
+    if PERIGOSO.search(texto):
+        erros.append("a nota tem link, código ou símbolo não permitido")
+    if PROIBIDOS.search(texto):
+        erros.append("conteúdo fora das regras editoriais (saúde e tratamento)")
+    return erros
+
+
 def validar(caminho=PASTA / "calendario.json"):
     erros = []
     try:
@@ -53,6 +138,12 @@ def validar(caminho=PASTA / "calendario.json"):
 
 
 if __name__ == "__main__":
+    if len(sys.argv) > 2 and sys.argv[1] == "roteiro":
+        _, problemas = validar_roteiro(sys.argv[2])
+        for p in problemas:
+            print("ERRO:", p)
+        print("roteiro válido" if not problemas else f"{len(problemas)} problema(s)")
+        sys.exit(1 if problemas else 0)
     problemas = validar()
     for p in problemas:
         print("ERRO:", p)

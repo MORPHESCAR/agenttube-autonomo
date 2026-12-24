@@ -1,0 +1,67 @@
+name: Testar roteiro do Muse (sem publicar)
+
+# Ensaio do piloto de Natal: gera o vídeo completo e o Short com o roteiro do Muse e a voz Antonio, sem YouTube.
+# Resultado em anotações (::notice::), legíveis na página da execução. Nada é publicado.
+on:
+  workflow_dispatch:
+  push:
+    paths:
+      - '.github/workflows/testar_roteiro_muse.yml'
+
+permissions:
+  contents: read
+
+jobs:
+  testar:
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    strategy:
+      fail-fast: false
+      matrix:
+        serie: [salvacao, emocoes]
+    steps:
+      - uses: actions/checkout@v5
+      - name: Trazer os roteiros do PR 21 (ainda não mesclado)
+        run: |
+          if [ ! -d estrategia/roteiros ]; then
+            git fetch -q origin pull/21/head
+            git checkout FETCH_HEAD -- estrategia/roteiros
+          fi
+          ls estrategia/roteiros
+      - uses: actions/setup-python@v6
+        with:
+          python-version: '3.11'
+      - name: Instalar FFmpeg e bibliotecas
+        run: |
+          sudo apt-get update && sudo apt-get install -y ffmpeg fonts-dejavu-core
+          pip install edge-tts gTTS pillow google-api-python-client google-auth-oauthlib azure-cognitiveservices-speech==1.53.1
+      - name: Gerar o episódio de teste
+        env:
+          SERIE: ${{ matrix.serie }}
+          DATA_EDITORIAL: '2026-12-24'
+          GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
+          PIXABAY_API_KEY: ${{ secrets.PIXABAY_API_KEY }}
+          AZURE_SPEECH_KEY: ${{ secrets.AZURE_SPEECH_KEY }}
+          AZURE_SPEECH_REGION: ${{ secrets.AZURE_SPEECH_REGION }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+        run: python agente_autonomo.py --teste 2>&1 | tee teste.log
+      - name: Resumo do ensaio
+        if: always()
+        run: |
+          echo "::notice title=Serie::${{ matrix.serie }}"
+          echo "::notice title=Roteiro::$(grep -m1 'Roteiro do Muse' teste.log || echo 'roteiro NAO usado')"
+          echo "::notice title=Voz Azure indisponivel::$(grep -c 'indisponível' teste.log) ocorrencias"
+          echo "::notice title=Legendas sincronizadas::$(grep -c 'legenda sincronizada indisponível' teste.log) falhas"
+          echo "::notice title=Avisos::$(grep -c '::warning' teste.log) avisos"
+          for f in saida/completo.mp4 saida/short.mp4; do
+            if [ -f "$f" ]; then
+              d=$(ffprobe -v error -show_entries format=duration -of csv=p=0 "$f")
+              r=$(ffprobe -v error -select_streams v -show_entries stream=width,height -of csv=p=0 "$f")
+              a=$(ffprobe -v error -select_streams a -show_entries stream=codec_name -of csv=p=0 "$f")
+              echo "::notice title=$f::duracao ${d}s, ${r}, audio ${a}"
+            else
+              echo "::error title=$f::nao foi gerado"
+            fi
+          done
+          echo "::notice title=Ultimas linhas::$(tail -n 4 teste.log | tr '\n' ' ' | cut -c1-400)"

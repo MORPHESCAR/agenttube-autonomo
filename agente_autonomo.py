@@ -50,6 +50,12 @@ SAIDA = BASE / "saida"
 VOZ = "pt-BR-DonatoNeural"
 VOZ_AZURE_VELOCIDADE = os.getenv("VOZ_AZURE_VELOCIDADE", "-8%")
 VOZ_AZURE_TOM = os.getenv("VOZ_AZURE_TOM", "-6%")
+VOZ_MUSE = os.getenv("VOZ_MUSE", "pt-BR-AntonioNeural")            # episódios escritos pelo Muse (voz do Azure já contratado)
+VOZ_MUSE_VELOCIDADE = os.getenv("VOZ_MUSE_VELOCIDADE", "-8%")
+VOZ_MUSE_TOM = os.getenv("VOZ_MUSE_TOM", "-4%")
+BUSCAS_MUSE = [   # imagens quentes e humanas, luz natural, clima de casa (perfil do Muse); o roteiro não traz termos de busca
+    "family dinner table warm", "hands praying quiet", "candle light window home", "person thinking window light",
+    "family hug home", "walking sunrise path", "warm kitchen morning", "friends talking coffee"]
 VOZ_EDGE_RESERVA = ("pt-BR-AntonioNeural", "pt-BR-ThalitaMultilingualNeural", "pt-BR-FranciscaNeural")
 # Locução reserva (edge-tts). Para o estilo "rádio" no Edge use VOZ_VELOCIDADE=-14%, VOZ_TOM=-6Hz, VOZ_TRATAR=1.
 VOZ_VELOCIDADE = os.getenv("VOZ_VELOCIDADE", "-5%")
@@ -215,6 +221,12 @@ def _segundos(duracao_iso):
     return h * 3600 + mi * 60 + se
 
 
+def eh_short(titulo, duracao_iso):
+    """Short = título com #Shorts (o agente sempre o coloca) ou vídeo bem curto. Um episódio do Muse na horizontal
+    pode ter pouco mais de um minuto e, mesmo assim, é um vídeo completo."""
+    return "#shorts" in (titulo or "").lower() or _segundos(duracao_iso) <= 45
+
+
 def envios_recentes(youtube):
     """Trava contra duplicação: devolve (short, completo) com o que já foi publicado nas últimas horas.
     Cada um é None ou (id, título, descrição). Se não conseguir consultar, não bloqueia (devolve None, None)."""
@@ -233,7 +245,7 @@ def envios_recentes(youtube):
             if quando < limite:
                 continue
             achado = (v["id"], v["snippet"]["title"], v["snippet"].get("description", ""))
-            if _segundos(v["contentDetails"].get("duration")) <= 90:
+            if eh_short(v["snippet"]["title"], v["contentDetails"].get("duration")):
                 short = short or achado
             else:
                 completo = completo or achado
@@ -466,10 +478,37 @@ def prompt_humanizar(rascunho):
     )
 
 
+def mensagem_do_muse(serie):
+    """Roteiro do Muse para hoje (estrategia/roteiros/), palavra por palavra. None se não houver ou não passar na validação."""
+    try:
+        import planejamento
+        r = planejamento.roteiro_do_dia(serie)
+        if not r:
+            return None
+        m = _validar_muse(r)
+        log(f"Roteiro do Muse ({r['arquivo']}): {m['titulo']}")
+        return m
+    except Exception as e:
+        log(f"  -> roteiro do Muse não pôde ser usado ({str(e)[:140]}); o Gemini escreve hoje.")
+        return None
+
+
+def _validar_muse(r):
+    paragrafos = [_limpar(p) for p in r["paragrafos"] if _limpar(p)]
+    titulo = _limpar(r["titulo"])[:95]
+    if not titulo or len(paragrafos) < 3:
+        raise ValueError("roteiro incompleto")
+    return {"titulo": titulo, "referencia": "Mentes Inspiradoras", "paragrafos": paragrafos,
+            "buscas": list(BUSCAS_MUSE), "muse": True}
+
+
 def gerar_mensagem(ja_usados):
-    chave = _chave_gemini()
     grupo, temas = grupo_do_turno()
     serie = "salvacao" if temas is TEMAS_SALVACAO else "emocoes"
+    muse = mensagem_do_muse(serie)
+    if muse:
+        return muse
+    chave = _chave_gemini()
     planejado = None
     try:
         import planejamento   # calendário editorial (estrategia/calendario.json); falhou? segue o rodízio
@@ -599,7 +638,7 @@ def fonte(tamanho):
     raise FileNotFoundError("Fonte não encontrada (instale fonts-dejavu-core).")
 
 
-def _narrar_azure(texto, destino):
+def _narrar_azure(texto, destino, voz=None, velocidade=None, tom=None):
     """Sintetiza áudio MP3 via endpoint REST do Azure AI Speech com SSML."""
     chave = os.getenv("AZURE_SPEECH_KEY")
     regiao = os.getenv("AZURE_SPEECH_REGION")
@@ -608,8 +647,8 @@ def _narrar_azure(texto, destino):
     url = f"https://{regiao}.tts.speech.microsoft.com/cognitiveservices/v1"
     ssml = (
         "<speak version='1.0' xml:lang='pt-BR'>"
-        f"<voice xml:lang='pt-BR' name='{VOZ}'>"
-        f"<prosody rate='{VOZ_AZURE_VELOCIDADE}' pitch='{VOZ_AZURE_TOM}'>"
+        f"<voice xml:lang='pt-BR' name='{voz or VOZ}'>"
+        f"<prosody rate='{velocidade or VOZ_AZURE_VELOCIDADE}' pitch='{tom or VOZ_AZURE_TOM}'>"
         f"{saxutils.escape(texto)}"
         "</prosody></voice></speak>"
     ).encode("utf-8")
@@ -663,16 +702,19 @@ def _tratar_voz(destino):
             bruto.replace(destino)
 
 
-def narrar(texto, destino):
-    """Narra com Azure AI Speech (pt-BR-DonatoNeural); se falhar, cai para edge-tts e depois gTTS.
+def narrar(texto, destino, muse=False):
+    """Narra com Azure AI Speech (pt-BR-DonatoNeural, ou a voz do Muse nos episódios dele);
+    se falhar, cai para edge-tts e depois gTTS.
 
     Pelo Speech SDK, guarda o momento de cada palavra para a legenda sincronizada.
     """
     texto = leitura_biblica.para_a_voz(texto)  # "Lucas 18:9-14" vira "capítulo 18, versículos 9 ao 14"
+    voz_azure, vel_azure, tom_azure = (VOZ_MUSE, VOZ_MUSE_VELOCIDADE, VOZ_MUSE_TOM) if muse else (VOZ, VOZ_AZURE_VELOCIDADE, VOZ_AZURE_TOM)
+    reserva = (VOZ_MUSE,) + tuple(v for v in VOZ_EDGE_RESERVA if v != VOZ_MUSE) if muse else VOZ_EDGE_RESERVA
     legendas.TEMPOS.pop(str(destino), None)
     for tentativa in (1, 2):
         try:
-            legendas.sintetizar(texto, destino, VOZ, VOZ_AZURE_VELOCIDADE, VOZ_AZURE_TOM)
+            legendas.sintetizar(texto, destino, voz_azure, vel_azure, tom_azure)
             if _audio_ok(destino):
                 if VOZ_TRATAR:
                     _tratar_voz(destino)
@@ -684,14 +726,14 @@ def narrar(texto, destino):
             time.sleep(5)
     legendas.TEMPOS.pop(str(destino), None)
     try:
-        _narrar_azure(texto, destino)
+        _narrar_azure(texto, destino, voz_azure, vel_azure, tom_azure)
         if _audio_ok(destino):
             if VOZ_TRATAR:
                 _tratar_voz(destino)
             return
     except Exception as e:
-        log(f"  -> Azure Speech ({VOZ}) indisponível ({str(e)[:120]}); tentando edge-tts.")
-    for voz in VOZ_EDGE_RESERVA:
+        log(f"  -> Azure Speech ({voz_azure}) indisponível ({str(e)[:120]}); tentando edge-tts.")
+    for voz in reserva:
         for tentativa in (1, 2):
             try:
                 asyncio.run(_narrar_edge(texto, destino, voz))
@@ -919,7 +961,7 @@ def gerar_short(m):
     cenas, total = [], 0.0
     for i, (pi, trecho) in enumerate(trechos):
         audio = SAIDA / f"short_voz{i:03}.mp3"
-        narrar(trecho, audio)
+        narrar(trecho, audio, muse=bool(m.get("muse")))
         dur = duracao_audio(audio)
         if cenas and total + dur > DURACAO_MAX_SHORT:
             break
@@ -1041,7 +1083,7 @@ def gerar_completo(teste):
     itens = []
     for i, (pi, trecho) in enumerate(trechos):
         overlay, audio = SAIDA / f"tela{i:03}.png", SAIDA / f"voz{i:03}.mp3"
-        narrar(trecho, audio)
+        narrar(trecho, audio, muse=bool(m.get("muse")))
         criar_tela("" if legendas.tem(audio) else trecho, m["referencia"], overlay)
 
         fundo = ("imagem", fundo_png)

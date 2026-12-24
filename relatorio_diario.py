@@ -52,7 +52,7 @@ def main():
             if datetime.fromisoformat(v["snippet"]["publishedAt"].replace("Z", "+00:00")) < limite:
                 continue
             achou = True
-            tipo = "Short" if a._segundos(v["contentDetails"].get("duration")) <= 90 else "Vídeo"
+            tipo = "Short" if a.eh_short(v["snippet"]["title"], v["contentDetails"].get("duration")) else "Vídeo"
             L.append(f"- {dia_hora(v['snippet']['publishedAt'])} · {tipo}: {v['snippet']['title']} · {v['statistics'].get('viewCount', '0')} visualizações · https://youtu.be/{v['id']}")
         if not achou:
             L.append("- Nenhum envio nas últimas 24 horas.")
