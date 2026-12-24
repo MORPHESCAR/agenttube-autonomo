@@ -838,19 +838,20 @@ def ensaio_itens():
     return saida
 
 
-def limpar_rascunhos(prefixo="ENSAIO sem publicar"):
-    """Apaga no Buffer só os rascunhos do ensaio antigo (texto começando com o prefixo). Nunca toca em posts agendados."""
+def limpar_rascunhos(prefixo="ENSAIO", manter=3):
+    """Apaga no Buffer os rascunhos de ensaio (texto começando com o prefixo), menos os 'manter' mais recentes, que são os
+    do padrão aprovado. Nunca toca em posts agendados ou publicados."""
     org, canal = buffer_canal()
+    ensaios = [p for p in buffer_posts(org, canal, "draft", 40) if (p.get("text") or "").startswith(prefixo)]
     apagados = 0
-    for p in buffer_posts(org, canal, "draft", 40):
-        if (p.get("text") or "").startswith(prefixo):
-            r = gql("mutation { deletePost(input: {id: %s}) { ... on DeletePostSuccess { id } ... on MutationError { message } } }"
-                    % lit(p["id"]))["deletePost"]
-            if "id" in r:
-                apagados += 1
-            else:
-                print(f"::warning title=Rascunho::não apagou {p['id']}: {r.get('message')}", flush=True)
-    print(f"::notice title=Rascunhos antigos::{apagados} apagado(s)", flush=True)
+    for p in ensaios[manter:]:        # a lista vem da mais recente para a mais antiga
+        r = gql("mutation { deletePost(input: {id: %s}) { ... on DeletePostSuccess { id } ... on MutationError { message } } }"
+                % lit(p["id"]))["deletePost"]
+        if "id" in r:
+            apagados += 1
+        else:
+            print(f"::warning title=Rascunho::não apagou {p['id']}: {r.get('message')}", flush=True)
+    print(f"::notice title=Rascunhos antigos::{apagados} apagado(s); {min(manter, len(ensaios))} do padrão novo mantido(s)", flush=True)
 
 
 def conferir_buffer():
