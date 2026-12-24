@@ -7,7 +7,7 @@
    "tipo": "carrossel",
    "titulo": "Piloto de Natal: Deus entrou na sua casa bagunçada",
    "serie": "salvacao",
-   "estado": "agendado",
+   "estado": "enviado",
    "arquivos": [
     "slide01.jpg",
     "slide02.jpg",
@@ -28,7 +28,7 @@
    "tipo": "story",
    "titulo": "Piloto de Natal: Deus entrou na sua casa bagunçada",
    "serie": "salvacao",
-   "estado": "agendado",
+   "estado": "enviado",
    "arquivos": [
     "story.jpg"
    ],
