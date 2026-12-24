@@ -56,6 +56,12 @@ BUSCAS = ["a family sharing dinner around a warm kitchen table, seen from the si
           "a person praying quietly with bowed head in a small room, seen from the side, warm daylight",
           "a family holding hands around a table before a meal, medium distance, warm light"]
 CENAS = []                    # imagens reais das cenas dos Shorts desta rodada (preenchido em montar)
+CENAS_BOAS = []               # as que têm pessoas (ou são arte humana do Short): vão primeiro
+TAGS_HUMANAS = {"people", "man", "woman", "girl", "boy", "child", "children", "family", "mother", "father", "couple",
+                "friends", "praying", "prayer", "hug", "person", "kid", "kids", "senior", "elderly", "portrait"}
+_FOTOS = {}
+BUSCAS_FOTO = ["family dinner table", "woman praying", "man thinking window", "mother daughter hug",
+               "family talking living room", "friends talking coffee", "man reading bible", "couple walking sunset"]
 PERGUNTA_PADRAO = "Como está o seu coração hoje?"
 
 
@@ -228,6 +234,8 @@ def _com_pessoas(caminho):
 def carregar_cenas(pasta):
     """Cenas humanas que o pipeline gerou para o Short e o vídeo completo desta rodada (sem repetir arquivos iguais)."""
     CENAS.clear()
+    CENAS_BOAS.clear()
+    _HUMANAS.clear()
     if not pasta:
         return
     vistos = set()
@@ -241,18 +249,67 @@ def carregar_cenas(pasta):
             CENAS.append(p)
     # imagens de arte já geradas para o Short têm prioridade; depois quadros com pessoas; depois o resto
     CENAS.sort(key=lambda p: (0 if "short_cena" in p.name or p.name.startswith("cena0") else 1, -min(_com_pessoas(p), 2)))
-    com = sum(1 for p in CENAS if _com_pessoas(p))
-    log(f"Cenas reais disponíveis para as imagens do Instagram: {len(CENAS)} ({com} com pessoas)")
+    CENAS_BOAS.clear()
+    CENAS_BOAS.extend(p for p in CENAS if "short_cena" in p.name or p.name.startswith("cena0") or _com_pessoas(p))
+    log(f"Cenas reais disponíveis para as imagens do Instagram: {len(CENAS)} ({len(CENAS_BOAS)} com pessoas ou arte humana)")
+
+
+def foto_humana(indice):
+    """Foto real de pessoas no banco gratuito (Pixabay, sem custo), no mesmo clima dos Shorts. Devolve um caminho ou None."""
+    chave = "".join(os.getenv("PIXABAY_API_KEY", "").split())
+    if not chave:
+        return None
+    termo = BUSCAS_FOTO[indice % len(BUSCAS_FOTO)]
+    if termo in _FOTOS:
+        return _FOTOS[termo]
+    destino = SAIDA / f"_foto{indice}.jpg"
+    try:
+        url = ("https://pixabay.com/api/?" + urllib.parse.urlencode({
+            "key": chave, "q": termo, "image_type": "photo", "orientation": "vertical", "safesearch": "true",
+            "per_page": 20, "min_height": 1200, "order": "popular"}))
+        req = urllib.request.Request(url, headers={"User-Agent": "AgentTube"})
+        with urllib.request.urlopen(req, timeout=40) as r:
+            hits = json.loads(r.read().decode())["hits"]
+        boas = [h for h in hits if TAGS_HUMANAS & {t.strip().lower() for t in h.get("tags", "").split(",")}]
+        for h in (boas or [])[:4]:
+            link = h.get("largeImageURL") or h.get("webformatURL")
+            req = urllib.request.Request(link, headers={"User-Agent": "AgentTube"})
+            with urllib.request.urlopen(req, timeout=60) as r, open(destino, "wb") as f:
+                shutil.copyfileobj(r, f)
+            if destino.stat().st_size > 30000:
+                _FOTOS[termo] = destino
+                return destino
+    except Exception as e:
+        log(f"  -> foto humana indisponível para '{termo}' ({str(e)[:100]})")
+    _FOTOS[termo] = None
+    return None
+
+
+_HUMANAS = []
+
+
+def fundos_humanos():
+    """Quadros do Short com pessoas + fotos reais de pessoas do banco gratuito, para variar de tela em tela."""
+    if not _HUMANAS:
+        _HUMANAS.extend(CENAS_BOAS)
+        for k in range(len(BUSCAS_FOTO)):
+            f = foto_humana(k)
+            if f:
+                _HUMANAS.append(f)
+        log(f"Fundos humanos disponíveis: {len(_HUMANAS)}")
+    return _HUMANAS
 
 
 def imagem_de_fundo(tamanho, indice, buscar_arte=True):
     w, h = tamanho
-    if CENAS:
+    SAIDA.mkdir(exist_ok=True)
+    lista = fundos_humanos()
+    if lista:
         try:
-            return _cobrir(Image.open(CENAS[indice % len(CENAS)]), tamanho)
+            return _cobrir(Image.open(lista[indice % len(lista)]), tamanho)
         except Exception as e:
-            log(f"  -> cena real indisponível ({str(e)[:100]})")
-    if buscar_arte:
+            log(f"  -> fundo humano ilegível ({str(e)[:100]})")
+    if buscar_arte and not CENAS_BOAS:
         try:
             import cenas as arte
             if arte.ativo():
@@ -263,6 +320,11 @@ def imagem_de_fundo(tamanho, indice, buscar_arte=True):
                     return _cobrir(Image.open(img), tamanho)
         except Exception as e:
             log(f"  -> imagem de arte indisponível ({str(e)[:100]})")
+    if CENAS:
+        try:
+            return _cobrir(Image.open(CENAS[indice % len(CENAS)]), tamanho)
+        except Exception:
+            pass
     return fundo_quente(tamanho, indice)
 
 

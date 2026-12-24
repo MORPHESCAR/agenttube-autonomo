@@ -53,9 +53,9 @@ VOZ_AZURE_TOM = os.getenv("VOZ_AZURE_TOM", "-6%")
 VOZ_MUSE = os.getenv("VOZ_MUSE", "pt-BR-AntonioNeural")            # episódios escritos pelo Muse (voz do Azure já contratado)
 VOZ_MUSE_VELOCIDADE = os.getenv("VOZ_MUSE_VELOCIDADE", "-8%")
 VOZ_MUSE_TOM = os.getenv("VOZ_MUSE_TOM", "-4%")
-BUSCAS_MUSE = [   # imagens quentes e humanas, luz natural, clima de casa (perfil do Muse); o roteiro não traz termos de busca
-    "family dinner table warm", "hands praying quiet", "candle light window home", "person thinking window light",
-    "family hug home", "walking sunrise path", "warm kitchen morning", "friends talking coffee"]
+BUSCAS_MUSE = [   # pessoas reais, luz natural, clima de casa (perfil do Muse); o roteiro não traz termos de busca
+    "family dinner table", "woman praying", "man thinking window", "mother daughter hug",
+    "family talking living room", "couple walking sunset", "friends talking coffee", "man reading bible"]
 VOZ_EDGE_RESERVA = ("pt-BR-AntonioNeural", "pt-BR-ThalitaMultilingualNeural", "pt-BR-FranciscaNeural")
 # Locução reserva (edge-tts). Para o estilo "rádio" no Edge use VOZ_VELOCIDADE=-14%, VOZ_TOM=-6Hz, VOZ_TRATAR=1.
 VOZ_VELOCIDADE = os.getenv("VOZ_VELOCIDADE", "-5%")
