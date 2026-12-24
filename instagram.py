@@ -46,8 +46,16 @@ RENOVAR_TOKEN_DIAS = 50       # o token dura 60 dias; o relatório avisa a parti
 HASHTAGS = "#fé #Jesus #Bíblia #MentesInspiradoras #reflexão"
 CTA = "Vídeo completo no canal Mentes Inspiradoras, no YouTube."
 AVISO_SAUDE = "Conteúdo de reflexão, que não substitui o acompanhamento de um psicólogo ou médico."
-BUSCAS = ["family dinner table warm", "hands praying quiet", "candle light window home", "person thinking window light",
-          "family hug home", "walking sunrise path", "warm kitchen morning", "friends talking coffee"]
+# cenas de reserva, no mesmo estilo humano dos Shorts (o gerador de cenas aplica o estilo de foto natural)
+BUSCAS = ["a family sharing dinner around a warm kitchen table, seen from the side, soft evening light",
+          "hands holding an open Bible on a wooden table near a window, warm morning light",
+          "an ordinary person sitting alone by a window with a cup of tea, seen from behind, soft daylight",
+          "a mother and a grown daughter hugging in a living room, seen from the side, warm light",
+          "a person walking on a quiet park path at sunrise, seen from behind, gentle golden light",
+          "two friends talking calmly over coffee at a small table, medium distance, natural light",
+          "a person praying quietly with bowed head in a small room, seen from the side, warm daylight",
+          "a family holding hands around a table before a meal, medium distance, warm light"]
+CENAS = []                    # imagens reais das cenas dos Shorts desta rodada (preenchido em montar)
 PERGUNTA_PADRAO = "Como está o seu coração hoje?"
 
 
@@ -171,8 +179,39 @@ def fundo_quente(tamanho, indice=0):
     return img.resize((w, h))
 
 
+def _cobrir(im, tamanho):
+    w, h = tamanho
+    im = im.convert("RGB")
+    escala = max(w / im.width, h / im.height)
+    im = im.resize((int(im.width * escala) + 1, int(im.height * escala) + 1))
+    esq, topo = (im.width - w) // 2, (im.height - h) // 2
+    return im.crop((esq, topo, esq + w, topo + h))
+
+
+def carregar_cenas(pasta):
+    """Cenas humanas que o pipeline gerou para o Short e o vídeo completo desta rodada (sem repetir arquivos iguais)."""
+    CENAS.clear()
+    if not pasta:
+        return
+    vistos = set()
+    for p in sorted(Path(pasta).glob("*cena*.png")):
+        try:
+            chave = hashlib.sha256(p.read_bytes()).hexdigest()
+        except OSError:
+            continue
+        if chave not in vistos:
+            vistos.add(chave)
+            CENAS.append(p)
+    log(f"Cenas reais disponíveis para as imagens do Instagram: {len(CENAS)}")
+
+
 def imagem_de_fundo(tamanho, indice, buscar_arte=True):
     w, h = tamanho
+    if CENAS:
+        try:
+            return _cobrir(Image.open(CENAS[indice % len(CENAS)]), tamanho)
+        except Exception as e:
+            log(f"  -> cena real indisponível ({str(e)[:100]})")
     if buscar_arte:
         try:
             import cenas as arte
@@ -181,11 +220,7 @@ def imagem_de_fundo(tamanho, indice, buscar_arte=True):
                 SAIDA.mkdir(exist_ok=True)
                 img = arte.criar(BUSCAS[indice % len(BUSCAS)], arte.ESTILO, destino)
                 if img:
-                    im = Image.open(img).convert("RGB")
-                    escala = max(w / im.width, h / im.height)
-                    im = im.resize((int(im.width * escala) + 1, int(im.height * escala) + 1))
-                    esq, topo = (im.width - w) // 2, (im.height - h) // 2
-                    return im.crop((esq, topo, esq + w, topo + h))
+                    return _cobrir(Image.open(img), tamanho)
         except Exception as e:
             log(f"  -> imagem de arte indisponível ({str(e)[:100]})")
     return fundo_quente(tamanho, indice)
@@ -253,13 +288,24 @@ def duracao_e_codecs(arquivo):
     return float(j["format"]["duration"]), video, audio
 
 
+CHAMADA_FINAL = "Salve e compartilhe com quem precisa ouvir isso. Assista à mensagem completa no canal Mentes Inspiradoras, no YouTube."
+
+
+def rodape_de(m):
+    ref = limpar(m.get("referencia") or "")
+    return ref if ref and ref.lower() != "mentes inspiradoras" else "Mentes Inspiradoras"
+
+
 def montar_carrossel(m, pasta, override):
-    textos = textos_dos_slides(m, override)
+    textos = textos_dos_slides(m, override, maximo=9)
+    textos.append(CHAMADA_FINAL)
     arquivos = []
     for i, t in enumerate(textos):
         destino = pasta / f"slide{i + 1:02}.jpg"
         buscar = i == 0 or i % 2 == 0     # a cota gratuita de imagens é pequena: arte em parte dos slides
-        desenhar(imagem_de_fundo((1080, 1350), i, buscar), t, destino, maximo_fonte=74 if i == 0 else 62)
+        rodape = "Mentes Inspiradoras" if i == len(textos) - 1 else rodape_de(m)
+        desenhar(imagem_de_fundo((1080, 1350), i, buscar), t, destino, rodape=rodape,
+                 maximo_fonte=74 if i == 0 else 60)
         arquivos.append(destino.name)
     return arquivos, legenda_de(m, override)
 
@@ -268,26 +314,82 @@ def montar_story(m, pasta, override):
     pergunta = pergunta_de(m) or PERGUNTA_PADRAO
     texto = limpar(override["legenda"]) if override and override.get("legenda") else pergunta
     destino = pasta / "story.jpg"
-    desenhar(imagem_de_fundo((1080, 1920), 3), f"{texto}", destino, rodape="Vídeo completo no YouTube: Mentes Inspiradoras",
+    desenhar(imagem_de_fundo((1080, 1920), 2, True), f"{texto}", destino, rodape="Vídeo completo no YouTube: Mentes Inspiradoras",
              maximo_fonte=72)
     return [destino.name], ""
+
+
+def _tela_gancho(titulo, destino):
+    """Camada transparente 1080x1920 com o tema do dia, no alto (a legenda falada fica embaixo)."""
+    img = Image.new("RGBA", (1080, 1920), (0, 0, 0, 0))
+    d = ImageDraw.Draw(img)
+    for i in range(40):
+        d.rectangle((0, 120 + i * 10, 1080, 129 + i * 10), fill=(0, 0, 0, int(150 * (1 - i / 40))))
+    f = fonte(76)
+    linhas, atual = [], ""
+    for palavra in limpar(titulo).split():
+        teste = f"{atual} {palavra}".strip()
+        if atual and f.getlength(teste) > 900:
+            linhas.append(atual)
+            atual = palavra
+        else:
+            atual = teste
+    if atual:
+        linhas.append(atual)
+    for i, linha in enumerate(linhas[:4]):
+        d.text((540, 300 + i * 100), linha, font=f, fill=(255, 255, 255, 255), anchor="mt",
+               stroke_width=4, stroke_fill=(0, 0, 0, 255))
+    img.save(destino)
+
+
+def _tela_fechamento(destino):
+    fundo = imagem_de_fundo((1080, 1920), 5, False)
+    desenhar(fundo, "Assista à mensagem completa no YouTube", destino, rodape="Mentes Inspiradoras", maximo_fonte=74)
 
 
 def montar_reel(m, pasta, origem_video, override):
     if not origem_video or not Path(origem_video).exists():
         raise RuntimeError("não há Short desta rodada para virar Reel")
     dur, v, a = duracao_e_codecs(origem_video)
-    if v["height"] <= v["width"] or dur > 90 or not a:
+    if v["height"] <= v["width"] or not a:
         raise RuntimeError(f"o Short não serve como Reel (duração {dur:.0f}s, {v['width']}x{v['height']}, áudio {bool(a)})")
-    shutil.copy(origem_video, pasta / "reel.mp4")
+    if dur > 84:
+        raise RuntimeError(f"o Short tem {dur:.0f}s, mais do que cabe no Reel com o fechamento")
+    gancho, fecho = pasta / "_gancho.png", pasta / "_fecho.jpg"
+    _tela_gancho(m["titulo"], gancho)
+    _tela_fechamento(fecho)
+    cauda, passo = 3.5, 0.6
+    saida = pasta / "reel.mp4"
+    filtro = (
+        "[0:v]scale=1080:1920:force_original_aspect_ratio=increase,crop=1080:1920,fps=30,setsar=1,format=yuv420p[b];"
+        "[1:v]format=rgba,fade=t=in:st=0:d=0.3:alpha=1,fade=t=out:st=2.1:d=0.5:alpha=1[g];"
+        "[b][g]overlay=0:0:enable='lt(t,2.7)'[v0];"
+        f"[2:v]scale=1080:1920,fps=30,setsar=1,format=yuv420p,fade=t=out:st={cauda - 0.6}:d=0.6[v1];"
+        f"[v0][v1]xfade=transition=fade:duration={passo}:offset={dur - passo:.2f}[v];"
+        "[0:a]aresample=44100,aformat=channel_layouts=stereo[a0];"
+        f"[3:a]atrim=0:{cauda},aformat=channel_layouts=stereo[a1];"
+        f"[a0][a1]acrossfade=d={passo}[a]")
+    subprocess.run(["ffmpeg", "-y", "-loglevel", "error", "-i", str(origem_video), "-loop", "1", "-framerate", "30",
+                    "-i", str(gancho), "-loop", "1", "-framerate", "30", "-t", str(cauda), "-i", str(fecho),
+                    "-f", "lavfi", "-t", str(cauda), "-i", "anullsrc=r=44100:cl=stereo",
+                    "-filter_complex", filtro, "-map", "[v]", "-map", "[a]", "-c:v", "libx264", "-preset", "veryfast",
+                    "-crf", "23", "-maxrate", "6M", "-bufsize", "12M", "-pix_fmt", "yuv420p", "-c:a", "aac", "-b:a", "128k",
+                    "-movflags", "+faststart", str(saida)], check=True)
+    for t in (gancho, fecho):
+        t.unlink(missing_ok=True)
+    dur2, v2, a2 = duracao_e_codecs(saida)
+    if v2["height"] <= v2["width"] or dur2 > 90 or not a2:
+        raise RuntimeError(f"o Reel montado não serve (duração {dur2:.0f}s, {v2['width']}x{v2['height']}, áudio {bool(a2)})")
     return ["reel.mp4"], legenda_de(m, override)
 
 
-def montar(insumos, ensaio_serie=None):
-    """Monta o que falta e devolve a lista de itens novos. Com ensaio_serie, usa o roteiro do dia, não grava registro."""
+def montar(insumos, ensaio_serie=None, ensaio_real=False):
+    """Monta o que falta e devolve a lista de itens novos. Com ensaio_serie, usa o roteiro do dia, não grava registro.
+    Com ensaio_real, usa o episódio real gerado em 'insumos' (Short e cenas), faz os três formatos e não grava registro."""
     SAIDA.mkdir(exist_ok=True)
     reg = carregar_registro()
-    if ensaio_serie:
+    carregar_cenas(insumos)
+    if ensaio_serie and not ensaio_real:
         sys.path.insert(0, str(BASE))
         import planejamento
         r = planejamento.roteiro_do_dia(ensaio_serie)
@@ -309,10 +411,12 @@ def montar(insumos, ensaio_serie=None):
         raise SystemExit("mensagem.json incompleta")
     data = os.getenv("DATA_EDITORIAL") or hoje()
     plano = [("carrossel", "10h"), ("story", "story")] if m["serie"] == "salvacao" else [("reel", "22h"), ("story", "story")]
+    if ensaio_real:
+        plano = [("carrossel", "10h"), ("reel", "22h"), ("story", "story")]
     novos = []
     for tipo, nome_override in plano:
         chave = f"{data}-{tipo}"
-        if not ensaio_serie and tem_item(reg, chave):
+        if not (ensaio_serie or ensaio_real) and tem_item(reg, chave):
             log(f"{chave}: já montado ou publicado; pulando.")
             continue
         pasta = SAIDA / chave
@@ -337,7 +441,7 @@ def montar(insumos, ensaio_serie=None):
                 "arquivos": arquivos, "legenda": legenda, "criado": agora().isoformat()}
         log(f"{chave}: montado ({len(arquivos)} arquivo(s))")
         novos.append(item)
-    if not ensaio_serie:
+    if not (ensaio_serie or ensaio_real):
         reg["itens"].extend(novos)
         reg["itens"] = reg["itens"][-120:]
         salvar_registro(reg)
@@ -713,9 +817,24 @@ def ensaio_itens():
         tipo = pasta.name.split("-", 3)[3]
         arquivos = sorted(p.name for p in pasta.iterdir())
         saida.append({"chave": pasta.name, "data": "-".join(pasta.name.split("-")[:3]), "tipo": tipo, "titulo": "Ensaio",
-                      "arquivos": arquivos, "legenda": f"ENSAIO sem publicar ({tipo})",
+                      "arquivos": arquivos, "legenda": f"ENSAIO NOVO, padrão dos Shorts, sem publicar ({tipo})",
                       "url_base": f"https://cdn.jsdelivr.net/gh/{REPO}@{sha}/{pasta.name}"})
     return saida
+
+
+def limpar_rascunhos(prefixo="ENSAIO sem publicar"):
+    """Apaga no Buffer só os rascunhos do ensaio antigo (texto começando com o prefixo). Nunca toca em posts agendados."""
+    org, canal = buffer_canal()
+    apagados = 0
+    for p in buffer_posts(org, canal, "draft", 40):
+        if (p.get("text") or "").startswith(prefixo):
+            r = gql("mutation { deletePost(input: {id: %s}) { ... on DeletePostSuccess { id } ... on MutationError { message } } }"
+                    % lit(p["id"]))["deletePost"]
+            if "id" in r:
+                apagados += 1
+            else:
+                print(f"::warning title=Rascunho::não apagou {p['id']}: {r.get('message')}", flush=True)
+    print(f"::notice title=Rascunhos antigos::{apagados} apagado(s)", flush=True)
 
 
 def conferir_buffer():
@@ -801,8 +920,14 @@ if __name__ == "__main__":
         conferir()
     elif modo == "rascunhos":
         rascunhos()
+    elif modo == "limpar_rascunhos":
+        limpar_rascunhos()
     elif modo == "publicar":
         publicar()
+    elif modo == "ensaio_real":
+        novos = montar(sys.argv[2], ensaio_real=True)
+        for i in novos:
+            print(f"::notice title={i['chave']}::{i['estado']} {i.get('arquivos', i.get('motivo'))}", flush=True)
     elif modo == "ensaio":
         novos = montar(None, ensaio_serie=sys.argv[2])
         for i in novos:

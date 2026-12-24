@@ -19,7 +19,7 @@ concurrency:
 jobs:
   ensaio:
     runs-on: ubuntu-latest
-    timeout-minutes: 20
+    timeout-minutes: 45
     steps:
       - uses: actions/checkout@v5
       - uses: actions/setup-python@v6
@@ -27,15 +27,31 @@ jobs:
           python-version: '3.11'
       - run: |
           sudo apt-get update -qq && sudo apt-get install -y -qq ffmpeg fonts-dejavu-core
-          pip install -q pillow
-      - name: Montar (ensaio)
+          pip install -q pillow edge-tts gTTS google-api-python-client google-auth-oauthlib azure-cognitiveservices-speech==1.53.1
+      - name: Gerar um episódio real de ensaio (mesmo pipeline dos Shorts, sem YouTube)
+        env:
+          SERIE: emocoes
+          DATA_EDITORIAL: '2026-12-24'
+          GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
+          PIXABAY_API_KEY: ${{ secrets.PIXABAY_API_KEY }}
+          AZURE_SPEECH_KEY: ${{ secrets.AZURE_SPEECH_KEY }}
+          AZURE_SPEECH_REGION: ${{ secrets.AZURE_SPEECH_REGION }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+        run: python agente_autonomo.py --teste 2>&1 | tail -n 40
+      - name: Montar Reel, carrossel e story a partir do episódio real
         env:
           DATA_EDITORIAL: '2026-12-24'
           CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
         run: |
-          python instagram.py ensaio salvacao
-          python instagram.py ensaio emocoes
+          python instagram.py ensaio_real saida
+          for f in instagram_saida/2026-12-24-reel/reel.mp4; do
+            d=$(ffprobe -v error -show_entries format=duration -of csv=p=0 "$f")
+            r=$(ffprobe -v error -select_streams v -show_entries stream=width,height -of csv=p=0 "$f")
+            s=$(du -k "$f" | cut -f1)
+            echo "::notice title=Reel real::${d}s, ${r}, ${s} KB"
+          done
       - name: Hospedar e conferir as URLs públicas
         env:
           GH_TOKEN: ${{ github.token }}
@@ -57,7 +73,5 @@ jobs:
         if: env.BUFFER_API_KEY != ''
         env:
           BUFFER_API_KEY: ${{ secrets.BUFFER_API_KEY }}
-          RASCUNHO_SO: story
         run: python instagram.py rascunhos
-# conferência 01:45
-# conferência 01:50
+

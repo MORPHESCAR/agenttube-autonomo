@@ -1065,7 +1065,7 @@ def gerar_completo(teste):
         SAIDA.mkdir(exist_ok=True)
         (SAIDA / "mensagem.json").write_text(json.dumps({
             "serie": "salvacao" if grupo_do_turno()[1] is TEMAS_SALVACAO else "emocoes", "titulo": m["titulo"],
-            "paragrafos": m["paragrafos"], "muse": bool(m.get("muse"))}, ensure_ascii=False), encoding="utf-8")
+            "paragrafos": m["paragrafos"], "referencia": m.get("referencia", ""), "muse": bool(m.get("muse"))}, ensure_ascii=False), encoding="utf-8")
     except Exception as e:
         log(f"  -> não gravei mensagem.json ({str(e)[:100]})")
 
