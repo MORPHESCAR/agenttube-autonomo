@@ -71,6 +71,11 @@ jobs:
         run: rm -f token.json client_secrets.json
 
       # Insumos do Instagram: a mesma mensagem e o Short do dia (o fluxo "Instagram" pega daqui). Se falhar, o YouTube não é afetado.
+      - name: Extrair quadros das cenas reais para o Instagram
+        if: always()
+        continue-on-error: true
+        run: python instagram.py extrair_cenas saida
+
       - name: Guardar insumos do Instagram
         if: always()
         continue-on-error: true

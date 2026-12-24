@@ -188,6 +188,22 @@ def _cobrir(im, tamanho):
     return im.crop((esq, topo, esq + w, topo + h))
 
 
+def extrair_cenas(pasta):
+    """Tira um quadro de cada clipe de fundo do Short (as mesmas pessoas e cenas reais do vídeo). Sem custo."""
+    pasta = Path(pasta)
+    n = 0
+    for i, clipe in enumerate(sorted(pasta.glob("short_clipe*.mp4"))):
+        destino = pasta / f"cena_clipe{i:03}.png"
+        try:
+            dur = duracao_e_codecs(clipe)[0]
+            subprocess.run(["ffmpeg", "-y", "-loglevel", "error", "-ss", f"{min(1.2, dur / 3):.2f}", "-i", str(clipe),
+                            "-frames:v", "1", str(destino)], check=True)
+            n += 1
+        except Exception as e:
+            log(f"  -> quadro de {clipe.name} indisponível ({str(e)[:80]})")
+    log(f"Quadros de clipes reais extraídos: {n}")
+
+
 def carregar_cenas(pasta):
     """Cenas humanas que o pipeline gerou para o Short e o vídeo completo desta rodada (sem repetir arquivos iguais)."""
     CENAS.clear()
@@ -924,6 +940,8 @@ if __name__ == "__main__":
         limpar_rascunhos()
     elif modo == "publicar":
         publicar()
+    elif modo == "extrair_cenas":
+        extrair_cenas(sys.argv[2])
     elif modo == "ensaio_real":
         novos = montar(sys.argv[2], ensaio_real=True)
         for i in novos:
