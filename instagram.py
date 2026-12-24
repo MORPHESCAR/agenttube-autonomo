@@ -1,0 +1,564 @@
+"""Instagram @mentesinspiradoras72026: monta e publica o que o canal do YouTube já produz, pela API oficial da Meta.
+
+Espelha o canal: ~10h carrossel (série Salvação e seguir a Cristo), ~22h Reel (Fé e emoções) e 1 story por dia.
+O texto vem da mesma mensagem do vídeo (roteiro do Muse, ou Gemini de reserva); o Reel é o próprio Short do dia.
+
+  python instagram.py montar --insumos DIR     monta o que falta, a partir da execução do YouTube (saida/)
+  python instagram.py publicar                 publica o que está montado e dentro da validade
+  python instagram.py ensaio SERIE             monta com o roteiro de DATA_EDITORIAL, sem registro e sem publicar
+
+Segredo necessário: IG_ACCESS_TOKEN (token de longa duração da API do Instagram com login do Instagram).
+Sem ele, tudo é montado e guardado, e a publicação acontece quando o token for cadastrado.
+Regras: trava contra duplicação antes de cada publicação (sem como contornar); só publica na conta certa;
+nada de curtidas, comentários, seguidores ou mensagens automáticas.
+"""
+import hashlib
+import json
+import os
+import re
+import shutil
+import subprocess
+import sys
+import textwrap
+import time
+import urllib.error
+import urllib.parse
+import urllib.request
+from datetime import datetime, timedelta, timezone
+from pathlib import Path
+
+from PIL import Image, ImageDraw, ImageFont
+
+BASE = Path(__file__).resolve().parent
+BRASILIA = timezone(timedelta(hours=-3))
+CONTA = "mentesinspiradoras72026"
+API = "https://graph.instagram.com/v21.0"
+REPO = os.getenv("GITHUB_REPOSITORY", "MORPHESCAR/agenttube-autonomo")
+RAMO_MIDIA = "midia-instagram"
+REGISTRO = BASE / "instagram" / "registro.json"
+SAIDA = BASE / "instagram_saida"
+JANELA_HORAS = 6              # trava: não repete o mesmo tipo de post dentro deste prazo
+VALIDADE_HORAS = 36           # conteúdo montado que não saiu a tempo (sem token, por exemplo) vence depois disso
+RENOVAR_TOKEN_DIAS = 50       # o token dura 60 dias; o relatório avisa a partir daqui
+HASHTAGS = "#fé #Jesus #Bíblia #MentesInspiradoras #reflexão"
+CTA = "Vídeo completo no canal Mentes Inspiradoras, no YouTube."
+AVISO_SAUDE = "Conteúdo de reflexão, que não substitui o acompanhamento de um psicólogo ou médico."
+BUSCAS = ["family dinner table warm", "hands praying quiet", "candle light window home", "person thinking window light",
+          "family hug home", "walking sunrise path", "warm kitchen morning", "friends talking coffee"]
+PERGUNTA_PADRAO = "Como está o seu coração hoje?"
+
+
+def log(msg):
+    print(f"[{datetime.now(BRASILIA):%H:%M:%S}] {msg}", flush=True)
+
+
+def aviso(msg):
+    print(f"::warning::{msg}", flush=True)
+
+
+def agora():
+    return datetime.now(timezone.utc)
+
+
+def hoje():
+    return datetime.now(BRASILIA).date().isoformat()
+
+
+# --------------------------------------------------------------------------
+# Texto
+# --------------------------------------------------------------------------
+
+def limpar(texto):
+    texto = re.sub(r"\s*[—–]\s*", ", ", str(texto))
+    texto = texto.replace("*", "").replace("#", "")
+    texto = re.sub(r"\s+([,.;:!?])", r"\1", texto)
+    return re.sub(r"[ \t]{2,}", " ", texto).strip()
+
+
+def ler_override(nome):
+    """Texto escrito pelo Muse para o Instagram (estrategia/instagram/AAAA-MM-DD-10h|22h|story.md).
+
+    Formato: 'Legenda:' seguida do texto e, no carrossel, 'Slides:' seguida de um texto por parágrafo.
+    Devolve {"legenda", "slides"} ou None (sem arquivo, inválido ou qualquer falha: o agente usa o texto da mensagem)."""
+    try:
+        sys.path.insert(0, str(BASE / "estrategia"))
+        import validar
+        arquivo = BASE / "estrategia" / "instagram" / f"{hoje() if not os.getenv('DATA_EDITORIAL') else os.getenv('DATA_EDITORIAL')}-{nome}.md"
+        if not arquivo.exists():
+            return None
+        dados, erros = validar.ler_instagram(arquivo)
+        if erros:
+            aviso(f"Texto do Muse para o Instagram ignorado ({arquivo.name}): {'; '.join(erros)[:250]}")
+            return None
+        return dados
+    except Exception:
+        return None
+
+
+def pergunta_de(m):
+    ultimo = (m["paragrafos"] or [""])[-1].strip()
+    return ultimo if ultimo.endswith("?") else ""
+
+
+def legenda_de(m, override=None):
+    if override and override.get("legenda"):
+        texto = limpar(override["legenda"])
+    else:
+        partes = [limpar(m["titulo"]), limpar(m["paragrafos"][0])]
+        if pergunta_de(m) and len(m["paragrafos"]) > 1:
+            partes.append(limpar(pergunta_de(m)))
+        texto = "\n\n".join(partes)
+    return f"{texto}\n\n{CTA}\n{AVISO_SAUDE}\n\n{HASHTAGS}"[:2150]
+
+
+def textos_dos_slides(m, override=None, maximo=10):
+    """Capa (título), parágrafos em pedaços curtos e, no fim, a pergunta. No máximo 10 imagens."""
+    if override and override.get("slides"):
+        return [limpar(m["titulo"])] + [limpar(s) for s in override["slides"]][: maximo - 1]
+    corpo = [p for p in m["paragrafos"]]
+    pergunta = pergunta_de(m)
+    if pergunta and len(corpo) > 1:
+        corpo = corpo[:-1]
+    for limite in (230, 330, 450, 650):
+        pedacos = []
+        for p in corpo:
+            atual = ""
+            for frase in re.split(r"(?<=[.!?…])\s+", limpar(p)):
+                if atual and len(atual) + len(frase) + 1 > limite:
+                    pedacos.append(atual)
+                    atual = frase
+                else:
+                    atual = f"{atual} {frase}".strip()
+            if atual:
+                pedacos.append(atual)
+        reserva = 1 + (1 if pergunta else 0)
+        if len(pedacos) + reserva <= maximo:
+            break
+    slides = [limpar(m["titulo"])] + pedacos[: maximo - reserva]
+    if pergunta:
+        slides.append(limpar(pergunta))
+    return slides
+
+
+# --------------------------------------------------------------------------
+# Imagens
+# --------------------------------------------------------------------------
+
+def fonte(tamanho, negrito=True):
+    nomes = (["DejaVuSerif-Bold.ttf", "georgiab.ttf"] if negrito else ["DejaVuSerif.ttf", "georgia.ttf"])
+    for pasta in ("/usr/share/fonts/truetype/dejavu/", "C:/Windows/Fonts/", ""):
+        for n in nomes:
+            try:
+                return ImageFont.truetype(pasta + n, tamanho)
+            except OSError:
+                continue
+    return ImageFont.load_default()
+
+
+def fundo_quente(tamanho, indice=0):
+    """Reserva quando não há imagem gerada: degradê quente, sem rostos e sem texto."""
+    w, h = tamanho
+    paletas = [((58, 36, 24), (176, 118, 62)), ((44, 38, 52), (170, 120, 96)), ((36, 48, 52), (150, 128, 84)),
+               ((62, 40, 34), (190, 140, 90))]
+    a, b = paletas[indice % len(paletas)]
+    img = Image.new("RGB", (1, h))
+    for y in range(h):
+        t = y / (h - 1)
+        img.putpixel((0, y), tuple(int(a[i] + (b[i] - a[i]) * t) for i in range(3)))
+    return img.resize((w, h))
+
+
+def imagem_de_fundo(tamanho, indice, buscar_arte=True):
+    w, h = tamanho
+    if buscar_arte:
+        try:
+            import cenas as arte
+            if arte.ativo():
+                destino = SAIDA / f"_arte{indice}.png"
+                SAIDA.mkdir(exist_ok=True)
+                img = arte.criar(BUSCAS[indice % len(BUSCAS)], arte.ESTILO, destino)
+                if img:
+                    im = Image.open(img).convert("RGB")
+                    escala = max(w / im.width, h / im.height)
+                    im = im.resize((int(im.width * escala) + 1, int(im.height * escala) + 1))
+                    esq, topo = (im.width - w) // 2, (im.height - h) // 2
+                    return im.crop((esq, topo, esq + w, topo + h))
+        except Exception as e:
+            log(f"  -> imagem de arte indisponível ({str(e)[:100]})")
+    return fundo_quente(tamanho, indice)
+
+
+def desenhar(fundo, texto, destino, rodape="Mentes Inspiradoras", maximo_fonte=68, minimo_fonte=36):
+    w, h = fundo.size
+    img = fundo.convert("RGBA")
+    sombra = Image.new("RGBA", img.size, (0, 0, 0, 0))
+    d = ImageDraw.Draw(sombra)
+    d.rectangle((0, 0, w, h), fill=(0, 0, 0, 105))
+    img = Image.alpha_composite(img, sombra)
+    d = ImageDraw.Draw(img)
+    caixa_l, caixa_a = int(w * 0.84), int(h * 0.62)
+    for tam in range(maximo_fonte, minimo_fonte - 1, -2):
+        f = fonte(tam)
+        linhas, atual = [], ""
+        for palavra in texto.split():
+            teste = f"{atual} {palavra}".strip()
+            if atual and f.getlength(teste) > caixa_l:
+                linhas.append(atual)
+                atual = palavra
+            else:
+                atual = teste
+        if atual:
+            linhas.append(atual)
+        altura = len(linhas) * int(tam * 1.35)
+        if altura <= caixa_a:
+            break
+    y0 = (h - altura) // 2 - int(h * 0.02)
+    for i, linha in enumerate(linhas):
+        d.text((w // 2, y0 + i * int(tam * 1.35)), linha, font=f, fill=(255, 255, 255, 255), anchor="mt",
+               stroke_width=3, stroke_fill=(0, 0, 0, 255))
+    d.text((w // 2, int(h * 0.94)), rodape, font=fonte(34, False), fill=(255, 215, 120, 255), anchor="mm",
+           stroke_width=2, stroke_fill=(0, 0, 0, 255))
+    img.convert("RGB").save(destino, "JPEG", quality=92)
+
+
+# --------------------------------------------------------------------------
+# Montagem
+# --------------------------------------------------------------------------
+
+def carregar_registro():
+    try:
+        return json.loads(REGISTRO.read_text(encoding="utf-8"))
+    except Exception:
+        return {"versao": 1, "itens": [], "token": {}}
+
+
+def salvar_registro(reg):
+    REGISTRO.parent.mkdir(exist_ok=True)
+    REGISTRO.write_text(json.dumps(reg, ensure_ascii=False, indent=1) + "\n", encoding="utf-8")
+
+
+def tem_item(reg, chave):
+    return any(i["chave"] == chave for i in reg["itens"])
+
+
+def duracao_e_codecs(arquivo):
+    r = subprocess.run(["ffprobe", "-v", "error", "-show_entries", "stream=codec_type,codec_name,width,height:format=duration",
+                        "-of", "json", str(arquivo)], capture_output=True, text=True, check=True)
+    j = json.loads(r.stdout)
+    video = next(s for s in j["streams"] if s["codec_type"] == "video")
+    audio = next((s for s in j["streams"] if s["codec_type"] == "audio"), None)
+    return float(j["format"]["duration"]), video, audio
+
+
+def montar_carrossel(m, pasta, override):
+    textos = textos_dos_slides(m, override)
+    arquivos = []
+    for i, t in enumerate(textos):
+        destino = pasta / f"slide{i + 1:02}.jpg"
+        buscar = i == 0 or i % 2 == 0     # a cota gratuita de imagens é pequena: arte em parte dos slides
+        desenhar(imagem_de_fundo((1080, 1350), i, buscar), t, destino, maximo_fonte=74 if i == 0 else 62)
+        arquivos.append(destino.name)
+    return arquivos, legenda_de(m, override)
+
+
+def montar_story(m, pasta, override):
+    pergunta = pergunta_de(m) or PERGUNTA_PADRAO
+    texto = limpar(override["legenda"]) if override and override.get("legenda") else pergunta
+    destino = pasta / "story.jpg"
+    desenhar(imagem_de_fundo((1080, 1920), 3), f"{texto}", destino, rodape="Vídeo completo no YouTube: Mentes Inspiradoras",
+             maximo_fonte=72)
+    return [destino.name], ""
+
+
+def montar_reel(m, pasta, origem_video, override):
+    if not origem_video or not Path(origem_video).exists():
+        raise RuntimeError("não há Short desta rodada para virar Reel")
+    dur, v, a = duracao_e_codecs(origem_video)
+    if v["height"] <= v["width"] or dur > 90 or not a:
+        raise RuntimeError(f"o Short não serve como Reel (duração {dur:.0f}s, {v['width']}x{v['height']}, áudio {bool(a)})")
+    shutil.copy(origem_video, pasta / "reel.mp4")
+    return ["reel.mp4"], legenda_de(m, override)
+
+
+def montar(insumos, ensaio_serie=None):
+    """Monta o que falta e devolve a lista de itens novos. Com ensaio_serie, usa o roteiro do dia, não grava registro."""
+    SAIDA.mkdir(exist_ok=True)
+    reg = carregar_registro()
+    if ensaio_serie:
+        sys.path.insert(0, str(BASE))
+        import planejamento
+        r = planejamento.roteiro_do_dia(ensaio_serie)
+        if not r:
+            raise SystemExit("sem roteiro válido para esta data/série")
+        m = {"serie": ensaio_serie, "titulo": r["titulo"], "paragrafos": r["paragrafos"]}
+        video = SAIDA / "_reel_de_ensaio.mp4"
+        subprocess.run(["ffmpeg", "-y", "-loglevel", "error", "-f", "lavfi", "-i", "color=c=0x3a2418:s=1080x1920:d=4:r=30",
+                        "-f", "lavfi", "-i", "sine=frequency=220:duration=4", "-c:v", "libx264", "-pix_fmt", "yuv420p",
+                        "-c:a", "aac", "-shortest", str(video)], check=True)
+    else:
+        arquivo = Path(insumos) / "mensagem.json"
+        if not arquivo.exists():
+            log("Sem mensagem.json desta rodada; nada a montar.")
+            return []
+        m = json.loads(arquivo.read_text(encoding="utf-8"))
+        video = next((p for p in (Path(insumos) / "short_final.mp4", Path(insumos) / "short.mp4") if p.exists()), None)
+    if not (m.get("titulo") and len(m.get("paragrafos") or []) >= 3 and m.get("serie") in ("salvacao", "emocoes")):
+        raise SystemExit("mensagem.json incompleta")
+    data = os.getenv("DATA_EDITORIAL") or hoje()
+    plano = [("carrossel", "10h"), ("story", "story")] if m["serie"] == "salvacao" else [("reel", "22h"), ("story", "story")]
+    novos = []
+    for tipo, nome_override in plano:
+        chave = f"{data}-{tipo}"
+        if not ensaio_serie and tem_item(reg, chave):
+            log(f"{chave}: já montado ou publicado; pulando.")
+            continue
+        pasta = SAIDA / chave
+        shutil.rmtree(pasta, ignore_errors=True)
+        pasta.mkdir(parents=True)
+        override = ler_override(nome_override)
+        try:
+            if tipo == "carrossel":
+                arquivos, legenda = montar_carrossel(m, pasta, override)
+            elif tipo == "story":
+                arquivos, legenda = montar_story(m, pasta, override)
+            else:
+                arquivos, legenda = montar_reel(m, pasta, video, override)
+        except Exception as e:
+            shutil.rmtree(pasta, ignore_errors=True)
+            item = {"chave": chave, "data": data, "tipo": tipo, "titulo": m["titulo"], "estado": "falhou",
+                    "motivo": str(e)[:200], "criado": agora().isoformat()}
+            log(f"{chave}: não foi possível montar ({e})")
+            novos.append(item)
+            continue
+        item = {"chave": chave, "data": data, "tipo": tipo, "titulo": m["titulo"], "serie": m["serie"], "estado": "montado",
+                "arquivos": arquivos, "legenda": legenda, "criado": agora().isoformat()}
+        log(f"{chave}: montado ({len(arquivos)} arquivo(s))")
+        novos.append(item)
+    if not ensaio_serie:
+        reg["itens"].extend(novos)
+        reg["itens"] = reg["itens"][-120:]
+        salvar_registro(reg)
+    return novos
+
+
+# --------------------------------------------------------------------------
+# API do Instagram
+# --------------------------------------------------------------------------
+
+def token():
+    return "".join(os.getenv("IG_ACCESS_TOKEN", "").split()).strip("\"'")
+
+
+def chamar(metodo, caminho, params=None, tentativas=3):
+    url = f"{API}{caminho}"
+    dados = None
+    if metodo == "GET" and params:
+        url += "?" + urllib.parse.urlencode(params)
+    elif params:
+        dados = urllib.parse.urlencode(params).encode()
+    ultimo = None
+    for t in range(1, tentativas + 1):
+        req = urllib.request.Request(url, data=dados, method=metodo, headers={"Authorization": f"Bearer {token()}"})
+        try:
+            with urllib.request.urlopen(req, timeout=60) as r:
+                return json.loads(r.read().decode())
+        except urllib.error.HTTPError as e:
+            corpo = e.read().decode(errors="replace")[:300]
+            ultimo = RuntimeError(f"HTTP {e.code}: {corpo}")
+            if e.code not in (429, 500, 502, 503, 504):
+                raise ultimo
+        except (urllib.error.URLError, TimeoutError, ConnectionError) as e:
+            ultimo = RuntimeError(f"rede: {e}")
+        time.sleep(3 * t)
+    raise ultimo
+
+
+def identidade():
+    r = chamar("GET", "/me", {"fields": "user_id,username"})
+    if (r.get("username") or "").lower() != CONTA:
+        raise RuntimeError(f"o token é de outra conta ({r.get('username')}); só publico em @{CONTA}")
+    return str(r.get("user_id") or r.get("id"))
+
+
+def aguardar(container, segundos=360):
+    limite = time.time() + segundos
+    while time.time() < limite:
+        s = chamar("GET", f"/{container}", {"fields": "status_code"}).get("status_code")
+        if s == "FINISHED":
+            return
+        if s in ("ERROR", "EXPIRED"):
+            raise RuntimeError(f"o Instagram recusou a mídia (status {s})")
+        time.sleep(8)
+    raise RuntimeError("o Instagram não terminou de processar a mídia a tempo")
+
+
+def publicar_container(ig, params):
+    c = chamar("POST", f"/{ig}/media", params)["id"]
+    aguardar(c)
+    return chamar("POST", f"/{ig}/media_publish", {"creation_id": c})["id"]
+
+
+def recentes(ig):
+    midias = chamar("GET", f"/{ig}/media", {"fields": "id,caption,media_type,media_product_type,timestamp", "limit": 12}).get("data", [])
+    try:
+        historias = chamar("GET", f"/{ig}/stories", {"fields": "id,timestamp"}).get("data", [])
+    except RuntimeError:
+        historias = None   # sem permissão de listar histórias: a trava usa o registro
+    return midias, historias
+
+
+def _quando(ts):
+    return datetime.strptime(ts, "%Y-%m-%dT%H:%M:%S%z").astimezone(timezone.utc)
+
+
+def duplicado(item, midias, historias, reg):
+    """Trava contra duplicação. Devolve o motivo (texto) se NÃO deve publicar, ou None se pode."""
+    limite = agora() - timedelta(hours=JANELA_HORAS)
+    tipo = item["tipo"]
+    if tipo == "story":
+        if any(i["tipo"] == "story" and i["estado"] == "publicado" and i["data"] == item["data"] for i in reg["itens"]):
+            return "já há story publicado hoje (registro)"
+        if historias and any(_quando(h["timestamp"]).astimezone(BRASILIA).date().isoformat() == item["data"] for h in historias):
+            return "já há story de hoje na conta"
+        return None
+    for m in midias:
+        if _quando(m["timestamp"]) < limite:
+            continue
+        primeira = (m.get("caption") or "").split("\n", 1)[0].strip()
+        mesmo_tipo = (tipo == "carrossel" and m.get("media_type") == "CAROUSEL_ALBUM") or \
+                     (tipo == "reel" and m.get("media_product_type") == "REELS")
+        if primeira == limpar(item["titulo"]) or mesmo_tipo:
+            return f"já existe na conta um {'carrossel' if tipo == 'carrossel' else 'Reel'} publicado nas últimas {JANELA_HORAS} horas ({m['id']})"
+    return None
+
+
+def url_publica(item, arquivo):
+    return f"https://raw.githubusercontent.com/{REPO}/{RAMO_MIDIA}/{item['chave']}/{arquivo}"
+
+
+def publicar_item(ig, item):
+    legenda = item.get("legenda", "")
+    if item["tipo"] == "carrossel":
+        filhos = []
+        for a in item["arquivos"]:
+            c = chamar("POST", f"/{ig}/media", {"image_url": url_publica(item, a), "is_carousel_item": "true"})["id"]
+            aguardar(c)
+            filhos.append(c)
+        return publicar_container(ig, {"media_type": "CAROUSEL", "children": ",".join(filhos), "caption": legenda})
+    if item["tipo"] == "reel":
+        return publicar_container(ig, {"media_type": "REELS", "video_url": url_publica(item, "reel.mp4"),
+                                       "caption": legenda, "share_to_feed": "true"})
+    return publicar_container(ig, {"media_type": "STORIES", "image_url": url_publica(item, "story.jpg")})
+
+
+def publicar():
+    reg = carregar_registro()
+    pendentes = [i for i in reg["itens"] if i["estado"] == "montado"]
+    if not pendentes:
+        log("Nada montado para publicar.")
+        return
+    if not token():
+        print("::notice title=Instagram sem token::Conteúdo montado e guardado. Publica sozinho assim que o segredo IG_ACCESS_TOKEN for cadastrado.", flush=True)
+        reg["bloqueio"] = "Falta cadastrar o segredo IG_ACCESS_TOKEN (passo único do proprietário)."
+        salvar_registro(reg)
+        return
+    reg.pop("bloqueio", None)
+    try:
+        ig = identidade()
+        midias, historias = recentes(ig)
+    except Exception as e:
+        reg["bloqueio"] = f"Não consegui falar com o Instagram: {str(e)[:200]}"
+        aviso(reg["bloqueio"])
+        salvar_registro(reg)
+        return
+    impressao = hashlib.sha256(token().encode()).hexdigest()[:8]
+    if reg.get("token", {}).get("impressao") != impressao:
+        reg["token"] = {"impressao": impressao, "desde": hoje()}
+    for item in pendentes:
+        if agora() - datetime.fromisoformat(item["criado"]) > timedelta(hours=VALIDADE_HORAS):
+            item.update(estado="vencido", motivo=f"não saiu em {VALIDADE_HORAS} horas")
+            continue
+        motivo = duplicado(item, midias, historias, reg)
+        if motivo:
+            item.update(estado="barrado", motivo=motivo)
+            aviso(f"Trava contra duplicação: {item['chave']} não foi publicado ({motivo}).")
+            continue
+        try:
+            item["id"] = publicar_item(ig, item)
+            item.update(estado="publicado", quando=agora().isoformat())
+            item.pop("motivo", None)
+            log(f"{item['chave']}: publicado ({item['id']})")
+        except Exception as e:
+            item["tentativas"] = item.get("tentativas", 0) + 1
+            item["motivo"] = str(e)[:250]
+            if item["tentativas"] >= 3:
+                item["estado"] = "falhou"
+            aviso(f"{item['chave']}: publicação falhou ({item['motivo']})")
+    salvar_registro(reg)
+
+
+def conferir():
+    """Só leitura: diz se há token, de que conta é e o que já existe na conta. Não publica nada."""
+    if not token():
+        print("::notice title=Instagram token::IG_ACCESS_TOKEN não cadastrado (passo único do proprietário).", flush=True)
+        return
+    try:
+        ig = identidade()
+        midias, historias = recentes(ig)
+        print(f"::notice title=Instagram token::válido para @{CONTA}; {len(midias)} mídia(s) recente(s), "
+              f"histórias {'listadas' if historias is not None else 'sem permissão de listar'}.", flush=True)
+    except Exception as e:
+        print(f"::error title=Instagram token::{str(e)[:300]}", flush=True)
+        sys.exit(1)
+
+
+def hospedar():
+    """Copia as pastas montadas para o ramo de mídia (URLs públicas que o Instagram baixa) e remove as antigas."""
+    reg = carregar_registro()
+    manter = {i["chave"] for i in reg["itens"] if i["estado"] == "montado"} | {p.name for p in SAIDA.glob("20*") if p.is_dir()}
+    pasta = BASE / "_midia"
+    shutil.rmtree(pasta, ignore_errors=True)
+    pasta.mkdir()
+    gh = os.getenv("GH_TOKEN", "")
+    origem = f"https://x-access-token:{gh}@github.com/{REPO}.git" if gh else f"https://github.com/{REPO}.git"
+    def git(*a, check=True):
+        return subprocess.run(["git", "-C", str(pasta), *a], capture_output=True, text=True, check=check)
+    r = subprocess.run(["git", "clone", "-q", "--depth", "1", "--branch", RAMO_MIDIA, origem, str(pasta)], capture_output=True, text=True)
+    if r.returncode != 0:
+        shutil.rmtree(pasta, ignore_errors=True)
+        pasta.mkdir()
+        git("init", "-q", "-b", RAMO_MIDIA)
+        git("remote", "add", "origin", origem)
+    for d in list(pasta.glob("20*")):
+        if d.is_dir() and d.name not in manter:
+            shutil.rmtree(d)
+    for d in SAIDA.glob("20*"):
+        if d.is_dir():
+            shutil.copytree(d, pasta / d.name, dirs_exist_ok=True)
+    git("config", "user.name", "github-actions[bot]")
+    git("config", "user.email", "41898282+github-actions[bot]@users.noreply.github.com")
+    git("checkout", "-q", "--orphan", "limpo")
+    git("add", "-A")
+    if git("status", "--porcelain").stdout.strip():
+        git("commit", "-q", "-m", "Midia do Instagram [skip ci]")
+        git("push", "-q", "--force", "origin", f"limpo:{RAMO_MIDIA}")
+        log("Mídia hospedada no ramo " + RAMO_MIDIA)
+    shutil.rmtree(pasta, ignore_errors=True)
+
+
+if __name__ == "__main__":
+    modo = sys.argv[1] if len(sys.argv) > 1 else ""
+    if modo == "montar":
+        montar(sys.argv[sys.argv.index("--insumos") + 1] if "--insumos" in sys.argv else "insumos")
+    elif modo == "hospedar":
+        hospedar()
+    elif modo == "conferir":
+        conferir()
+    elif modo == "publicar":
+        publicar()
+    elif modo == "ensaio":
+        novos = montar(None, ensaio_serie=sys.argv[2])
+        for i in novos:
+            print(f"::notice title={i['chave']}::{i['estado']} {i.get('arquivos', i.get('motivo'))}", flush=True)
+    else:
+        sys.exit(__doc__)

@@ -25,6 +25,7 @@ PERMITIDOS = [
     re.compile(r"^estrategia/calendario\.json$"),
     re.compile(r"^estrategia/roteiros/[A-Za-z0-9_\-]+\.md$"),
     re.compile(r"^estrategia/notas/[A-Za-z0-9_\-]+\.md$"),
+    re.compile(r"^estrategia/instagram/[A-Za-z0-9_\-]+\.md$"),
 ]
 MAX_LINHAS = 800
 REPO = os.environ.get("REPO", "MORPHESCAR/agenttube-autonomo")
@@ -98,6 +99,8 @@ def avaliar(pr, sha, ramo, repo_origem, rascunho):
                 motivos += [f"calendário: {e}" for e in validar.validar(tmp)[:8]]
             elif nome.startswith("estrategia/roteiros/"):
                 motivos += [f"`{nome}`: {e}" for e in validar.validar_roteiro(tmp, Path(nome).name)[1][:6]]
+            elif nome.startswith("estrategia/instagram/"):
+                motivos += [f"`{nome}`: {e}" for e in validar.ler_instagram(tmp, Path(nome).name)[1][:6]]
             else:
                 motivos += [f"`{nome}`: {e}" for e in validar.validar_nota(tmp)[:6]]
     if motivos:

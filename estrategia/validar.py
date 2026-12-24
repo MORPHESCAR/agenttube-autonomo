@@ -98,6 +98,33 @@ def validar_roteiro(caminho, nome=None):
 HTML_ATIVO = re.compile(r"(<\s*/?\s*(script|iframe|img|object|embed|style|svg|form|a)\b|javascript:|on\w+\s*=)", re.I)
 
 
+NOME_INSTAGRAM = re.compile(r"^\d{4}-\d{2}-\d{2}-(10h|22h|story)\.md$")
+
+
+def ler_instagram(caminho, nome=None):
+    """Texto do Muse para o Instagram: 'Legenda:' e, no carrossel, 'Slides:' com um texto por parágrafo."""
+    nome = nome or Path(caminho).name
+    erros = []
+    if not NOME_INSTAGRAM.match(nome):
+        return None, [f"{nome}: o nome precisa ser AAAA-MM-DD-10h.md, -22h.md ou -story.md"]
+    texto = Path(caminho).read_text(encoding="utf-8").replace("\r", "")
+    texto = "\n".join(l for l in texto.split("\n") if not l.startswith("#"))
+    achou = re.match(r"^\s*Legenda:\s*(.*?)(?:\n\s*Slides:\s*(.*))?$", texto, re.S | re.I)
+    if not achou or not achou.group(1).strip():
+        return None, [f"{nome}: falta a linha 'Legenda:' com o texto"]
+    legenda = " ".join(achou.group(1).split())
+    slides = [" ".join(p.split()) for p in re.split(r"\n\s*\n", achou.group(2) or "") if p.strip()]
+    if len(legenda) > 1800:
+        erros.append("a legenda passa de 1800 caracteres")
+    if len(slides) > 9 or any(len(s) > 320 for s in slides):
+        erros.append("no máximo 9 slides de até 320 caracteres")
+    if PERIGOSO.search(texto):
+        erros.append("o texto tem link, código ou símbolo não permitido")
+    if PROIBIDOS.search(texto):
+        erros.append("conteúdo fora das regras editoriais (saúde e tratamento)")
+    return {"legenda": legenda, "slides": slides}, erros
+
+
 def validar_nota(caminho):
     """Notas não são faladas nem executadas; só barramos HTML ativo e as regras editoriais de saúde."""
     texto = Path(caminho).read_text(encoding="utf-8")

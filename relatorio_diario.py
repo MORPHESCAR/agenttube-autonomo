@@ -107,6 +107,33 @@ def main():
     except Exception as e:
         L.append(f"- Não consegui ler o calendário ({type(e).__name__}).")
 
+    # 4b) Instagram
+    L += ["", "### Instagram (@mentesinspiradoras72026)"]
+    try:
+        reg = json.loads((BASE / "instagram" / "registro.json").read_text(encoding="utf-8"))
+        itens = reg.get("itens", [])
+        pub = [i for i in itens if i["estado"] == "publicado" and i.get("quando", "")[:10] >= (agora.astimezone(timezone.utc) - timedelta(days=1)).date().isoformat()
+               and datetime.fromisoformat(i["quando"]).astimezone(BRASILIA).date() == hoje]
+        L += [f"- Publicado hoje, {datetime.fromisoformat(i['quando']).astimezone(BRASILIA):%H:%M}: {i['tipo']} \"{i['titulo'][:70]}\"" for i in pub] or ["- Nada publicado hoje."]
+        aguardando = [i for i in itens if i["estado"] == "montado"]
+        if aguardando:
+            L.append(f"- Montado e aguardando publicação: {len(aguardando)} item(ns) ({', '.join(i['tipo'] for i in aguardando)}).")
+        for i in itens:
+            if i["estado"] in ("barrado", "falhou", "vencido") and i["data"] == hoje.isoformat():
+                L.append(f"- {i['tipo']} {i['estado']}: {i.get('motivo', '')[:140]}")
+        if reg.get("bloqueio"):
+            L.append(f"- BLOQUEIO: {reg['bloqueio']}")
+        desde = reg.get("token", {}).get("desde")
+        if desde and (hoje - datetime.fromisoformat(desde).date()).days >= 50:
+            L.append("- Atenção: o token do Instagram dura 60 dias e está perto de vencer; gere outro e cadastre no mesmo segredo.")
+        amanha = json.loads((BASE / "estrategia" / "calendario.json").read_text(encoding="utf-8"))["dias"].get((hoje + timedelta(days=1)).isoformat())
+        if amanha:
+            L.append(f"- Planejado para amanhã: carrossel das 10h ({amanha['salvacao']}), Reel das 22h ({amanha['emocoes']}) e 1 story.")
+    except FileNotFoundError:
+        L.append("- Ainda sem registro: o fluxo do Instagram ainda não rodou.")
+    except Exception as e:
+        L.append(f"- Não consegui ler o registro do Instagram ({type(e).__name__}).")
+
     # 5) pendências
     L += ["", "### O que precisa de você"]
     try:
@@ -115,6 +142,11 @@ def main():
             if "pull_request" not in i and ("falhou" in i["title"] or "Trava contra duplicação" in i["title"]):
                 pend.append(f"- Issue #{i['number']}: {i['title']}")
         espera = [p for p in api("pulls?state=open&per_page=30") if any(l["name"] == "revisar-claude" for l in p["labels"])]
+        try:
+            if json.loads((BASE / "instagram" / "registro.json").read_text(encoding="utf-8")).get("bloqueio", "").startswith("Falta cadastrar"):
+                pend.append("- Instagram: falta o passo único do token. O passo a passo está em instagram/PASSO_UNICO.md.")
+        except Exception:
+            pass
         L += pend or ["- Nada. Direção, gasto, credencial nova e ação irreversível seguem sendo decisões suas; hoje nenhuma apareceu."]
         L += [f"- (aguardando revisão do Claude, não sua) PR #{p['number']}: {p['title'][:80]}" for p in espera]
     except Exception as e:

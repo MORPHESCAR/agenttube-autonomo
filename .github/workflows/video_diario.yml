@@ -70,6 +70,20 @@ jobs:
         if: always()
         run: rm -f token.json client_secrets.json
 
+      # Insumos do Instagram: a mesma mensagem e o Short do dia (o fluxo "Instagram" pega daqui). Se falhar, o YouTube não é afetado.
+      - name: Guardar insumos do Instagram
+        if: always()
+        continue-on-error: true
+        uses: actions/upload-artifact@v6
+        with:
+          name: instagram-insumos
+          path: |
+            saida/mensagem.json
+            saida/short.mp4
+            saida/short_final.mp4
+          if-no-files-found: ignore
+          retention-days: 3
+
       # Se a publicação falhar, ou se a trava contra duplicação interromper a execução, abre uma Issue
       # marcando o dono do repositório: o GitHub manda o e-mail sozinho.
       - name: Avisar por e-mail (abre uma Issue)

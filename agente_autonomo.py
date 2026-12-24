@@ -1061,6 +1061,13 @@ def gerar_completo(teste):
 
     m = gerar_mensagem(titulos_recentes(youtube))
     print(f"Vídeo completo: {m['titulo']} ({m['referencia']})")
+    try:   # insumo do Instagram (instagram.py): a mesma mensagem do vídeo; falhar aqui nunca atrapalha o YouTube
+        SAIDA.mkdir(exist_ok=True)
+        (SAIDA / "mensagem.json").write_text(json.dumps({
+            "serie": "salvacao" if grupo_do_turno()[1] is TEMAS_SALVACAO else "emocoes", "titulo": m["titulo"],
+            "paragrafos": m["paragrafos"], "muse": bool(m.get("muse"))}, ensure_ascii=False), encoding="utf-8")
+    except Exception as e:
+        log(f"  -> não gravei mensagem.json ({str(e)[:100]})")
 
     tem_fundo = bool(os.getenv("PIXABAY_API_KEY") or os.getenv("PEXELS_API_KEY"))
     buscas = m.get("buscas") or BUSCAS_PADRAO
