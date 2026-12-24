@@ -1,35 +1,36 @@
-name: Mesclar proposta do Muse (só dados)
+name: Mesclar propostas do Muse (só dados)
 
-# pull_request_target roda sempre a versão da main deste arquivo e deste script. Nada que venha do PR é executado:
-# o script só lê a lista de arquivos e o calendário pela API. Veja estrategia/avaliar_pr.py.
+# Varre os PRs abertos de ramos muse/... a cada 15 minutos (e quando este arquivo ou o script mudam) e mescla
+# os que só trazem dados válidos. Roda sempre a versão da main; nada que venha do PR é executado.
 on:
-  pull_request_target:
-    types: [opened, synchronize, reopened, ready_for_review]
+  schedule:
+    - cron: '*/15 * * * *'
+  workflow_dispatch:
+  push:
+    paths:
+      - '.github/workflows/estrategia_mesclar.yml'
+      - 'estrategia/avaliar_pr.py'
+      - 'estrategia/validar.py'
 
 permissions:
   contents: write
   pull-requests: write
 
 concurrency:
-  group: mesclar-pr-${{ github.event.pull_request.number }}
-  cancel-in-progress: true
+  group: mesclar-propostas
+  cancel-in-progress: false
 
 jobs:
-  avaliar:
+  varrer:
     runs-on: ubuntu-latest
     timeout-minutes: 5
     steps:
-      - uses: actions/checkout@v5            # a main, não o PR
+      - uses: actions/checkout@v5
       - uses: actions/setup-python@v6
         with:
           python-version: '3.11'
-      - name: Avaliar e mesclar se for só dados válidos
+      - name: Avaliar e mesclar o que for só dados válidos
         env:
           GH_TOKEN: ${{ github.token }}
           REPO: ${{ github.repository }}
-          PR: ${{ github.event.pull_request.number }}
-          HEAD_SHA: ${{ github.event.pull_request.head.sha }}
-          HEAD_REF: ${{ github.event.pull_request.head.ref }}
-          HEAD_REPO: ${{ github.event.pull_request.head.repo.full_name }}
-          DRAFT: ${{ github.event.pull_request.draft }}
         run: python estrategia/avaliar_pr.py

@@ -1,11 +1,13 @@
-"""Decide se uma proposta do Muse pode ser mesclada sozinha. Roda SEMPRE a partir da main (workflow
-pull_request_target), nunca executa nada que venha do PR: só lê a lista de arquivos e o calendário pela API.
+"""Decide se uma proposta do Muse pode ser mesclada sozinha. Roda SEMPRE a partir da main (workflow agendado):
+nunca executa nada que venha do PR, só lê a lista de arquivos e o conteúdo pela API.
 
 Mescla sozinha somente se TUDO isto for verdade:
   1. o PR vem de um ramo `muse/...` deste mesmo repositório e não é rascunho;
   2. só mexe em arquivos de dados permitidos (calendário, roteiros e notas em texto), sem apagar nem renomear;
-  3. o calendário, se mudou, passa no validador da main.
-Qualquer outra coisa recebe o rótulo `revisar-claude` e espera a revisão do Claude.
+  3. o conteúdo passa nos validadores da main (calendário, roteiros, notas).
+Qualquer outra coisa recebe o rótulo `revisar-claude` e um comentário (uma vez por versão do PR).
+
+python estrategia/avaliar_pr.py            varre todos os PRs abertos de ramos muse/
 """
 import base64
 import json
@@ -24,40 +26,53 @@ PERMITIDOS = [
     re.compile(r"^estrategia/roteiros/[A-Za-z0-9_\-]+\.md$"),
     re.compile(r"^estrategia/notas/[A-Za-z0-9_\-]+\.md$"),
 ]
-MAX_LINHAS = 600
-REPO, PR = os.environ["REPO"], os.environ["PR"]
-SHA, RAMO = os.environ["HEAD_SHA"], os.environ["HEAD_REF"]
+MAX_LINHAS = 800
+REPO = os.environ.get("REPO", "MORPHESCAR/agenttube-autonomo")
 
 
-def gh(*args, entrada=None):
-    r = subprocess.run(["gh", *args], capture_output=True, text=True, input=entrada)
+def gh(*args):
+    r = subprocess.run(["gh", *args], capture_output=True, text=True)
     return r.returncode, (r.stdout + r.stderr).strip()
 
 
-def comentar(texto):
-    gh("pr", "comment", PR, "--repo", REPO, "--body", texto)
+def comentar(pr, texto):
+    gh("pr", "comment", str(pr), "--repo", REPO, "--body", texto)
 
 
-def segurar(motivos):
+def segurar(pr, sha, motivos):
     gh("label", "create", "revisar-claude", "--repo", REPO, "--color", "fbca04",
        "--description", "Proposta que precisa da revisão do Claude", "--force")
-    gh("pr", "edit", PR, "--repo", REPO, "--add-label", "revisar-claude")
-    comentar("**Mescla automática não aplicada.** Esta proposta vai para a revisão do Claude pelos motivos abaixo:\n\n- "
-             + "\n- ".join(motivos))
-    print("SEGURADO:", motivos)
+    gh("pr", "edit", str(pr), "--repo", REPO, "--add-label", "revisar-claude")
+    comentar(pr, "**Mescla automática não aplicada.** Esta proposta vai para a revisão do Claude pelos motivos abaixo:\n\n- "
+             + "\n- ".join(motivos) + f"\n\n<!-- avaliado:{sha} -->")
+    print(f"PR #{pr} SEGURADO:", motivos)
 
 
-def main():
-    motivos = []
-    if os.environ.get("HEAD_REPO") != REPO:
-        motivos.append("o ramo não é deste repositório")
-    if not RAMO.startswith("muse/"):
-        motivos.append("o ramo não começa com `muse/`")
-    if os.environ.get("DRAFT") == "true":
-        motivos.append("o PR é um rascunho")
-    code, saida = gh("api", f"repos/{REPO}/pulls/{PR}/files?per_page=100")
+def ja_avaliado(pr, sha):
+    code, saida = gh("pr", "view", str(pr), "--repo", REPO, "--json", "comments", "--jq", ".comments[].body")
+    return code == 0 and f"<!-- avaliado:{sha} -->" in saida
+
+
+def baixar(nome, sha):
+    code, saida = gh("api", f"repos/{REPO}/contents/{nome}?ref={sha}", "--jq", ".content")
     if code != 0:
-        return segurar(motivos + [f"não consegui listar os arquivos ({saida[:120]})"])
+        return None
+    tmp = Path(tempfile.mkdtemp()) / Path(nome).name
+    tmp.write_bytes(base64.b64decode(saida))
+    return tmp
+
+
+def avaliar(pr, sha, ramo, repo_origem, rascunho):
+    motivos = []
+    if repo_origem != REPO:
+        motivos.append("o ramo não é deste repositório")
+    if not ramo.startswith("muse/"):
+        motivos.append("o ramo não começa com `muse/`")
+    if rascunho:
+        motivos.append("o PR é um rascunho")
+    code, saida = gh("api", f"repos/{REPO}/pulls/{pr}/files?per_page=100")
+    if code != 0:
+        return segurar(pr, sha, motivos + [f"não consegui listar os arquivos ({saida[:120]})"])
     arquivos = json.loads(saida)
     if len(arquivos) >= 100:
         motivos.append("o PR tem arquivos demais para a mescla automática")
@@ -76,35 +91,40 @@ def main():
     if not motivos:
         for f in arquivos:
             nome = f["filename"]
-            if nome == "estrategia/calendario.json":
-                continue
-            code, saida = gh("api", f"repos/{REPO}/contents/{nome}?ref={SHA}", "--jq", ".content")
-            if code != 0:
+            tmp = baixar(nome, sha)
+            if tmp is None:
                 motivos.append(f"não consegui ler `{nome}`")
-                continue
-            tmp = Path(tempfile.mkdtemp()) / Path(nome).name
-            tmp.write_bytes(base64.b64decode(saida))
-            if nome.startswith("estrategia/roteiros/"):
-                _, erros = validar.validar_roteiro(tmp, Path(nome).name)
+            elif nome == "estrategia/calendario.json":
+                motivos += [f"calendário: {e}" for e in validar.validar(tmp)[:8]]
+            elif nome.startswith("estrategia/roteiros/"):
+                motivos += [f"`{nome}`: {e}" for e in validar.validar_roteiro(tmp, Path(nome).name)[1][:6]]
             else:
-                erros = validar.validar_nota(tmp)
-            motivos += [f"`{nome}`: {e}" for e in erros[:6]]
-    if any(f["filename"] == "estrategia/calendario.json" for f in arquivos) and not motivos:
-        code, saida = gh("api", f"repos/{REPO}/contents/estrategia/calendario.json?ref={SHA}", "--jq", ".content")
-        if code != 0:
-            motivos.append("não consegui ler o calendário do PR")
-        else:
-            tmp = Path(tempfile.mkdtemp()) / "calendario.json"
-            tmp.write_bytes(base64.b64decode(saida))
-            erros = validar.validar(tmp)
-            motivos += [f"calendário: {e}" for e in erros[:8]]
+                motivos += [f"`{nome}`: {e}" for e in validar.validar_nota(tmp)[:6]]
     if motivos:
-        return segurar(motivos)
-    code, saida = gh("pr", "merge", PR, "--repo", REPO, "--squash", "--delete-branch", "--match-head-commit", SHA)
+        return segurar(pr, sha, motivos)
+    code, saida = gh("pr", "merge", str(pr), "--repo", REPO, "--squash", "--delete-branch", "--match-head-commit", sha)
     if code != 0:
-        return segurar([f"a mescla falhou ({saida[:200]})"])
-    comentar("Mesclado automaticamente: só dados permitidos, calendário válido, ramo `muse/`. O agente usa o calendário já na próxima publicação.")
-    print("MESCLADO")
+        return segurar(pr, sha, [f"a mescla falhou ({saida[:200]})"])
+    comentar(pr, "Mesclado automaticamente: só dados permitidos, roteiros e calendário válidos, ramo `muse/`. "
+                 "O agente usa o conteúdo já na próxima publicação.")
+    print(f"PR #{pr} MESCLADO")
 
 
-main()
+def varrer():
+    code, saida = gh("pr", "list", "--repo", REPO, "--state", "open", "--limit", "30", "--json",
+                     "number,headRefName,headRefOid,isDraft,headRepository,headRepositoryOwner")
+    if code != 0:
+        print("não consegui listar os PRs:", saida[:200])
+        return
+    for p in json.loads(saida):
+        if not p["headRefName"].startswith("muse/"):
+            continue
+        origem = f"{p['headRepositoryOwner']['login']}/{p['headRepository']['name']}"
+        if ja_avaliado(p["number"], p["headRefOid"]):
+            print(f"PR #{p['number']}: já avaliado nesta versão, nada a fazer")
+            continue
+        avaliar(p["number"], p["headRefOid"], p["headRefName"], origem, p["isDraft"])
+
+
+if __name__ == "__main__":
+    varrer()

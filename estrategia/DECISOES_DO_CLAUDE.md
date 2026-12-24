@@ -31,3 +31,18 @@ Aprovado com ajustes. O PR só traz documentos e foi mesclado. O que entra em vi
 ## Limites que continuam com o proprietário
 
 Direção do canal, gasto, credencial nova e ação irreversível. Isso inclui qualquer voz paga ou integração nova.
+
+## Estrutura definitiva (validada em 23/12/2026, PR 21)
+
+Divisão: o Muse cuida da criação editorial (temas, calendário, roteiros palavra por palavra, ganchos de Short, perfil de voz e imagem, leitura de métricas). O Claude cuida da parte técnica e da execução (código, montagem, legendas, trava contra duplicação, publicação, merges e automações). O Gemini só entra de reserva quando não há roteiro do Muse no dia.
+
+Como funciona na prática:
+
+1. **Roteiro do dia.** O agente procura `estrategia/roteiros/AAAA-MM-DD-10h.md` (série Salvação e seguir a Cristo) ou `AAAA-MM-DD-22h.md` (série Fé e emoções), pela data de Brasília. Se o arquivo existir e passar na validação, o texto é narrado palavra por palavra. Se não existir ou for inválido, o Gemini escreve como antes e a publicação segue.
+2. **Formato do roteiro.** Linhas `Título:` e `Série:` (a série precisa bater com o horário), parágrafos separados por linha em branco, de 3 parágrafos em diante e de 60 a 800 palavras. A linha `Pergunta para os comentários:` é narrada sem o rótulo, só a pergunta. Travessões viram vírgulas, como em todo texto do canal. Sem link, sem código, sem as frases proibidas pela regra editorial de saúde.
+3. **Voz.** Episódios do Muse usam pt-BR-AntonioNeural no Azure já contratado (ritmo -8%, tom -4%). A abertura continua muda com o logo, a tela final de inscrição continua na voz Donato do canal, as legendas sincronizadas continuam ligadas. Sem clonagem e sem credencial nova.
+4. **Imagens.** O roteiro não traz termos de busca, então o agente usa uma lista fixa de cenas quentes e humanas (mesa de família, mãos em oração, luz de vela na janela, caminhada ao nascer do sol). O planejador de cenas segue as regras de luz natural e sem rosto em close.
+5. **Short.** Continua saindo junto de cada vídeo completo, com um trecho do próprio episódio, na mesma voz. Shorts extras de 12h30 e 19h30 seguem adiados até a leitura de 02/01/2027.
+6. **Trava contra duplicação.** Passou a reconhecer o Short pelo `#Shorts` no título (ou duração até 45 segundos), porque um episódio do Muse na horizontal pode ter pouco mais de um minuto e continua sendo vídeo completo.
+7. **Mescla.** A cada 15 minutos o repositório avalia os PRs abertos de ramos `muse/...`. Se só trazem calendário, roteiros ou notas válidos, são mesclados sozinhos. Do contrário recebem o rótulo `revisar-claude` e um comentário com o motivo, e o Claude revisa.
+8. **Relatório.** Diário, às 23h30 de Brasília, em Issue.

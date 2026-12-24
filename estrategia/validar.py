@@ -95,11 +95,15 @@ def validar_roteiro(caminho, nome=None):
     return dados, erros
 
 
+HTML_ATIVO = re.compile(r"(<\s*/?\s*(script|iframe|img|object|embed|style|svg|form|a)\b|javascript:|on\w+\s*=)", re.I)
+
+
 def validar_nota(caminho):
+    """Notas não são faladas nem executadas; só barramos HTML ativo e as regras editoriais de saúde."""
     texto = Path(caminho).read_text(encoding="utf-8")
     erros = []
-    if PERIGOSO.search(texto):
-        erros.append("a nota tem link, código ou símbolo não permitido")
+    if HTML_ATIVO.search(texto):
+        erros.append("a nota tem HTML ou script")
     if PROIBIDOS.search(texto):
         erros.append("conteúdo fora das regras editoriais (saúde e tratamento)")
     return erros
