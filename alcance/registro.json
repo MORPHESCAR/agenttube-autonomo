@@ -358,5 +358,23 @@
   "acao": "playlist_item",
   "alvo": "Você ora por paz, mas sufoca sua família? #Shorts -> Mensagens curtas",
   "resultado": "ok"
+ },
+ {
+  "quando": "2026-12-24T13:08:20.044663+00:00",
+  "acao": "playlist_item",
+  "alvo": "Piloto de Natal: Deus entrou na sua casa bagunçada -> Salvação e seguir a Cristo",
+  "resultado": "ok"
+ },
+ {
+  "quando": "2026-12-24T13:08:21.316517+00:00",
+  "acao": "descricao",
+  "alvo": "Piloto de Natal: Deus entrou na sua casa bagunçada",
+  "resultado": "ok"
+ },
+ {
+  "quando": "2026-12-24T13:08:22.011699+00:00",
+  "acao": "playlist_item",
+  "alvo": "A casa que você esconde dos outros #Shorts -> Mensagens curtas",
+  "resultado": "ok"
  }
 ]
