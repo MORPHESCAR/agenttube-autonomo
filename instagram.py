@@ -732,7 +732,7 @@ def conferir():
         conferir_buffer()
         return
     if not token():
-        print("::notice title=Instagram token::IG_ACCESS_TOKEN não cadastrado (passo único do proprietário).", flush=True)
+        print("::notice title=Instagram sem chave::BUFFER_API_KEY não cadastrada (passo único do proprietário: instagram/PASSO_UNICO.md).", flush=True)
         return
     try:
         ig = identidade()
