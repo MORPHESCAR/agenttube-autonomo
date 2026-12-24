@@ -340,5 +340,23 @@
   "acao": "playlist_item",
   "alvo": "Para onde você pretende ir além de Jesus? #Shorts -> Mensagens curtas",
   "resultado": "ok"
+ },
+ {
+  "quando": "2026-12-24T01:25:51.854653+00:00",
+  "acao": "playlist_item",
+  "alvo": "Até quando você vai fingir que controla o amanhã? -> Fé e emoções",
+  "resultado": "ok"
+ },
+ {
+  "quando": "2026-12-24T01:25:52.170758+00:00",
+  "acao": "descricao",
+  "alvo": "Até quando você vai fingir que controla o amanhã?",
+  "resultado": "ok"
+ },
+ {
+  "quando": "2026-12-24T01:25:52.656927+00:00",
+  "acao": "playlist_item",
+  "alvo": "Você ora por paz, mas sufoca sua família? #Shorts -> Mensagens curtas",
+  "resultado": "ok"
  }
 ]
