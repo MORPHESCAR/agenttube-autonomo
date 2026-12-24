@@ -57,6 +57,7 @@ jobs:
         if: env.BUFFER_API_KEY != ''
         env:
           BUFFER_API_KEY: ${{ secrets.BUFFER_API_KEY }}
+          RASCUNHO_SO: story
         run: python instagram.py rascunhos
 # conferência 01:45
 # conferência 01:50

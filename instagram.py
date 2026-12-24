@@ -603,8 +603,9 @@ def criar_post_buffer(canal, item, rascunho=False):
     else:
         quando = (agora() + timedelta(minutes=ATRASO_MINUTOS)).strftime("%Y-%m-%dT%H:%M:%S.000Z")
         modo = f"mode: customScheduled, dueAt: {lit(quando)}"
-    meta = ("metadata: {instagram: {type: story}}" if item["tipo"] == "story"
-            else "metadata: {instagram: {type: %s, shouldShareToFeed: true}}" % _tipo_buffer(item))
+    # o Buffer exige shouldShareToFeed em todo post do Instagram; no story não vai ao feed
+    meta = "metadata: {instagram: {type: %s, shouldShareToFeed: %s}}" % (
+        _tipo_buffer(item), "false" if item["tipo"] == "story" else "true")
     consulta = ("mutation { createPost(input: {text: %s, channelId: %s, schedulingType: automatic, %s, assets: [%s], %s}) "
                 "{ ... on PostActionSuccess { post { id dueAt } } ... on MutationError { message } } }"
                 % (lit(texto_buffer(item)), lit(canal), modo, _ativos(item), meta))
@@ -690,7 +691,12 @@ def rascunhos():
     """Ensaio no Buffer: cria RASCUNHOS (não publicam) com a mídia do ensaio, para validar o envio por URL."""
     org, canal = buffer_canal()
     reg_ensaio = {"v": 1}
+    so = os.getenv("RASCUNHO_SO", "")
+    vistos = set()
     for item in ensaio_itens():
+        if (so and item["tipo"] != so) or item["tipo"] in vistos:
+            continue
+        vistos.add(item["tipo"])
         try:
             print(f"::notice title=Rascunho {item['tipo']}::criado {criar_post_buffer(canal, item, rascunho=True)}", flush=True)
         except Exception as e:
