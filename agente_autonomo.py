@@ -54,8 +54,8 @@ VOZ_MUSE = os.getenv("VOZ_MUSE", "pt-BR-AntonioNeural")            # episódios 
 VOZ_MUSE_VELOCIDADE = os.getenv("VOZ_MUSE_VELOCIDADE", "-8%")
 VOZ_MUSE_TOM = os.getenv("VOZ_MUSE_TOM", "-4%")
 BUSCAS_MUSE = [   # pessoas reais, luz natural, clima de casa (perfil do Muse); o roteiro não traz termos de busca
-    "family dinner table", "woman praying", "man thinking window", "mother daughter hug",
-    "family talking living room", "couple walking sunset", "friends talking coffee", "man reading bible"]
+    "man thinking window", "woman praying", "mother daughter hug", "family talking living room",
+    "friends talking coffee", "man reading bible", "couple walking sunset", "elderly couple holding hands"]
 VOZ_EDGE_RESERVA = ("pt-BR-AntonioNeural", "pt-BR-ThalitaMultilingualNeural", "pt-BR-FranciscaNeural")
 # Locução reserva (edge-tts). Para o estilo "rádio" no Edge use VOZ_VELOCIDADE=-14%, VOZ_TOM=-6Hz, VOZ_TRATAR=1.
 VOZ_VELOCIDADE = os.getenv("VOZ_VELOCIDADE", "-5%")
