@@ -58,3 +58,16 @@ Publicação definitiva, espelhando o canal, até o proprietário pedir para par
 - **Sem token.** Tudo é montado e guardado. Quando o segredo `IG_ACCESS_TOKEN` for cadastrado, o que ainda estiver dentro de 36 horas é publicado sozinho. Passo a passo para o proprietário em `instagram/PASSO_UNICO.md`.
 - **Registro e relatório.** `instagram/registro.json` guarda o estado de cada item (montado, publicado, barrado, falhou, vencido). O relatório diário traz publicado, aguardando, bloqueios, aviso de renovação do token (a partir do dia 50) e o plano do dia seguinte.
 - **Custo.** Nenhum novo: reaproveita o Short, as imagens do Cloudflare e os fluxos do GitHub já em uso.
+
+### Instagram pelo Buffer (decisão de 23/12/2026, substitui o caminho direto pela Meta)
+
+O bloqueio de segurança da Meta na conta de desenvolvedor segue desde 11/12 e a confirmação quebra com erro técnico. O caminho principal passa a ser o Buffer, plano gratuito, pela API GraphQL (`api.buffer.com`, chave pessoal). O token da Meta fica como reserva: se `IG_ACCESS_TOKEN` existir e `BUFFER_API_KEY` não, o fluxo usa a Meta.
+
+Conferido na documentação do Buffer: a API vale para todos os planos, inclusive o gratuito (1 chave, 3.000 requisições por mês, 150 a cada 15 minutos); o plano gratuito tem 3 canais e 10 posts agendados por canal; o post aceita imagem e vídeo por URL e, no Instagram, `type: post`, `reel` ou `story`. Não confirmei na documentação como o carrossel é marcado, então envio várias imagens como `post`; o ensaio com rascunhos valida isso antes de publicar de verdade. A publicação automática de Instagram exige conta profissional ligada à Página do Facebook; sem isso o Buffer só manda lembrete.
+
+- **Descoberta do canal.** O fluxo acha sozinho o canal Instagram cujo nome contém `mentesinspiradoras72026` e recusa qualquer outra conta ou canal desconectado. Só a chave precisa ser cadastrada.
+- **Agendamento.** Cada post é agendado para daqui a 5 minutos pelo Buffer (`customScheduled`). Depois de enviado, o estado no registro vai de `agendado` para `enviado` (confirmado quando sai da fila).
+- **Fila.** Antes de cada envio, o fluxo conta a fila do canal: com 10 posts agendados, espera vagar e não estoura o limite. Se o Buffer recusar, tenta de novo até 3 vezes e depois marca como falhou.
+- **Trava contra duplicação, sem opção de forçar.** Não agenda se o mesmo post (mesma primeira linha da legenda) já estiver na fila ou tiver sido enviado nas últimas 6 horas, nem se o registro já tiver um post do mesmo tipo no mesmo dia. Se a fila não puder ser consultada, não agenda. A validade do conteúdo montado continua sendo de 36 horas.
+- **Ensaio sem publicar.** `testar_instagram.yml` monta, hospeda e confere as URLs e, com a chave cadastrada, confere o canal e cria 3 rascunhos no Buffer (não publicam), um por tipo.
+- **Limites conhecidos.** O fluxo do Buffer só foi testado com a API simulada; a primeira execução com a chave real é o teste de verdade, e por isso o ensaio de rascunhos vem antes. Posts do Buffer ficam no nome do canal; stories automáticos dependem de a conta estar ligada à Página.

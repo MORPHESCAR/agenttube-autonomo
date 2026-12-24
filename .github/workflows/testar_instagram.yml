@@ -1,8 +1,8 @@
 name: Testar Instagram (sem publicar)
 
 # Ensaio: monta carrossel, Reel e story com os roteiros de 24/12, hospeda a mídia no ramo midia-instagram e confere se as
-# URLs públicas respondem com o tipo certo. Se houver IG_ACCESS_TOKEN, também confere o token (somente leitura).
-# Nada é publicado no Instagram e o registro não é alterado.
+# URLs públicas respondem com o tipo certo. Se houver BUFFER_API_KEY, confere a chave e o canal e cria 3 RASCUNHOS no Buffer
+# (não publicam; apague em Buffer > Rascunhos). Nada é publicado e o registro não é alterado.
 on:
   workflow_dispatch:
   push:
@@ -48,7 +48,13 @@ jobs:
             r=$(curl -sIL "https://cdn.jsdelivr.net/gh/${GITHUB_REPOSITORY}@${sha}/$u" | tr -d '\r' | grep -iE '^(HTTP|content-type|content-length)' | tr '\n' ' ')
             echo "::notice title=jsDelivr $u::$r"
           done
-      - name: Conferir o token (somente leitura)
+      - name: Conferir a chave do Buffer e o canal (somente leitura)
         env:
+          BUFFER_API_KEY: ${{ secrets.BUFFER_API_KEY }}
           IG_ACCESS_TOKEN: ${{ secrets.IG_ACCESS_TOKEN }}
         run: python instagram.py conferir
+      - name: Criar RASCUNHOS no Buffer (não publicam) para validar carrossel, Reel e story
+        if: env.BUFFER_API_KEY != ''
+        env:
+          BUFFER_API_KEY: ${{ secrets.BUFFER_API_KEY }}
+        run: python instagram.py rascunhos

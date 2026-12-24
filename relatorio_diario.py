@@ -112,9 +112,10 @@ def main():
     try:
         reg = json.loads((BASE / "instagram" / "registro.json").read_text(encoding="utf-8"))
         itens = reg.get("itens", [])
-        pub = [i for i in itens if i["estado"] == "publicado" and i.get("quando", "")[:10] >= (agora.astimezone(timezone.utc) - timedelta(days=1)).date().isoformat()
+        pub = [i for i in itens if i["estado"] in ("publicado", "enviado", "agendado") and i.get("quando")
                and datetime.fromisoformat(i["quando"]).astimezone(BRASILIA).date() == hoje]
-        L += [f"- Publicado hoje, {datetime.fromisoformat(i['quando']).astimezone(BRASILIA):%H:%M}: {i['tipo']} \"{i['titulo'][:70]}\"" for i in pub] or ["- Nada publicado hoje."]
+        rotulo = {"publicado": "publicado", "enviado": "enviado pelo Buffer", "agendado": "na fila do Buffer"}
+        L += [f"- {datetime.fromisoformat(i['quando']).astimezone(BRASILIA):%H:%M}, {rotulo[i['estado']]}: {i['tipo']} \"{i['titulo'][:70]}\"" for i in pub] or ["- Nada publicado hoje."]
         aguardando = [i for i in itens if i["estado"] == "montado"]
         if aguardando:
             L.append(f"- Montado e aguardando publicação: {len(aguardando)} item(ns) ({', '.join(i['tipo'] for i in aguardando)}).")
@@ -124,7 +125,7 @@ def main():
         if reg.get("bloqueio"):
             L.append(f"- BLOQUEIO: {reg['bloqueio']}")
         desde = reg.get("token", {}).get("desde")
-        if desde and (hoje - datetime.fromisoformat(desde).date()).days >= 50:
+        if desde and reg.get("token", {}).get("tipo") != "buffer" and (hoje - datetime.fromisoformat(desde).date()).days >= 50:
             L.append("- Atenção: o token do Instagram dura 60 dias e está perto de vencer; gere outro e cadastre no mesmo segredo.")
         amanha = json.loads((BASE / "estrategia" / "calendario.json").read_text(encoding="utf-8"))["dias"].get((hoje + timedelta(days=1)).isoformat())
         if amanha:

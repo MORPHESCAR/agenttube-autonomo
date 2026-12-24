@@ -6,9 +6,12 @@ O texto vem da mesma mensagem do vídeo (roteiro do Muse, ou Gemini de reserva);
   python instagram.py montar --insumos DIR     monta o que falta, a partir da execução do YouTube (saida/)
   python instagram.py publicar                 publica o que está montado e dentro da validade
   python instagram.py ensaio SERIE             monta com o roteiro de DATA_EDITORIAL, sem registro e sem publicar
+  python instagram.py conferir                 só leitura: confere a chave, o canal do Instagram e a fila
+  python instagram.py rascunhos                cria RASCUNHOS no Buffer (não publicam) para validar o envio de mídia
 
-Segredo necessário: IG_ACCESS_TOKEN (token de longa duração da API do Instagram com login do Instagram).
-Sem ele, tudo é montado e guardado, e a publicação acontece quando o token for cadastrado.
+Caminho principal: Buffer (plano gratuito, API GraphQL em api.buffer.com). Segredo: BUFFER_API_KEY.
+Reserva: API da Meta direta, com o segredo IG_ACCESS_TOKEN (só se um dia a Meta liberar a conta de desenvolvedor).
+Sem nenhum dos dois, tudo é montado e guardado, e a publicação acontece quando o segredo for cadastrado.
 Regras: trava contra duplicação antes de cada publicação (sem como contornar); só publica na conta certa;
 nada de curtidas, comentários, seguidores ou mensagens automáticas.
 """
@@ -416,7 +419,7 @@ def duplicado(item, midias, historias, reg):
     limite = agora() - timedelta(hours=JANELA_HORAS)
     tipo = item["tipo"]
     if tipo == "story":
-        if any(i["tipo"] == "story" and i["estado"] == "publicado" and i["data"] == item["data"] for i in reg["itens"]):
+        if any(i["tipo"] == "story" and i["estado"] in ("publicado", "agendado", "enviado") and i["data"] == item["data"] and i["chave"] != item["chave"] for i in reg["itens"]):
             return "já há story publicado hoje (registro)"
         if historias and any(_quando(h["timestamp"]).astimezone(BRASILIA).date().isoformat() == item["data"] for h in historias):
             return "já há story de hoje na conta"
@@ -458,12 +461,17 @@ def publicar_item(ig, item):
 def publicar():
     reg = carregar_registro()
     pendentes = [i for i in reg["itens"] if i["estado"] == "montado"]
-    if not pendentes:
+    if not pendentes and not (buffer_chave() and any(i["estado"] == "agendado" for i in reg["itens"])):
         log("Nada montado para publicar.")
         return
+    if buffer_chave():
+        reg.pop("bloqueio", None)
+        publicar_buffer(reg, pendentes)
+        salvar_registro(reg)
+        return
     if not token():
-        print("::notice title=Instagram sem token::Conteúdo montado e guardado. Publica sozinho assim que o segredo IG_ACCESS_TOKEN for cadastrado.", flush=True)
-        reg["bloqueio"] = "Falta cadastrar o segredo IG_ACCESS_TOKEN (passo único do proprietário)."
+        print("::notice title=Instagram sem chave::Conteúdo montado e guardado. Publica sozinho assim que o segredo BUFFER_API_KEY for cadastrado.", flush=True)
+        reg["bloqueio"] = "Falta cadastrar o segredo BUFFER_API_KEY (passo único do proprietário)."
         salvar_registro(reg)
         return
     reg.pop("bloqueio", None)
@@ -501,8 +509,228 @@ def publicar():
     salvar_registro(reg)
 
 
+
+# --------------------------------------------------------------------------
+# Buffer (caminho principal)
+# --------------------------------------------------------------------------
+
+BUFFER = "https://api.buffer.com"
+LIMITE_FILA = 10            # plano gratuito: 10 posts agendados por canal
+ATRASO_MINUTOS = 5          # o post é agendado para daqui a alguns minutos e sai pelo Buffer
+
+
+def buffer_chave():
+    return "".join(os.getenv("BUFFER_API_KEY", "").split()).strip("\"'")
+
+
+def lit(valor):
+    """Texto como literal GraphQL."""
+    return json.dumps(valor, ensure_ascii=False)
+
+
+def gql(consulta, tentativas=3):
+    ultimo = None
+    for t in range(1, tentativas + 1):
+        req = urllib.request.Request(BUFFER, data=json.dumps({"query": consulta}).encode(), method="POST",
+                                     headers={"Authorization": f"Bearer {buffer_chave()}", "Content-Type": "application/json",
+                                              "User-Agent": "AgentTube"})
+        try:
+            with urllib.request.urlopen(req, timeout=60) as r:
+                dados = json.loads(r.read().decode())
+            if dados.get("errors"):
+                raise RuntimeError("Buffer: " + "; ".join(e.get("message", "?") for e in dados["errors"])[:300])
+            return dados["data"]
+        except urllib.error.HTTPError as e:
+            corpo = e.read().decode(errors="replace")[:300]
+            ultimo = RuntimeError(f"Buffer HTTP {e.code}: {corpo}")
+            if e.code not in (429, 500, 502, 503, 504):
+                raise ultimo
+        except (urllib.error.URLError, TimeoutError, ConnectionError) as e:
+            ultimo = RuntimeError(f"rede: {e}")
+        time.sleep(4 * t)
+    raise ultimo
+
+
+def buffer_canal():
+    """Acha o canal do Instagram certo. Devolve (organizacao, canal_id). Recusa qualquer outra conta."""
+    orgs = gql("query { account { organizations { id name } } }")["account"]["organizations"]
+    achados = []
+    for o in orgs:
+        canais = gql('query { channels(input: {organizationId: %s}) { id name displayName service isDisconnected isLocked } }'
+                     % lit(o["id"]))["channels"]
+        for c in canais:
+            nome = f"{c.get('name', '')} {c.get('displayName', '')}".lower()
+            if str(c.get("service", "")).lower() == "instagram" and CONTA in nome:
+                achados.append((o["id"], c))
+    if not achados:
+        raise RuntimeError(f"não há canal do Instagram @{CONTA} conectado neste Buffer")
+    org, canal = achados[0]
+    if canal.get("isDisconnected") or canal.get("isLocked"):
+        raise RuntimeError("o canal do Instagram no Buffer está desconectado ou bloqueado; reconecte pelo site do Buffer")
+    return org, canal["id"]
+
+
+def buffer_posts(org, canal, status, quantos=40):
+    consulta = ('query { posts(first: %d, input: {organizationId: %s, sort: [{field: createdAt, direction: desc}], '
+                'filter: {status: [%s]}}) { edges { node { id text dueAt channelId status } } } }' % (quantos, lit(org), status))
+    nos = [e["node"] for e in gql(consulta)["posts"]["edges"]]
+    return [n for n in nos if n.get("channelId") == canal]
+
+
+def _tipo_buffer(item):
+    return {"carrossel": "post", "reel": "reel", "story": "story"}[item["tipo"]]
+
+
+def _ativos(item):
+    if item["tipo"] == "carrossel":
+        return ", ".join("{image: {url: %s}}" % lit(url_publica(item, a)) for a in item["arquivos"])
+    if item["tipo"] == "reel":
+        return "{video: {url: %s}}" % lit(url_publica(item, "reel.mp4"))
+    return "{image: {url: %s}}" % lit(url_publica(item, "story.jpg"))
+
+
+def texto_buffer(item):
+    return f"Story {item['data']}" if item["tipo"] == "story" else item.get("legenda", "")
+
+
+def primeira_linha(item):
+    return texto_buffer(item).split("\n", 1)[0].strip()
+
+
+def criar_post_buffer(canal, item, rascunho=False):
+    if rascunho:
+        modo = "mode: addToQueue, saveToDraft: true"
+    else:
+        quando = (agora() + timedelta(minutes=ATRASO_MINUTOS)).strftime("%Y-%m-%dT%H:%M:%S.000Z")
+        modo = f"mode: customScheduled, dueAt: {lit(quando)}"
+    meta = ("metadata: {instagram: {type: story}}" if item["tipo"] == "story"
+            else "metadata: {instagram: {type: %s, shouldShareToFeed: true}}" % _tipo_buffer(item))
+    consulta = ("mutation { createPost(input: {text: %s, channelId: %s, schedulingType: automatic, %s, assets: [%s], %s}) "
+                "{ ... on PostActionSuccess { post { id dueAt } } ... on MutationError { message } } }"
+                % (lit(texto_buffer(item)), lit(canal), modo, _ativos(item), meta))
+    r = gql(consulta)["createPost"]
+    if "post" not in r:
+        raise RuntimeError(f"o Buffer recusou o post: {r.get('message', r)}"[:300])
+    return r["post"]["id"]
+
+
+def buffer_duplicado(item, fila, enviados, reg):
+    """Trava contra duplicação no Buffer. Devolve o motivo (texto) se NÃO deve agendar, ou None se pode."""
+    if any(i["tipo"] == item["tipo"] and i["data"] == item["data"] and i["chave"] != item["chave"]
+           and i["estado"] in ("agendado", "enviado") for i in reg["itens"]):
+        return "já há um post deste tipo hoje no registro"
+    linha = primeira_linha(item)
+    limite = agora() - timedelta(hours=JANELA_HORAS)
+    for p in fila:
+        if (p.get("text") or "").split("\n", 1)[0].strip() == linha:
+            return f"o mesmo post já está na fila do Buffer ({p['id']})"
+    for p in enviados or []:
+        quando = p.get("dueAt")
+        recente = True
+        if quando:
+            try:
+                recente = datetime.fromisoformat(quando.replace("Z", "+00:00")) >= limite
+            except ValueError:
+                pass
+        if recente and (p.get("text") or "").split("\n", 1)[0].strip() == linha:
+            return f"o mesmo post já foi enviado pelo Buffer ({p['id']})"
+    return None
+
+
+def publicar_buffer(reg, pendentes):
+    try:
+        org, canal = buffer_canal()
+        fila = buffer_posts(org, canal, "scheduled")
+    except Exception as e:
+        reg["bloqueio"] = f"Não consegui falar com o Buffer: {str(e)[:220]}"
+        aviso(reg["bloqueio"])
+        return
+    try:
+        enviados = buffer_posts(org, canal, "sent", 20)
+    except Exception as e:
+        enviados = None
+        aviso(f"Não consegui listar os envios recentes do Buffer ({str(e)[:120]}); a trava usa a fila e o registro.")
+    impressao = hashlib.sha256(buffer_chave().encode()).hexdigest()[:8]
+    if reg.get("token", {}).get("impressao") != impressao:
+        reg["token"] = {"impressao": impressao, "desde": hoje(), "tipo": "buffer"}
+    for item in pendentes:
+        if agora() - datetime.fromisoformat(item["criado"]) > timedelta(hours=VALIDADE_HORAS):
+            item.update(estado="vencido", motivo=f"não saiu em {VALIDADE_HORAS} horas")
+            continue
+        if len(fila) >= LIMITE_FILA:
+            item["motivo"] = f"fila do Buffer cheia ({len(fila)} de {LIMITE_FILA}); espera vagar"
+            log(f"{item['chave']}: {item['motivo']}")
+            continue
+        motivo = buffer_duplicado(item, fila, enviados, reg)
+        if motivo:
+            item.update(estado="barrado", motivo=motivo)
+            aviso(f"Trava contra duplicação: {item['chave']} não foi agendado ({motivo}).")
+            continue
+        try:
+            item["id"] = criar_post_buffer(canal, item)
+            item.update(estado="agendado", quando=agora().isoformat())
+            item.pop("motivo", None)
+            fila.append({"id": item["id"], "text": texto_buffer(item)})
+            log(f"{item['chave']}: agendado no Buffer ({item['id']})")
+        except Exception as e:
+            item["tentativas"] = item.get("tentativas", 0) + 1
+            item["motivo"] = str(e)[:250]
+            if item["tentativas"] >= 3:
+                item["estado"] = "falhou"
+            aviso(f"{item['chave']}: envio ao Buffer falhou ({item['motivo']})")
+    # confirma o que já saiu: agendado há mais de 1 hora e que não está mais na fila foi enviado pelo Buffer
+    ids_na_fila = {p["id"] for p in fila}
+    for i in reg["itens"]:
+        if i["estado"] == "agendado" and i.get("id") not in ids_na_fila and \
+                agora() - datetime.fromisoformat(i["quando"]) > timedelta(hours=1):
+            i["estado"] = "enviado"
+
+
+def rascunhos():
+    """Ensaio no Buffer: cria RASCUNHOS (não publicam) com a mídia do ensaio, para validar o envio por URL."""
+    org, canal = buffer_canal()
+    reg_ensaio = {"v": 1}
+    for item in ensaio_itens():
+        try:
+            print(f"::notice title=Rascunho {item['tipo']}::criado {criar_post_buffer(canal, item, rascunho=True)}", flush=True)
+        except Exception as e:
+            print(f"::error title=Rascunho {item['tipo']}::{str(e)[:300]}", flush=True)
+
+
+def ensaio_itens():
+    """Itens do ensaio, já hospedados (lê o commit gravado por 'hospedar')."""
+    sha = (SAIDA / "_sha.txt").read_text(encoding="utf-8").strip()
+    saida = []
+    for pasta in sorted(SAIDA.glob("20*")):
+        if not pasta.is_dir():
+            continue
+        tipo = pasta.name.split("-", 3)[3]
+        arquivos = sorted(p.name for p in pasta.iterdir())
+        saida.append({"chave": pasta.name, "data": "-".join(pasta.name.split("-")[:3]), "tipo": tipo, "titulo": "Ensaio",
+                      "arquivos": arquivos, "legenda": f"ENSAIO sem publicar ({tipo})",
+                      "url_base": f"https://cdn.jsdelivr.net/gh/{REPO}@{sha}/{pasta.name}"})
+    return saida
+
+
+def conferir_buffer():
+    if not buffer_chave():
+        print("::notice title=Buffer::BUFFER_API_KEY não cadastrada (passo único do proprietário).", flush=True)
+        return False
+    try:
+        org, canal = buffer_canal()
+        fila = buffer_posts(org, canal, "scheduled")
+        print(f"::notice title=Buffer::chave válida; canal do Instagram @{CONTA} encontrado; {len(fila)} post(s) na fila (limite {LIMITE_FILA}).", flush=True)
+    except Exception as e:
+        print(f"::error title=Buffer::{str(e)[:300]}", flush=True)
+        sys.exit(1)
+    return True
+
+
 def conferir():
-    """Só leitura: diz se há token, de que conta é e o que já existe na conta. Não publica nada."""
+    """Só leitura: diz se há chave do Buffer ou token da Meta e o que já existe na conta. Não publica nada."""
+    if buffer_chave():
+        conferir_buffer()
+        return
     if not token():
         print("::notice title=Instagram token::IG_ACCESS_TOKEN não cadastrado (passo único do proprietário).", flush=True)
         return
@@ -565,6 +793,8 @@ if __name__ == "__main__":
         hospedar()
     elif modo == "conferir":
         conferir()
+    elif modo == "rascunhos":
+        rascunhos()
     elif modo == "publicar":
         publicar()
     elif modo == "ensaio":

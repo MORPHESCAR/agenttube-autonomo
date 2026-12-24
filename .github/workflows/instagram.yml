@@ -1,6 +1,6 @@
 name: Instagram
 
-# Monta e publica no @mentesinspiradoras72026 o que o canal produz: ~10h carrossel (Salvação), ~22h Reel (Fé e emoções)
+# Monta e publica (pelo Buffer, plano gratuito) no @mentesinspiradoras72026 o que o canal produz: ~10h carrossel (Salvação), ~22h Reel (Fé e emoções)
 # e 1 story por dia. Roda depois de cada "Publicar Video Diario" (10h e 22h de Brasília, que usa o fuso America/Sao_Paulo
 # pelo cron-job.org) e a cada 3 horas para publicar o que ficou montado. Trava contra duplicação em instagram.py (sem opção de forçar).
 on:
@@ -60,9 +60,10 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: python instagram.py hospedar
 
-      - name: Publicar (com trava contra duplicação)
+      - name: Publicar pelo Buffer (com trava contra duplicação)
         env:
-          IG_ACCESS_TOKEN: ${{ secrets.IG_ACCESS_TOKEN }}
+          BUFFER_API_KEY: ${{ secrets.BUFFER_API_KEY }}
+          IG_ACCESS_TOKEN: ${{ secrets.IG_ACCESS_TOKEN }}   # reserva: API da Meta direta, só se um dia a Meta liberar
         run: |
           sleep 15
           python instagram.py publicar

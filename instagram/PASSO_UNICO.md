@@ -1,28 +1,34 @@
-# Passo único para o Instagram começar a publicar
+# Passo único para o Instagram começar a publicar (pelo Buffer)
 
-Tudo já está montado: o fluxo "Instagram" monta o carrossel (10h), o Reel (22h) e o story diário, guarda o conteúdo e publica
-sozinho assim que existir o segredo `IG_ACCESS_TOKEN` no GitHub. Falta só gerar esse token na conta do projeto e cadastrá-lo.
-Nunca cole o token no chat: ele vai direto do site da Meta para o campo do GitHub.
+O fluxo "Instagram" já monta o carrossel (10h), o Reel (22h) e o story diário, guarda o conteúdo por 36 horas e agenda sozinho
+no Buffer assim que existir o segredo `BUFFER_API_KEY` no GitHub. O plano gratuito do Buffer basta: 3 canais, 10 posts na fila
+por canal (o fluxo reabastece conforme publica) e API incluída, sem cartão. Falta só conectar o Instagram e gerar a chave.
+Nunca cole a chave no chat: ela vai direto do Buffer para o campo do GitHub.
 
-## 1. Gerar o token (na Conta Meta do projeto, a do e-mail mentesinspiradoras7@gmail.com)
+## 1. Criar a conta e conectar o Instagram
 
-1. Abra https://developers.facebook.com/apps e entre com a Conta Meta do projeto.
-2. Clique no app "Mentes Inspiradoras Publicador".
-3. No menu da esquerda, abra "Casos de uso" e clique em "Personalizar" no caso "Gerenciar mensagens e conteúdo no Instagram".
-4. Escolha "Configuração da API com login do Instagram" (se só aparecer "login unificado", use a opção do Instagram, sem Página do Facebook).
-5. Na seção de tokens de acesso, clique em "Adicionar conta", entre no Instagram @mentesinspiradoras72026 e aceite as permissões.
-6. Ao lado da conta, clique em "Gerar token" e depois em "Copiar". É um token de longa duração (60 dias).
+1. Abra https://buffer.com e clique em "Get started for free" (ou "Começar grátis"). Cadastre-se com o e-mail do projeto,
+   mentesinspiradoras7@gmail.com, e escolha o plano Free (sem cartão).
+2. No Buffer, clique em "Connect a channel" (conectar um canal) e escolha Instagram.
+3. O Buffer vai pedir para entrar pela Meta e escolher a conta. Use a Conta Meta do projeto, a do mesmo e-mail, e selecione
+   o @mentesinspiradoras72026 (e a Página "Mentes Inspiradoras", se ele pedir). Para publicar sozinho, a conta precisa ser
+   profissional e estar ligada à Página do Facebook do projeto. Se o Buffer disser que o Instagram só pode receber lembretes,
+   é porque essa ligação com a Página ainda falta.
 
-Se a Meta pedir "Confirmação de conta necessária" na conta de desenvolvedor (foi o que travou em 11/12), é preciso concluir essa confirmação antes. Os nomes dos botões podem variar um pouco, mas a sequência é essa.
+## 2. Gerar a chave da API
 
-## 2. Cadastrar no GitHub
+1. Com o Buffer aberto, entre em https://publish.buffer.com/settings/api (ou clique na sua foto, "Settings", "API").
+2. Clique em criar uma nova chave ("Create API key"), dê um nome (por exemplo, agenttube) e marque as permissões de ler canais
+   e de criar e ler posts, se ele pedir para escolher.
+3. Copie a chave. Só o dono da conta consegue criá-la, e o plano gratuito permite 1 chave.
+
+## 3. Cadastrar no GitHub
 
 1. Abra https://github.com/MORPHESCAR/agenttube-autonomo/settings/secrets/actions/new
-2. Em "Name", escreva exatamente: IG_ACCESS_TOKEN
-3. Em "Secret", cole o token copiado e clique em "Add secret".
+2. Em "Name", escreva exatamente: BUFFER_API_KEY
+3. Em "Secret", cole a chave e clique em "Add secret".
 
-Pronto. A cada 3 horas o fluxo confere e publica o que estiver montado (até 36 horas depois de montado), sempre com a trava contra duplicação.
+Pronto. A cada 3 horas, e depois de cada vídeo do YouTube, o fluxo confere o Buffer e agenda o que estiver montado, sempre com
+a trava contra duplicação. Se algo estiver errado (canal desconectado, fila cheia, chave recusada), aparece no relatório diário.
 
-## 3. Renovação
-
-O token dura 60 dias. O relatório diário avisa a partir do dia 50. Para renovar, repita o passo 1 e substitua o valor do mesmo segredo (passo 2, clicando no lápis do IG_ACCESS_TOKEN).
+A chave do Buffer não tem prazo de 60 dias como o token da Meta. O token da Meta continua como reserva (`IG_ACCESS_TOKEN`).
