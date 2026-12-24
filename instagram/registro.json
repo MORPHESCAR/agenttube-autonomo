@@ -1,0 +1,47 @@
+{
+ "versao": 1,
+ "itens": [
+  {
+   "chave": "2026-12-24-carrossel",
+   "data": "2026-12-24",
+   "tipo": "carrossel",
+   "titulo": "Piloto de Natal: Deus entrou na sua casa bagunçada",
+   "serie": "salvacao",
+   "estado": "agendado",
+   "arquivos": [
+    "slide01.jpg",
+    "slide02.jpg",
+    "slide03.jpg",
+    "slide04.jpg",
+    "slide05.jpg",
+    "slide06.jpg"
+   ],
+   "legenda": "Piloto de Natal: Deus entrou na sua casa bagunçada\n\nDeus entrou na sua casa bagunçada. Não na casa que você mostra para os outros, mas naquela que você esconde: a ansiedade que não dorme, a culpa que volta de madrugada, o cansaço de fingir que está tudo bem.\n\nQual é o \"cômodo bagunçado\" da sua vida que você mais esconde dos outros?\n\nVídeo completo no canal Mentes Inspiradoras, no YouTube.\nConteúdo de reflexão, que não substitui o acompanhamento de um psicólogo ou médico.\n\n#fé #Jesus #Bíblia #MentesInspiradoras #reflexão",
+   "criado": "2026-12-24T13:08:39.991839+00:00",
+   "url_base": "https://cdn.jsdelivr.net/gh/MORPHESCAR/agenttube-autonomo@d2c4bfe4a5be0b91873099399d08fe457f70d543/2026-12-24-carrossel",
+   "id": "6b2d196df3f624c49fe221b9",
+   "quando": "2026-12-24T13:09:01.809952+00:00"
+  },
+  {
+   "chave": "2026-12-24-story",
+   "data": "2026-12-24",
+   "tipo": "story",
+   "titulo": "Piloto de Natal: Deus entrou na sua casa bagunçada",
+   "serie": "salvacao",
+   "estado": "agendado",
+   "arquivos": [
+    "story.jpg"
+   ],
+   "legenda": "",
+   "criado": "2026-12-24T13:08:40.223640+00:00",
+   "url_base": "https://cdn.jsdelivr.net/gh/MORPHESCAR/agenttube-autonomo@d2c4bfe4a5be0b91873099399d08fe457f70d543/2026-12-24-story",
+   "id": "6b2d196e2880381f195a754d",
+   "quando": "2026-12-24T13:09:03.026927+00:00"
+  }
+ ],
+ "token": {
+  "impressao": "c051fc4d",
+  "desde": "2026-12-24",
+  "tipo": "buffer"
+ }
+}
