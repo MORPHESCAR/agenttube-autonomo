@@ -2,6 +2,17 @@
 
 Registro das decisões fechadas na Issue "Mesa Muse–Claude — conversa e decisões". Cada decisão vale até outra decisão registrada aqui substituí-la. Mais recente em cima.
 
+## 25/12/2026 · Pacote de segurança do repositório público
+
+- Pedido do proprietário (25/12): mais proteção sem tornar o repositório privado e sem custo.
+- Feito: licença "todos os direitos reservados" (PR 43) e Guardião (`guardiao.py`, fluxo `guardiao.yml`), que vigia contas de fora, cópias
+  e chaves expostas em ramos, comentários, Issues e PRs. Só lê e avisa, numa Issue, quando acha algo novo. O auditor passou a reconhecer
+  a chave do Claude.
+- Com o proprietário, nas configurações do GitHub: bloqueio de chave exposta, análise de código, PR e Issue só de colaboradores, limite de
+  interação (vence em até 6 meses) e proteção da main.
+- Proteção da main: só contra apagar e contra reescrever o histórico. Não exigir PR nem aprovação, porque os fluxos diários gravam direto na main.
+- Limite conhecido: repositório público pode ser copiado; a licença protege no papel, não tecnicamente.
+
 ## 25/12/2026 · Mescla na hora e recebimento de áudio e imagem
 
 - Pedido do proprietário (25/12), com o aval do Muse na Mesa: corrigir a mescla e receber áudio e imagem, com ensaio antes de valer.

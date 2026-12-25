@@ -1,0 +1,49 @@
+name: Guardião (estranhos, cópias e chaves expostas)
+
+# Vigia a exposição pública do repositório. Só lê e avisa, numa Issue, quando acha algo novo. Regras em guardiao.py.
+# Pelo botão "Run workflow" roda como ensaio e não publica nada, a menos que "avisar" seja marcado.
+on:
+  schedule:
+    - cron: '20 1,7,13,19 * * *'     # 22h20, 4h20, 10h20 e 16h20 de Brasília
+  fork:
+  issues:
+    types: [opened, edited]
+  issue_comment:
+    types: [created, edited]
+  workflow_dispatch:
+    inputs:
+      avisar:
+        description: 'Avisar de verdade (desmarcado: só ensaio)'
+        type: boolean
+        default: false
+
+permissions: {}
+
+concurrency:
+  group: guardiao
+  cancel-in-progress: false
+
+jobs:
+  vigiar:
+    # Nos eventos de texto, só roda na hora se quem escreveu é de fora; o resto é visto no horário.
+    if: >-
+      github.event_name == 'schedule' || github.event_name == 'fork' || github.event_name == 'workflow_dispatch' ||
+      (github.actor != github.repository_owner && !endsWith(github.actor, '[bot]'))
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: read
+      pull-requests: read
+      issues: write
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          ref: main
+      - name: Trazer os outros ramos (só o conteúdo atual)
+        run: git fetch -q --depth 1 origin '+refs/heads/*:refs/remotes/origin/*'
+      - name: Vigiar
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+          MODO: ${{ (github.event_name != 'workflow_dispatch' || inputs.avisar) && '--avisar' || '' }}
+        run: python3 guardiao.py ${MODO:+"$MODO"}

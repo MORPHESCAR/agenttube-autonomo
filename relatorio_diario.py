@@ -145,6 +145,7 @@ def main():
         runs_a = api("actions/runs?per_page=100")["workflow_runs"]
         for nome, funcao in (("Vigia de publicação", "confere se o vídeo das 10h e das 22h foi disparado"),
                              ("Auditor do repositório", "confere logo, tela final, trava e calendário"),
+                             ("Guardião", "vigia estranhos, cópias e chaves expostas; só avisa quando acha algo"),
                              ("Diretor de Alcance", "lê o alcance e ajusta o rodízio de temas")):
             do = [x for x in runs_a if x["name"].startswith(nome)]
             L.append(f"- {nome} ({funcao}): " + (f"última execução {dia_hora(do[0]['created_at'])}, {do[0]['conclusion'] or do[0]['status']}." if do else "ainda sem execução."))
@@ -174,7 +175,8 @@ def main():
     try:
         pend = []
         for i in api("issues?state=open&per_page=30"):
-            if "pull_request" not in i and ("falhou" in i["title"] or "Trava contra duplicação" in i["title"]):
+            if "pull_request" not in i and ("falhou" in i["title"] or "Trava contra duplicação" in i["title"]
+                                              or i["title"].startswith("Guardião")):
                 pend.append(f"- Issue #{i['number']}: {i['title']}")
         espera = [p for p in api("pulls?state=open&per_page=30") if any(l["name"] == "revisar-claude" for l in p["labels"])]
         try:

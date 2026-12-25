@@ -49,6 +49,7 @@ PADROES_SEGREDO = [
     (r"AIza[0-9A-Za-z_\-]{35}", "chave do Google/Gemini"),
     (r"gh[pousr]_[0-9A-Za-z]{36,}", "token do GitHub"),
     (r"github_pat_[0-9A-Za-z_]{40,}", "token do GitHub"),
+    (r"sk-ant-[A-Za-z0-9_\-]{20,}", "chave do Claude"),
     (r"xox[baprs]-[0-9A-Za-z\-]{10,}", "token do Slack"),
     (r"-----BEGIN [A-Z ]*PRIVATE KEY-----", "chave privada"),
     (r"\"refresh_token\"\s*:\s*\"[^\"]{10,}\"", "token de atualização do Google"),
