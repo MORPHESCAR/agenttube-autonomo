@@ -1,6 +1,7 @@
 name: Acionador do Claude (analisa e responde)
 
-# Acorda o Claude quando o Muse ou o proprietário escrevem [ACIONAR-CLAUDE] ou @claude num comentário ou PR.
+# Acorda o Claude quando o Muse ou o proprietário escrevem [ACIONAR-CLAUDE] ou @claude num comentário de Issue ou PR.
+# Marca só no texto de um PR novo é vista na conferência seguinte: o GitHub bloqueia pull_request_target em repositório público desde 02/12/2026.
 # Só analisa e responde: não altera código, não publica vídeo, não muda horário. Regras em estrategia/notas/decisoes-muse-claude.md.
 # Segurança (o repositório é público):
 # - só entram textos da conta do proprietário (o Muse escreve por ela); terceiros são ignorados;
@@ -9,8 +10,6 @@ name: Acionador do Claude (analisa e responde)
 on:
   issue_comment:
     types: [created]
-  pull_request_target:        # usa sempre este arquivo e o código da main, nunca o do PR
-    types: [opened, reopened]
   schedule:
     - cron: '30 11 * * *'     # 08h30 de Brasília
     - cron: '30 20 * * *'     # 17h30 de Brasília
@@ -27,10 +26,7 @@ jobs:
     if: >-
       github.event_name == 'schedule' || github.event_name == 'workflow_dispatch' ||
       (github.event_name == 'issue_comment' && github.event.comment.user.login == github.repository_owner &&
-       (contains(github.event.comment.body, '[ACIONAR-CLAUDE]') || contains(github.event.comment.body, '@claude'))) ||
-      (github.event_name == 'pull_request_target' && github.event.pull_request.user.login == github.repository_owner &&
-       github.event.pull_request.head.repo.full_name == github.repository &&
-       (contains(github.event.pull_request.body, '[ACIONAR-CLAUDE]') || contains(github.event.pull_request.body, '@claude')))
+       (contains(github.event.comment.body, '[ACIONAR-CLAUDE]') || contains(github.event.comment.body, '@claude')))
     runs-on: ubuntu-latest
     timeout-minutes: 20
     permissions:

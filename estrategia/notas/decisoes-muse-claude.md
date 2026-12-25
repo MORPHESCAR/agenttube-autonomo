@@ -7,7 +7,8 @@ Registro das decisões fechadas na Issue "Mesa Muse–Claude — conversa e deci
 - Decisão do proprietário (25/12): o Claude atende os pedidos do Muse no GitHub sem ele precisar dar o recado, em definitivo e sem custo novo.
 - Função: analisar e responder. Não altera código, não mescla, não publica vídeo e não muda horário. Mudança de código fica com plano escrito
   e é feita na sessão do Claude com o proprietário.
-- Como chamar: escrever `[ACIONAR-CLAUDE]` num comentário de Issue ou PR, ou no texto de um PR novo. Sem a marca, o Claude não acorda.
+- Como chamar: escrever `[ACIONAR-CLAUDE]` num comentário de Issue ou PR. Sem a marca, o Claude não acorda. Em PR novo, abrir o PR e
+  depois comentar com a marca: só no texto do PR, ela espera a conferência seguinte (o GitHub bloqueia o disparo por abertura de PR).
   Conferência extra às 08h30 e 17h30, só se houver ponto aberto.
 - Um comentário por assunto, com as perguntas juntas. Limite de 12 respostas em 24 horas; o que passar fica para a conferência seguinte.
   Não usar a marca só para agradecer ou confirmar.
