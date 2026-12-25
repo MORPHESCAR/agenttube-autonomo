@@ -5,8 +5,7 @@ name: Ensaiar episódio (sem publicar)
 # - Botão "Run workflow": cria um pacote de exemplo em base64 e ensaia.
 on:
   push:
-    branches: ['ensaio/**']
-    paths: ['episodios/**']
+    branches: ['claude/ensaio-midia']
   workflow_dispatch:
 
 permissions: {}
