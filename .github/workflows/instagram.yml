@@ -1,7 +1,7 @@
 name: Instagram
 
-# Monta e publica (pelo Buffer, plano gratuito) no @mentesinspiradoras72026 o que o canal produz: ~10h carrossel (Salvação), ~22h Reel (Fé e emoções)
-# e 1 story por dia. Roda depois de cada "Publicar Video Diario" (10h e 22h de Brasília, que usa o fuso America/Sao_Paulo
+# Monta e publica (pelo Buffer, plano gratuito) no @mentesinspiradoras72026 o que o canal produz: ~22h Reel (Fé e emoções)
+# e 1 story por dia (sem carrossel desde 25/12/2026, decisão do proprietário). Roda depois de cada "Publicar Video Diario" (10h e 22h de Brasília, que usa o fuso America/Sao_Paulo
 # pelo cron-job.org) e a cada 3 horas para publicar o que ficou montado. Trava contra duplicação em instagram.py (sem opção de forçar).
 on:
   workflow_run:

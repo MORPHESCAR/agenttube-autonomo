@@ -2,6 +2,12 @@
 
 Registro das decisões fechadas na Issue "Mesa Muse–Claude — conversa e decisões". Cada decisão vale até outra decisão registrada aqui substituí-la. Mais recente em cima.
 
+## 25/12/2026 · Instagram sem carrossel
+
+- Decisão do proprietário (25/12): o carrossel sai do Instagram. Substitui, só nesse ponto, o "Padrão visual do Instagram" de 24/12.
+- Fica como estava: Reel depois do vídeo das 22h e 1 story por dia.
+- Muse: não escrever mais "Slides:" para o Instagram das 10h.
+
 ## 24/12/2026 · Direção editorial do proprietário e ampliação do escopo da Mesa
 
 - Direção editorial (via Muse, 24/12): o canal é sempre voltado ao cenário cristão, com o objetivo de alertar para a vinda de Cristo, com temas e ensinos orientativos, sempre mostrando a Bíblia e explicando de forma simples, aplicada aos dias de hoje. Cristo no centro, sem denominação, texto bíblico em cada mensagem, sem sensacionalismo, sem marcar data, sem usar medo para explorar a fé.

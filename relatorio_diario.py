@@ -133,7 +133,7 @@ def main():
             L.append("- Atenção: o token do Instagram dura 60 dias e está perto de vencer; gere outro e cadastre no mesmo segredo.")
         amanha = json.loads((BASE / "estrategia" / "calendario.json").read_text(encoding="utf-8"))["dias"].get((hoje + timedelta(days=1)).isoformat())
         if amanha:
-            L.append(f"- Planejado para amanhã: carrossel das 10h ({amanha['salvacao']}), Reel das 22h ({amanha['emocoes']}) e 1 story.")
+            L.append(f"- Planejado para amanhã: Reel das 22h ({amanha['emocoes']}) e 1 story.")
     except FileNotFoundError:
         L.append("- Ainda sem registro: o fluxo do Instagram ainda não rodou.")
     except Exception as e:
