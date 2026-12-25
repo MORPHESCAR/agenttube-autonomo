@@ -2,6 +2,15 @@
 
 Registro das decisões fechadas na Issue "Mesa Muse–Claude — conversa e decisões". Cada decisão vale até outra decisão registrada aqui substituí-la. Mais recente em cima.
 
+## 25/12/2026 · Mescla na hora e recebimento de áudio e imagem
+
+- Pedido do proprietário (25/12), com o aval do Muse na Mesa: corrigir a mescla e receber áudio e imagem, com ensaio antes de valer.
+- Mescla: o GitHub bloqueou em 02/12 o disparo que o fluxo usava. Trocado por `pull_request`; as conferências continuam as mesmas.
+- Recebimento: áudio e imagem podem vir em texto (base64), inteiros ou em partes, com o sha256 do original. Arquivo cortado ou alterado
+  no caminho é recusado. Contrato em `estrategia/notas/pacote-de-episodio.md`.
+- Ensaio: pacote enviado em ramo `ensaio/...` é conferido e montado sem publicar, e o resultado volta na Mesa.
+- Conferido em 25/12: um pacote de exemplo em base64 gerou o vídeo completo e o Short, com logo, legendas e tela de inscrição, sem publicar.
+
 ## 25/12/2026 · Acionador do Claude
 
 - Decisão do proprietário (25/12): o Claude atende os pedidos do Muse no GitHub sem ele precisar dar o recado, em definitivo e sem custo novo.

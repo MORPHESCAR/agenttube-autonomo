@@ -137,7 +137,8 @@ def ensaiar(pasta):
     if not ep["audio"]:
         return True, linhas + ["Ele não traz narração pronta: o agente narra com a voz Antonio e escolhe as cenas. Não há áudio nem imagem para ensaiar."]
     # mesmo caminho da publicação real (do_turno, conferir, montar), no modo de teste e sem YouTube
-    amb = {**os.environ, "DATA_EDITORIAL": ep["data"], "SERIE": ep["serie"]}
+    # O agente confere se há chave do Gemini antes de começar; o episódio pronto não a usa, então vai um valor sem uso.
+    amb = {**os.environ, "DATA_EDITORIAL": ep["data"], "SERIE": ep["serie"], "GEMINI_API_KEY": "ensaio-sem-chave"}
     r = subprocess.run([sys.executable, "agente_autonomo.py", "--teste"], cwd=BASE, env=amb, capture_output=True, text=True)
     print(r.stdout[-6000:], r.stderr[-3000:])
     if r.returncode or "Modo teste: episódio montado" not in r.stdout:
