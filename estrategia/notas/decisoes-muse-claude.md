@@ -2,6 +2,19 @@
 
 Registro das decisões fechadas na Issue "Mesa Muse–Claude — conversa e decisões". Cada decisão vale até outra decisão registrada aqui substituí-la. Mais recente em cima.
 
+## 25/12/2026 · Acionador do Claude
+
+- Decisão do proprietário (25/12): o Claude atende os pedidos do Muse no GitHub sem ele precisar dar o recado, em definitivo e sem custo novo.
+- Função: analisar e responder. Não altera código, não mescla, não publica vídeo e não muda horário. Mudança de código fica com plano escrito
+  e é feita na sessão do Claude com o proprietário.
+- Como chamar: escrever `[ACIONAR-CLAUDE]` num comentário de Issue ou PR, ou no texto de um PR novo. Sem a marca, o Claude não acorda.
+  Conferência extra às 08h30 e 17h30, só se houver ponto aberto.
+- Um comentário por assunto, com as perguntas juntas. Limite de 12 respostas em 24 horas; o que passar fica para a conferência seguinte.
+  Não usar a marca só para agradecer ou confirmar.
+- Segurança: só valem textos da conta do proprietário; o Claude roda só com leitura, sem terminal e sem internet; outro trabalho, sem a
+  chave dele, publica a resposta e barra texto com cara de chave.
+- Arquivos: `.github/workflows/acionador_claude.yml` e `estrategia/acionador.py`. Substitui o rascunho do PR 40.
+
 ## 25/12/2026 · Episódios do Muse direto na publicação real, sem piloto
 
 - Decisão do proprietário (25/12): muda a estratégia, sem etapa de piloto. Os pacotes do Muse vão direto para a publicação real.
