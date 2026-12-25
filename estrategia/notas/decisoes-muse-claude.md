@@ -8,8 +8,8 @@ Registro das decisões fechadas na Issue "Mesa Muse–Claude — conversa e deci
 - Feito: licença "todos os direitos reservados" (PR 43) e Guardião (`guardiao.py`, fluxo `guardiao.yml`), que vigia contas de fora, cópias
   e chaves expostas em ramos, comentários, Issues e PRs. Só lê e avisa, numa Issue, quando acha algo novo. O auditor passou a reconhecer
   a chave do Claude.
-- Com o proprietário, nas configurações do GitHub: bloqueio de chave exposta, análise de código, PR e Issue só de colaboradores, limite de
-  interação (vence em até 6 meses) e proteção da main.
+- Ligado pelo proprietário em 25/12, nas configurações do GitHub: alerta e bloqueio de chave exposta, análise de código (CodeQL), PR e
+  Issue só de colaboradores, comentários só de colaboradores (vence em 25/06/2027 e precisa ser renovado) e proteção da main.
 - Proteção da main: só contra apagar e contra reescrever o histórico. Não exigir PR nem aprovação, porque os fluxos diários gravam direto na main.
 - Limite conhecido: repositório público pode ser copiado; a licença protege no papel, não tecnicamente.
 
