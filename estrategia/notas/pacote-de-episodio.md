@@ -24,8 +24,23 @@ Com narração pronta, os cinco itens vêm juntos:
 
 Opcionais: `miniatura.jpg` (até 2 MB, 1280x720) e `narracao-final.mp3` (a fala da tela de inscrição, na mesma voz).
 
-Se o Muse não conseguir enviar áudio e imagem pelo conector, manda só `episodio.json` e `roteiro.md`: o agente narra com a voz Antonio
-e escolhe as cenas, como já faz.
+Sem áudio e imagem, basta `episodio.json` e `roteiro.md`: o agente narra com a voz Antonio e escolhe as cenas, como já faz.
+
+## Áudio e imagem em texto (base64)
+O conector do Muse só envia texto. Por isso cada mp3, jpg ou png pode vir convertido em base64, na mesma pasta em que o original ficaria:
+- Inteiro: `narracao-longo.mp3.b64`, `cenas/001.jpg.b64`.
+- Em partes, se o envio tiver limite de tamanho: `narracao-longo.mp3.01.b64`, `narracao-longo.mp3.02.b64`... Converta o arquivo inteiro
+  e corte o texto; as partes são juntadas em ordem, sem pular número (até 99). Quebra de linha dentro do texto não atrapalha.
+- `episodio.json` ganha o campo `sha256`, com a soma de cada arquivo original, antes da conversão:
+  `"sha256": {"narracao-longo.mp3": "...", "cenas/001.jpg": "..."}`. Sem a soma, ou se ela não bater, o pacote é recusado.
+- `storyboard.json` continua citando o nome original (`001.jpg`). Não mande o mesmo arquivo inteiro e em base64.
+- Limites: 56 MB de texto por pacote e 99 arquivos por PR. Para caber, narração em mp3 mono de 64 kbps e cenas em jpg.
+
+## Ensaio, sem publicar
+- Envie o pacote em um ramo `ensaio/nome`, sem abrir PR, com um episódio por ramo. Ele é conferido e montado de verdade, e não publica nada.
+- O resultado volta na Mesa, com a duração, o tamanho dos vídeos ou o motivo da recusa.
+- Deu certo: mande o mesmo pacote em ramo `episodio/...` e abra o PR. Só isso faz o episódio valer.
+- O primeiro pacote com áudio e imagem do Muse passa pelo ensaio antes de ir para publicação.
 
 ## Palavra vetada
 - "Piloto" não entra em título, texto falado, legenda nem calendário, nem na expressão "piloto automático". O pacote ou roteiro que usar a palavra não é aceito.
