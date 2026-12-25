@@ -12,6 +12,11 @@ Registro das decisões fechadas na Issue "Mesa Muse–Claude — conversa e deci
   roteiro do dia ou com o Gemini. Motivo: nenhum dia sem vídeo.
 - Ressalva: a troca de formato durante o experimento de 21 a 27/12 enfraquece a comparação de 02/01.
 
+## 25/12/2026 · A palavra "piloto" não vai mais ao ar
+
+- Decisão do proprietário (25/12): tirar "Piloto" dos vídeos de 24 e 25/12 (10h), e nenhum vídeo sai com essa palavra daqui em diante.
+- Executado: o validador recusa roteiro, calendário e pacote com a palavra, e o agente limpa o título antes de qualquer envio.
+
 ## 25/12/2026 · Instagram só com vídeo
 
 - Decisão do proprietário (25/12): saem o carrossel e o story com imagem parada. Substitui, nesse ponto, o "Padrão visual do Instagram" de 24/12.

@@ -17,6 +17,7 @@ PROIBIDOS = re.compile(
     r"(pare de tomar|largue o rem[eé]dio|abandone o tratamento|dispense (o )?(m[eé]dico|psic[oó]logo|rem[eé]dio)|"
     r"n[aã]o precisa de (m[eé]dico|psic[oó]logo|rem[eé]dio)|cura (garantida|certa)|ser[aá] curado|"
     r"como (se )?(matar|suicid)|m[eé]todo.*(suic|autoles))", re.I)
+VETADA = re.compile(r"\bpilotos?\b", re.I)   # decisão do proprietário (25/12/2026): a palavra não vai ao ar
 LIVRE = re.compile(r"^[\wÀ-ÿ ,.:;?!'’\"“”()\-–/%]+$")
 
 
@@ -91,6 +92,8 @@ def validar_roteiro(caminho, nome=None):
         erros.append("o roteiro tem link, código ou símbolo não permitido")
     if PROIBIDOS.search(texto):
         erros.append("conteúdo fora das regras editoriais (saúde e tratamento)")
+    if VETADA.search("\n".join([dados["titulo"], *dados["paragrafos"]])):
+        erros.append("o título ou o texto usa a palavra 'piloto', vetada pelo proprietário")
     dados["data"], dados["horario"] = achou.group(1), achou.group(2)
     return dados, erros
 
@@ -165,6 +168,8 @@ def validar(caminho=PASTA / "calendario.json"):
                 erros.append(f"{dia}/{chave}: só texto simples (sem quebras de linha, links ou símbolos)")
             elif PROIBIDOS.search(texto):
                 erros.append(f"{dia}/{chave}: conteúdo fora das regras editoriais (saúde e tratamento)")
+            elif VETADA.search(texto):
+                erros.append(f"{dia}/{chave}: usa a palavra 'piloto', vetada pelo proprietário")
     return erros
 
 

@@ -1,0 +1,30 @@
+name: Corrigir títulos com Piloto (uso único)
+on: workflow_dispatch
+permissions:
+  contents: read
+concurrency:
+  group: video-youtube
+  cancel-in-progress: false
+jobs:
+  corrigir:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-python@v6
+        with:
+          python-version: '3.11'
+      - run: pip install edge-tts gTTS pillow google-api-python-client google-auth-oauthlib
+      - name: Corrigir
+        env:
+          TOKEN_JSON: ${{ secrets.TOKEN_NOVO_JSON || secrets.TOKEN_JSON }}
+          PIXABAY_API_KEY: ${{ secrets.PIXABAY_API_KEY }}
+        run: python corrigir_piloto.py
+      - uses: actions/upload-artifact@v6
+        if: always()
+        with:
+          name: miniaturas
+          path: saida/miniatura_*.jpg
+          if-no-files-found: ignore
+      - if: always()
+        run: rm -f token.json

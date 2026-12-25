@@ -192,6 +192,8 @@ def conferir(pasta):
     juntos = "\n".join(textos)
     if validar.PROIBIDOS.search(juntos):
         erros.append("conteúdo fora das regras editoriais (saúde e tratamento)")
+    if validar.VETADA.search(juntos):
+        erros.append("o título, o texto ou a legenda usa a palavra 'piloto', vetada pelo proprietário")
     if validar.PERIGOSO.search(juntos):
         erros.append("o texto tem link, código ou símbolo não permitido")
     try:

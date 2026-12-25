@@ -27,6 +27,9 @@ Opcionais: `miniatura.jpg` (até 2 MB, 1280x720) e `narracao-final.mp3` (a fala 
 Se o Muse não conseguir enviar áudio e imagem pelo conector, manda só `episodio.json` e `roteiro.md`: o agente narra com a voz Antonio
 e escolhe as cenas, como já faz.
 
+## Palavra vetada
+- "Piloto" não entra em título, texto falado, legenda nem calendário, nem na expressão "piloto automático". O pacote ou roteiro que usar a palavra não é aceito.
+
 ## Publicação
 - `publicar_em` antes das 16h vale para a rodada das 10h (Salvação e seguir a Cristo); depois disso, para a das 22h (Fé e emoções).
 - Ordem: logo, episódio, tela de inscrição. O Short sai primeiro e recebe o link do vídeo completo.

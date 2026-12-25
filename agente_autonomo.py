@@ -25,6 +25,7 @@ import episodio
 import legendas
 import leitura_biblica
 import revisor
+import titulos
 from musica import clima_do_tema, escolher_musica, misturar_musica
 from miniatura import enviar_miniatura, miniatura_do_video
 import json
@@ -283,6 +284,7 @@ TAGS = ["bíblia", "fé", "Jesus", "salvação", "arrependimento", "reflexão"]
 def publicar(youtube, video, titulo, descricao):
     from googleapiclient.http import MediaFileUpload
 
+    titulo, descricao = titulos.limpar_titulo(titulo), titulos.limpar_texto(descricao)
     corpo = {
         "snippet": {"title": titulo[:100],
                     "description": descricao[:4900],
@@ -405,8 +407,11 @@ def _limpar(texto):
 
 
 def _validar_mensagem(m):
-    paragrafos = [_limpar(p) for p in m.get("paragrafos", []) if _limpar(p)]
+    paragrafos = [titulos.limpar_texto(_limpar(p)) for p in m.get("paragrafos", []) if _limpar(p)]
     titulo = _limpar(m.get("titulo", ""))
+    titulo = titulos.limpar_titulo(titulo) if titulo else ""
+    if any(titulos.VETADA.search(p) for p in paragrafos):
+        raise ValueError("a mensagem usa a palavra vetada pelo proprietário")
     referencia = _limpar(m.get("referencia", ""))
     if not (titulo and referencia and 5 <= len(paragrafos) <= 10):
         raise ValueError("mensagem incompleta")
@@ -457,6 +462,7 @@ def prompt_rascunho(tema, ja_usados):
         "- Sem promessas de prosperidade, cura mágica ou pânico. Sem política ou ataques a denominações.\n"
         "- Versículos: apenas reais. Se houver dúvida, parafraseie sem aspas e cite a referência.\n"
         "- O caso imaginado não pode trazer dados, estatísticas ou fatos históricos inventados, nem pessoas reais.\n"
+        "- Nunca use a palavra 'piloto', nem em 'piloto automático'.\n"
         "- Estilo: Oral, direto, frases curtas, sem enrolação, sem hashtags, sem emojis.\n\n"
         "Vídeos de fundo (campo \"buscas\"): para CADA parágrafo, um termo em INGLÊS de 2 a 4 palavras que reflita a "
         "emoção ou o cenário (ex: 'frustrated person', 'mirror reflection', 'walking alone rain', 'sunset cross').\n\n"
@@ -495,8 +501,8 @@ def mensagem_do_muse(serie):
 
 
 def _validar_muse(r):
-    paragrafos = [_limpar(p) for p in r["paragrafos"] if _limpar(p)]
-    titulo = _limpar(r["titulo"])[:95]
+    paragrafos = [titulos.limpar_texto(_limpar(p)) for p in r["paragrafos"] if _limpar(p)]
+    titulo = titulos.limpar_titulo(_limpar(r["titulo"]))[:95]
     if not titulo or len(paragrafos) < 3:
         raise ValueError("roteiro incompleto")
     return {"titulo": titulo, "referencia": "Mentes Inspiradoras", "paragrafos": paragrafos,
@@ -1035,6 +1041,7 @@ def ligar_short_ao_completo(youtube, short, link_completo):
     if not short:
         return
     id_short, titulo, descricao = short
+    titulo, descricao = titulos.limpar_titulo(titulo), titulos.limpar_texto(descricao)
     try:
         nova = descricao.replace(CHAMADA, f"{CHAMADA}\n\nMensagem completa: {link_completo}", 1)
         youtube.videos().update(part="snippet", body={"id": id_short, "snippet": {
