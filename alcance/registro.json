@@ -376,5 +376,23 @@
   "acao": "playlist_item",
   "alvo": "A casa que você esconde dos outros #Shorts -> Mensagens curtas",
   "resultado": "ok"
+ },
+ {
+  "quando": "2026-12-25T01:06:41.616306+00:00",
+  "acao": "playlist_item",
+  "alvo": "Natal em família: quando a mesa vira campo de bata -> Fé e emoções",
+  "resultado": "ok"
+ },
+ {
+  "quando": "2026-12-25T01:06:42.174587+00:00",
+  "acao": "descricao",
+  "alvo": "Natal em família: quando a mesa vira campo de batalha",
+  "resultado": "ok"
+ },
+ {
+  "quando": "2026-12-25T01:06:42.471713+00:00",
+  "acao": "playlist_item",
+  "alvo": "O peso do silêncio na mesa de Natal #Shorts -> Mensagens curtas",
+  "resultado": "ok"
  }
 ]
