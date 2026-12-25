@@ -2,6 +2,15 @@
 
 Registro das decisões fechadas na Issue "Mesa Muse–Claude — conversa e decisões". Cada decisão vale até outra decisão registrada aqui substituí-la. Mais recente em cima.
 
+## 25/12/2026 · Imagens do Kaggle, com o agente narrando
+
+- O pacote pode trazer só as imagens, sem narração: a imagem N vale para a marcação [cena: ...] N do roteiro. A voz segue a Antonio.
+- O revisor de imagens confere cada uma antes da montagem e troca a que não servir. Cena sem imagem é criada pelo agente, como antes.
+- Licença: o proprietário ativou em 25/12 a Community License da Stability AI, que cobre o SDXL Turbo em uso comercial com faturamento
+  abaixo de US$ 1 milhão por ano. Trocar de modelo exige conferir a licença do novo.
+- O Kaggle é do Muse e não é caminho crítico: se parar, o canal segue sem ele.
+- Conferido em 25/12, sem publicar: roteiro real de 40 parágrafos com imagens de exemplo, vídeo e Short montados.
+
 ## 25/12/2026 · Pacote de segurança do repositório público
 
 - Pedido do proprietário (25/12): mais proteção sem tornar o repositório privado e sem custo.

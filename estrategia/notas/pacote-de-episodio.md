@@ -26,6 +26,12 @@ Opcionais: `miniatura.jpg` (até 2 MB, 1280x720) e `narracao-final.mp3` (a fala 
 
 Sem áudio e imagem, basta `episodio.json` e `roteiro.md`: o agente narra com a voz Antonio e escolhe as cenas, como já faz.
 
+## Só as imagens, sem narração
+- Mande `cenas/001.jpg`, `cenas/002.jpg`... junto com `episodio.json` e `roteiro.md`, sem mp3, srt nem storyboard. O agente narra.
+- O número é a ordem da marcação [cena: ...] no roteiro: a primeira é 001. Pode faltar imagem; naquela cena o agente cria a dele.
+- Se houver duas marcações seguidas antes do mesmo parágrafo, vale a segunda.
+- Jpg de 1216x704 com qualidade 80 basta. Arquivo menor deixa o repositório mais leve, porque cada envio fica no histórico para sempre.
+
 ## Áudio e imagem em texto (base64)
 O conector do Muse só envia texto. Por isso cada mp3, jpg ou png pode vir convertido em base64, na mesma pasta em que o original ficaria:
 - Inteiro: `narracao-longo.mp3.b64`, `cenas/001.jpg.b64`.
