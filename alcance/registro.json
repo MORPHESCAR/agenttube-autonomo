@@ -394,5 +394,23 @@
   "acao": "playlist_item",
   "alvo": "O peso do silêncio na mesa de Natal #Shorts -> Mensagens curtas",
   "resultado": "ok"
+ },
+ {
+  "quando": "2026-12-25T13:06:20.170759+00:00",
+  "acao": "playlist_item",
+  "alvo": "Piloto de Natal: o presente que você não consegue  -> Salvação e seguir a Cristo",
+  "resultado": "ok"
+ },
+ {
+  "quando": "2026-12-25T13:06:21.091233+00:00",
+  "acao": "descricao",
+  "alvo": "Piloto de Natal: o presente que você não consegue comprar",
+  "resultado": "ok"
+ },
+ {
+  "quando": "2026-12-25T13:06:21.952616+00:00",
+  "acao": "playlist_item",
+  "alvo": "O presente de Natal que o dinheiro não compra #Sho -> Mensagens curtas",
+  "resultado": "ok"
  }
 ]
