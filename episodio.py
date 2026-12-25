@@ -6,15 +6,22 @@ Pasta: episodios/AAAA-MM-DD-nome/ (o contrato completo está em estrategia/notas
                                        juntos, quando o Muse entrega a narração pronta
   narracao-final.mp3, miniatura.jpg    opcionais
 
+O conector do Muse só envia texto. Por isso áudio e imagem também podem vir em base64: narracao-longo.mp3.b64, cenas/001.jpg.b64
+ou em partes, narracao-longo.mp3.01.b64, .02.b64... O sha256 de cada arquivo original vai em episodio.json e é conferido aqui.
+
 Sem áudio no pacote, o agente narra o roteiro com a voz do Azure e escolhe as cenas, como já faz.
 Pacote ausente ou com erro nunca para o canal: o agente segue com o roteiro do dia ou com o Gemini.
 
 python episodio.py PASTA     confere um pacote e lista os problemas (não publica nada)
 """
+import base64
+import hashlib
 import json
 import re
+import shutil
 import subprocess
 import sys
+import tempfile
 from datetime import date, datetime, timedelta, timezone
 from pathlib import Path
 
@@ -33,6 +40,8 @@ ARQUIVOS = {"episodio.json", "roteiro.md", "storyboard.json", "metadados.md", "m
             "narracao-short.mp3", "narracao-final.mp3", "legendas-longo.srt", "legendas-short.srt"}
 AUDIO = ("narracao-longo.mp3", "narracao-short.mp3", "legendas-longo.srt", "legendas-short.srt", "storyboard.json")
 MAX_MB = 40
+MAX_MB_ENVIO = 56          # o mesmo pacote em base64 fica cerca de um terço maior
+EM_TEXTO = re.compile(r"^((?:cenas/)?[A-Za-z0-9_\-]{1,60}\.(?:mp3|jpg|jpeg|png))(?:\.(\d{2}))?\.b64$")
 DURACAO = {"longo": (120, 1500), "short": (12, 75)}
 TAMANHO = {"longo": (1920, 1080), "short": (1080, 1920)}
 SERIES = {"10h": "salvacao", "22h": "emocoes"}
@@ -75,6 +84,56 @@ def palavras_do_srt(falas):
     return saida
 
 
+def abrir_base64(pasta):
+    """Se o pacote tem arquivos .b64, devolve uma cópia temporária dele com os arquivos originais. Sem .b64, devolve a própria pasta.
+    Devolve (pasta, erros). Não altera a pasta recebida."""
+    pasta = Path(pasta)
+    if any(f.is_symlink() for f in pasta.rglob("*")):
+        return pasta, []            # conferir() recusa logo adiante
+    textos = sorted(f for f in pasta.rglob("*.b64") if f.is_file())
+    if not textos:
+        return pasta, []
+    if sum(f.stat().st_size for f in textos) > MAX_MB_ENVIO * 1024 * 1024:
+        return pasta, [f"os arquivos .b64 passam de {MAX_MB_ENVIO} MB"]
+    erros, grupos = [], {}
+    for f in textos:
+        rel = f.relative_to(pasta).as_posix()
+        m = EM_TEXTO.match(rel)
+        if not m:
+            erros.append(f"{rel[:80]}: nome de .b64 fora do contrato")
+            continue
+        grupos.setdefault(m.group(1), {})[int(m.group(2)) if m.group(2) else 0] = f
+    try:
+        somas = json.loads((pasta / "episodio.json").read_text(encoding="utf-8")).get("sha256")
+    except Exception:
+        return pasta, []            # conferir() explica o problema do episodio.json
+    somas = somas if isinstance(somas, dict) else {}
+    nova = Path(tempfile.mkdtemp(prefix="episodio_")) / pasta.name
+    shutil.copytree(pasta, nova, ignore=shutil.ignore_patterns("*.b64"))
+    for nome, partes in grupos.items():
+        numeros = sorted(partes)
+        if (nova / nome).exists():
+            erros.append(f"{nome}: veio duas vezes, inteiro e em base64")
+            continue
+        if numeros != [0] and numeros != list(range(1, len(numeros) + 1)):
+            erros.append(f"{nome}: as partes precisam ser 01, 02, 03... sem pular nenhuma")
+            continue
+        try:
+            dados = base64.b64decode("".join("".join(partes[n].read_text(encoding="ascii").split()) for n in numeros), validate=True)
+        except ValueError:
+            erros.append(f"{nome}: o texto não é base64 válido (cortado ou alterado no envio)")
+            continue
+        esperado = str(somas.get(nome) or "").strip().lower()
+        if not esperado:
+            erros.append(f"{nome}: falta o sha256 do arquivo original em episodio.json, campo sha256")
+        elif hashlib.sha256(dados).hexdigest() != esperado:
+            erros.append(f"{nome}: o sha256 não confere; o arquivo chegou diferente do original ({len(dados)} bytes recebidos)")
+        else:
+            (nova / nome).parent.mkdir(exist_ok=True)
+            (nova / nome).write_bytes(dados)
+    return nova, erros
+
+
 def _horario(dados):
     quando = datetime.fromisoformat(str(dados["publicar_em"]))
     if quando.tzinfo:
@@ -110,6 +169,9 @@ def conferir(pasta):
     pasta, erros = Path(pasta), []
     if not NOME.match(pasta.name):
         return None, [f"{pasta.name}: o nome da pasta precisa ser AAAA-MM-DD-nome, só com letras minúsculas sem acento, números e hífen"]
+    pasta, erros = abrir_base64(pasta)
+    if erros:
+        return None, erros[:15]
     try:
         date.fromisoformat(pasta.name[:10])
         dados = json.loads((pasta / "episodio.json").read_text(encoding="utf-8"))
@@ -181,9 +243,10 @@ def conferir(pasta):
         from PIL import Image
         for img in [*(pasta / "cenas").glob("*"), *pasta.glob("miniatura.jpg")]:
             with Image.open(img) as im:
-                im.verify()
                 if min(im.size) < 700 or max(im.size) > 5000:
                     erros.append(f"{img.name}: imagem de {im.size[0]}x{im.size[1]} (o lado menor precisa de 700 ou mais e o maior de até 5000)")
+                else:
+                    im.load()       # abre a imagem inteira: pega arquivo cortado
     except Exception as e:
         erros.append(f"imagem inválida ({str(e)[:100]})")
     if (pasta / "miniatura.jpg").is_file() and (pasta / "miniatura.jpg").stat().st_size > 2_000_000:

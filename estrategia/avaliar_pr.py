@@ -30,7 +30,8 @@ PERMITIDOS = [
 ]
 MAX_LINHAS = 800
 RAMOS = ("muse/", "episodio/")
-EPISODIO = re.compile(r"^episodios/([a-z0-9\-]+)/(?:cenas/)?[A-Za-z0-9_\-]+\.(json|md|srt|mp3|jpg|jpeg|png)$")
+EPISODIO = re.compile(r"^episodios/([a-z0-9\-]+)/(?:cenas/)?[A-Za-z0-9_\-]+\."
+                      r"(?:json|md|srt|mp3|jpg|jpeg|png|(?:mp3|jpg|jpeg|png)(?:\.\d{2})?\.b64)$")
 MAX_LINHAS_EPISODIO = 12000
 REPO = os.environ.get("REPO", "MORPHESCAR/agenttube-autonomo")
 
@@ -79,7 +80,7 @@ def conferir_episodios(pr, sha, ids):
     for nome in ids:
         lista = subprocess.run(["git", "ls-tree", "-r", "-l", sha, f"episodios/{nome}/"], capture_output=True, text=True).stdout
         linhas = [l.split(None, 4) for l in lista.splitlines()]
-        if not linhas or any(l[0] != "100644" for l in linhas) or sum(int(l[3]) for l in linhas) > episodio.MAX_MB * 1048576:
+        if not linhas or any(l[0] != "100644" for l in linhas) or sum(int(l[3]) for l in linhas) > episodio.MAX_MB_ENVIO * 1048576:
             motivos.append(f"`{nome}`: pacote vazio, grande demais ou com tipo de arquivo não permitido")
             continue
         pacote = destino / f"{nome}.tar"
@@ -108,7 +109,8 @@ def avaliar(pr, sha, ramo, repo_origem, rascunho):
     linhas, episodios = 0, set()
     for f in arquivos:
         nome = f["filename"]
-        linhas += f.get("additions", 0) + f.get("deletions", 0)
+        if not nome.endswith(".b64"):      # áudio e imagem em texto têm limite de tamanho, não de linhas
+            linhas += f.get("additions", 0) + f.get("deletions", 0)
         if f["status"] not in ("added", "modified"):
             motivos.append(f"`{nome}`: {f['status']} (só criar ou alterar é permitido)")
         if EPISODIO.match(nome):

@@ -2,8 +2,10 @@ name: Mesclar propostas do Muse (só dados)
 
 # Varre os PRs abertos de ramos muse/... e episodio/... assim que chegam (o agendamento é só reforço: o GitHub atrasa bastante) e mescla
 # os que só trazem dados válidos. Roda sempre a versão da main; nada que venha do PR é executado.
+# Usa pull_request porque o GitHub bloqueia pull_request_target em repositório público desde 02/12/2026. O arquivo deste fluxo vem do
+# ramo do PR, mas o conector do Muse não consegue alterar fluxos, o código conferidor vem da main e PR de fork não entra.
 on:
-  pull_request_target:      # usa sempre este arquivo e o código da main, nunca o do PR
+  pull_request:
     types: [opened, synchronize, reopened, ready_for_review]
   schedule:
     - cron: '*/15 * * * *'
@@ -25,7 +27,7 @@ concurrency:
 
 jobs:
   varrer:
-    if: github.event_name != 'pull_request_target' || github.event.pull_request.head.repo.full_name == github.repository
+    if: github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository
     runs-on: ubuntu-latest
     timeout-minutes: 12
     steps:

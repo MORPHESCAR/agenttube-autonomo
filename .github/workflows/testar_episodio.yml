@@ -1,0 +1,74 @@
+name: Ensaiar episódio (sem publicar)
+
+# Confere e monta um pacote com áudio e imagem e para aí. Não recebe credencial do YouTube nem do Buffer: não há como publicar.
+# - Ramo ensaio/...: ensaia o pacote do ramo com o código da main e responde na Mesa. Ramo ensaio/ nunca é mesclado sozinho.
+# - Botão "Run workflow": cria um pacote de exemplo em base64 e ensaia.
+on:
+  push:
+    branches: ['ensaio/**']
+    paths: ['episodios/**']
+  workflow_dispatch:
+
+permissions: {}
+
+concurrency:
+  group: ensaio-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  ensaiar:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          ref: ${{ startsWith(github.ref_name, 'ensaio/') && 'main' || github.ref }}
+          persist-credentials: false
+      - uses: actions/setup-python@v6
+        with:
+          python-version: '3.11'
+      - name: Instalar FFmpeg e bibliotecas
+        run: |
+          sudo apt-get update -qq && sudo apt-get install -y -qq ffmpeg fonts-dejavu-core
+          pip install -q edge-tts gTTS pillow google-api-python-client google-auth-oauthlib azure-cognitiveservices-speech==1.53.1
+      - name: Conferir e montar
+        env:
+          RAMO: ${{ startsWith(github.ref_name, 'ensaio/') && github.ref_name || '' }}
+          AZURE_SPEECH_KEY: ${{ secrets.AZURE_SPEECH_KEY }}
+          AZURE_SPEECH_REGION: ${{ secrets.AZURE_SPEECH_REGION }}
+        run: python estrategia/ensaiar_episodio.py ${RAMO:+"$RAMO"}
+      - name: Guardar o resultado
+        if: always()
+        uses: actions/upload-artifact@v6
+        with:
+          name: ensaio
+          path: |
+            saida/resultado.md
+            saida/quadro_*.jpg
+            saida/video_final.mp4
+            saida/short_final.mp4
+          if-no-files-found: ignore
+          retention-days: 7
+
+  avisar:
+    needs: ensaiar
+    if: always() && startsWith(github.ref_name, 'ensaio/') && needs.ensaiar.result != 'cancelled'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      issues: write
+    steps:
+      - uses: actions/download-artifact@v5
+        with:
+          name: ensaio
+      - name: Responder na Mesa
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          EXECUCAO: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+        run: |
+          N=$(gh issue list --state open --search "in:title Mesa Muse" --json number,title --jq '.[] | select(.title | startswith("Mesa Muse")) | .number' | head -n1)
+          printf '\nVídeos do ensaio: %s\n' "$EXECUCAO" >> resultado.md
+          gh issue comment "$N" --body-file resultado.md
