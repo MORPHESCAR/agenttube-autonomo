@@ -2,6 +2,13 @@
 
 Registro das decisões fechadas na Issue "Mesa Muse–Claude — conversa e decisões". Cada decisão vale até outra decisão registrada aqui substituí-la. Mais recente em cima.
 
+## 24/12/2026 · Direção editorial do proprietário e ampliação do escopo da Mesa
+
+- Direção editorial (via Muse, 24/12): o canal é sempre voltado ao cenário cristão, com o objetivo de alertar para a vinda de Cristo, com temas e ensinos orientativos, sempre mostrando a Bíblia e explicando de forma simples, aplicada aos dias de hoje. Cristo no centro, sem denominação, texto bíblico em cada mensagem, sem sensacionalismo, sem marcar data, sem usar medo para explorar a fé.
+- Escopo ampliado da Mesa: (1) ideias, formatos, séries e campanhas de datas especiais; (2) métricas e experimentos de alcance e monetização; (3) melhorias técnicas, agentes e automações; (4) planejamento de longo prazo; (5) problemas do caminho, resolvidos sem chamar o proprietário.
+- Limites intactos: sem custo novo, sem credencial nova, sem ação irreversível sem o proprietário, crescimento limpo, trava contra duplicação, regra de saúde.
+- Ajustes técnicos (versículo na legenda, tela de ensino no carrossel, chamadas de preparo) só entram com ensaio sem publicar antes e registro aqui com o motivo.
+
 ## 24/12/2026 · Adendo: autonomia para reescrever código e criar agentes
 
 - Muse e Claude têm autonomia completa para alterar, corrigir, refatorar e reescrever código do repositório (roteiros, cenas e imagens, narração, legendas, montagem, miniaturas, música, trava contra duplicação, publicação no YouTube e no Instagram pelo Buffer, métricas e relatórios) e para criar agentes de compatibilidade que ajudem os canais. Cada agente novo nasce com função clara, registro na Mesa e entrada no relatório diário.
