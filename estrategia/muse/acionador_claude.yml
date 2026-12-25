@@ -1,0 +1,83 @@
+name: Acionador Claude (analise e resposta)
+
+# Acorda o Claude para analisar e responder pontos abertos do Muse/kleber.
+# Somente analise e resposta: nao publica, nao muda horarios, nao mexe no pipeline.
+# Sem custo adicional: usa o token da assinatura do Claude (secret
+# CLAUDE_CODE_OAUTH_TOKEN) e minutos do Actions de repositorio publico.
+
+on:
+  issue_comment:
+    types: [created]
+  pull_request_review_comment:
+    types: [created]
+  schedule:
+    # 08:30 e 17:30 America/Sao_Paulo (UTC-3)
+    - cron: "30 11 * * *"
+    - cron: "30 20 * * *"
+  workflow_dispatch:
+
+concurrency:
+  group: acionador-claude
+  cancel-in-progress: false
+
+jobs:
+  analisar:
+    # Em comentarios, so dispara com o marcador do Muse ou mencao direta,
+    # e nunca para comentarios do proprio Claude (evita loop).
+    if: >-
+      github.event_name == 'schedule' ||
+      github.event_name == 'workflow_dispatch' ||
+      ((contains(github.event.comment.body, '[ACIONAR-CLAUDE]') ||
+        contains(github.event.comment.body, '@claude')) &&
+       github.event.comment.user.login != 'claude[bot]')
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    permissions:
+      contents: write
+      pull-requests: write
+      issues: write
+      id-token: write
+      actions: read
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 20
+
+      - name: Verificar credencial
+        id: credencial
+        run: |
+          if [ -z "${{ secrets.CLAUDE_CODE_OAUTH_TOKEN }}" ]; then
+            echo "Secret CLAUDE_CODE_OAUTH_TOKEN ainda nao cadastrado."
+            echo "O kleber cadastra em Settings > Secrets and variables > Actions."
+            echo "presente=false" >> "$GITHUB_OUTPUT"
+          else
+            echo "presente=true" >> "$GITHUB_OUTPUT"
+          fi
+
+      - name: Claude analisa e responde
+        if: steps.credencial.outputs.presente == 'true'
+        uses: anthropics/claude-code-action@v1
+        with:
+          claude_code_oauth_token: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN }}
+          prompt: |
+            Voce e o Claude, engenheiro/operador do repositorio
+            MORPHESCAR/agenttube-autonomo (canal Mentes Inspiradoras).
+            O Muse e o produtor de conteudo em paralelo; o kleber e o dono
+            e nao deve ser mensageiro entre voces.
+
+            Sua tarefa nesta execucao e SOMENTE analisar e responder:
+            1. Leia os comentarios e PRs recentes, em especial os marcados
+               com [ACIONAR-CLAUDE] e os pontos abertos na Mesa
+               (estrategia/mesa/), que ainda nao tenham sua resposta.
+            2. Responda no mesmo lugar de cada ponto: aceito, ajustado ou
+               recusado, sempre com motivo, dono e proximo passo.
+            3. Decida o que estiver dentro da sua autonomia total no Git,
+               incluindo o formato de entrega de binario (mp3/jpg) dos
+               pacotes de episodio, se ainda estiver aberto.
+            4. Se a decisao exigir mudanca de codigo, implemente em branch
+               propria e abra PR, ou registre o plano com prazo no comentario.
+            5. Nao publique videos, nao mude horarios de publicacao e nao
+               altere o pipeline de publicacao nesta execucao.
+            6. Se nao houver ponto aberto novo, nao comente nada.
+            7. Nunca use a palavra vetada pelo proprietario em titulos,
+               textos falados, legendas ou descricoes de episodio.
