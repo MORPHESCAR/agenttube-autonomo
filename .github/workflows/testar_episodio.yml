@@ -5,8 +5,7 @@ name: Ensaiar episódio (sem publicar)
 # - Botão "Run workflow": cria um pacote de exemplo em base64 e ensaia.
 on:
   push:
-    branches: ['ensaio/**']
-    paths: ['episodios/**']
+    branches: ['claude/ensaio-imagens']
   workflow_dispatch:
     inputs:
       imagens:
@@ -40,7 +39,7 @@ jobs:
           pip install -q edge-tts gTTS pillow google-api-python-client google-auth-oauthlib azure-cognitiveservices-speech==1.53.1
       - name: Conferir e montar
         env:
-          RAMO: ${{ startsWith(github.ref_name, 'ensaio/') && github.ref_name || inputs.imagens && '--imagens' || '' }}
+          RAMO: ${{ startsWith(github.ref_name, 'ensaio/') && github.ref_name || '--imagens' }}
           AZURE_SPEECH_KEY: ${{ secrets.AZURE_SPEECH_KEY }}
           AZURE_SPEECH_REGION: ${{ secrets.AZURE_SPEECH_REGION }}
           PIXABAY_API_KEY: ${{ secrets.PIXABAY_API_KEY }}
