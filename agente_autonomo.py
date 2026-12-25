@@ -1136,7 +1136,7 @@ def gerar_completo(teste):
             return
         if resultado == "sem audio":
             m = {"titulo": ep["titulo"], "referencia": ep["referencia"], "paragrafos": [_limpar(p) for p in ep["paragrafos"]],
-                 "buscas": list(BUSCAS_MUSE), "muse": True, "marca": episodio.marca(ep)}
+                 "buscas": list(BUSCAS_MUSE), "muse": True, "marca": episodio.marca(ep), "imagens": ep["imagens"]}
         else:
             ep = None
     if not ep:
@@ -1157,7 +1157,12 @@ def gerar_completo(teste):
         log(f"Abertura com a passagem: {abertura}")
     trechos = [(pi, t) for pi, par in enumerate(paragrafos) for t in dividir(par)]
     partes = []
-    arte.planejar(sys.modules[__name__], m, [t for _, t in trechos])
+    if m.get("imagens"):
+        prontas = arte.usar_prontas(m["imagens"], m["paragrafos"], trechos, dividir)
+        log(f"Imagens do Muse: {len(m['imagens'])} parágrafos, {prontas} de {len(trechos)} trechos.")
+    sem_imagem = [t for _, t in trechos if t not in arte._PRONTAS]
+    if sem_imagem:
+        arte.planejar(sys.modules[__name__], m, sem_imagem)
     curto = curto_existente or publicar_short(youtube, m, None, teste)  # o Short vai primeiro: é ele que mais prende o público
     intro = preparar_intro(SAIDA / "intro_pronta.mp4", "inicio.mp4", limite=ABERTURA_SEGUNDOS)
     if intro:
@@ -1205,7 +1210,7 @@ def gerar_completo(teste):
                    "substitui o acompanhamento de um psicólogo ou médico.")
     if m.get("marca"):
         descricao = descricao[:4000] + f"\n\n{m['marca']}"
-    if arte.ativo():
+    if arte.ativo() or m.get("imagens"):
         descricao += "\n\nImagens ilustrativas geradas por IA."
     fontes = sorted({u.split(":")[0].title() for u in usados})
     if fontes:

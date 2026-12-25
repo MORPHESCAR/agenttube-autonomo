@@ -164,6 +164,25 @@ def _storyboard(pasta, dados, parte, total, erros):
     return saida
 
 
+def imagens_por_paragrafo(roteiro):
+    """Qual marcação [cena: ...] vale para cada parágrafo falado. Devolve (parágrafos crus, número da marcação ou None, total de marcações)."""
+    paragrafos, numeros, linhas, marca, da_vez = [], [], [], 0, None
+    for l in [*roteiro.replace("\r", "").split("\n"), ""]:
+        if l.lstrip().startswith("#"):
+            continue
+        if re.fullmatch(r"\s*\[.*\]\s*", l):
+            marca += 1
+        elif l.strip():
+            if not linhas:
+                da_vez = marca or None
+            linhas.append(l)
+        elif linhas:
+            paragrafos.append(" ".join(" ".join(linhas).split()))
+            numeros.append(da_vez)
+            linhas = []
+    return paragrafos, numeros, marca
+
+
 def conferir(pasta):
     """Devolve (episódio, erros). Só lê os arquivos."""
     pasta, erros = Path(pasta), []
@@ -216,7 +235,7 @@ def conferir(pasta):
         erros.append("episodio.json: falta base_biblica (a passagem do episódio)")
     ep = {"id": pasta.name, "pasta": pasta, "data": data, "horario": horario, "serie": SERIES[horario], "titulo": titulo,
           "titulo_short": titulo_short, "descricao": descricao, "referencia": referencia, "paragrafos": paragrafos,
-          "audio": False}
+          "audio": False, "imagens": {}}
 
     textos = [titulo, titulo_short, descricao, referencia, *paragrafos]
     presentes = [a for a in AUDIO if (pasta / a).is_file()]
@@ -239,6 +258,20 @@ def conferir(pasta):
                 ep[parte] = {"duracao": d, "falas": falas, "cenas": _storyboard(pasta, quadro, parte, d, erros)}
         except Exception as e:
             erros.append(f"não consegui ler o áudio, as legendas ou o storyboard ({type(e).__name__}: {str(e)[:120]})")
+    if not presentes and (pasta / "cenas").is_dir():      # só as imagens: o agente narra e usa a imagem N na marcação [cena: ...] N
+        crus, numeros, total_marcas = imagens_por_paragrafo(roteiro)
+        arquivos = {}
+        for img in sorted((pasta / "cenas").glob("*")):
+            numero = int(img.stem) if re.fullmatch(r"\d{3}", img.stem) else 0
+            if not 1 <= numero <= total_marcas:
+                erros.append(f"cenas/{img.name}: sem narração, o nome precisa ser o número da marcação de cena, de 001 a {total_marcas:03}")
+            elif numero in arquivos:
+                erros.append(f"cenas/{img.name}: há duas imagens com o número {numero:03}")
+            else:
+                arquivos[numero] = img
+        if len(crus) != len(paragrafos):
+            erros.append("roteiro.md: não consegui ligar as marcações de cena aos parágrafos")
+        ep["imagens"] = {i: arquivos[n] for i, n in enumerate(numeros) if n in arquivos}
     try:
         from PIL import Image
         for img in [*(pasta / "cenas").glob("*"), *pasta.glob("miniatura.jpg")]:

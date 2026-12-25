@@ -8,6 +8,11 @@ on:
     branches: ['ensaio/**']
     paths: ['episodios/**']
   workflow_dispatch:
+    inputs:
+      imagens:
+        description: 'Exemplo só com imagens (o agente narra)'
+        type: boolean
+        default: false
 
 permissions: {}
 
@@ -35,9 +40,10 @@ jobs:
           pip install -q edge-tts gTTS pillow google-api-python-client google-auth-oauthlib azure-cognitiveservices-speech==1.53.1
       - name: Conferir e montar
         env:
-          RAMO: ${{ startsWith(github.ref_name, 'ensaio/') && github.ref_name || '' }}
+          RAMO: ${{ startsWith(github.ref_name, 'ensaio/') && github.ref_name || inputs.imagens && '--imagens' || '' }}
           AZURE_SPEECH_KEY: ${{ secrets.AZURE_SPEECH_KEY }}
           AZURE_SPEECH_REGION: ${{ secrets.AZURE_SPEECH_REGION }}
+          PIXABAY_API_KEY: ${{ secrets.PIXABAY_API_KEY }}
         run: python estrategia/ensaiar_episodio.py ${RAMO:+"$RAMO"}
       - name: Guardar o resultado
         if: always()
@@ -48,6 +54,7 @@ jobs:
             saida/resultado.md
             saida/quadro_*.jpg
             saida/video_final.mp4
+            saida/completo.mp4
             saida/short_final.mp4
           if-no-files-found: ignore
           retention-days: 7

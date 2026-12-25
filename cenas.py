@@ -81,6 +81,17 @@ def planejar(agente, mensagem, trechos):
         print(f"Cenas: sem roteiro visual ({str(e)[:100]})")
 
 
+def usar_prontas(imagens, paragrafos, trechos, dividir):
+    """Imagens que o Muse mandou, por parágrafo. Valem para o vídeo completo e para o Short; o revisor ainda confere cada uma."""
+    for pi, caminho in (imagens or {}).items():
+        for t in dividir(paragrafos[pi]):       # o Short corta o parágrafo sem a abertura da passagem
+            _PRONTAS[t] = Path(caminho)
+    for pi, t in trechos:
+        if pi in (imagens or {}):
+            _PRONTAS[t] = Path(imagens[pi])
+    return sum(t in _PRONTAS for _, t in trechos)
+
+
 def gerar(trecho, termo, destino):
     """Devolve o caminho da imagem da cena, ou None se não der para criar."""
     if trecho in _PRONTAS:
