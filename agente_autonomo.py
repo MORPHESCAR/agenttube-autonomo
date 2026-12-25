@@ -21,11 +21,12 @@ Variáveis de ambiente:
 """
 import asyncio
 import cenas as arte
+import episodio
 import legendas
 import leitura_biblica
 import revisor
 from musica import clima_do_tema, escolher_musica, misturar_musica
-from miniatura import miniatura_do_video
+from miniatura import enviar_miniatura, miniatura_do_video
 import json
 import os
 import random
@@ -880,7 +881,7 @@ def montar_descricao(m, corpo, link_completo=None):
     return f"{topo}\n\n{corpo}\n\n{HASHTAGS}"
 
 
-def preparar_intro(destino, nome="inicio.mp4", texto=None, limite=None):
+def preparar_intro(destino, nome="inicio.mp4", texto=None, limite=None, voz_pronta=None):
     """Padroniza inicio.mp4 / final.mp4 (1920x1080, 30 fps). Com 'texto', narra com a mesma voz
     do restante do vídeo por cima da imagem (a imagem estende se a fala for maior que o vídeo)."""
     origem = Path(__file__).resolve().parent / nome
@@ -894,7 +895,10 @@ def preparar_intro(destino, nome="inicio.mp4", texto=None, limite=None):
                  "-c:a", "aac", "-ar", "48000", "-ac", "2", str(destino)]
         if texto:
             voz = Path(str(destino) + ".mp3")
-            narrar(texto, voz)
+            if voz_pronta:      # episódio do Muse com a fala final já gravada
+                shutil.copy(voz_pronta, voz)
+            else:
+                narrar(texto, voz)
             dur_voz = duracao_audio(voz)
             dur_video = float(subprocess.run(
                 ["ffprobe", "-v", "error", "-show_entries", "format=duration", "-of", "csv=p=0",
@@ -1016,6 +1020,8 @@ def publicar_short(youtube, m, link_completo, teste):
                  "substitui o acompanhamento de um psicólogo ou médico.")
         if fontes:
             corpo += "\n\nVídeos de fundo: " + " e ".join(fontes) + "."
+        if m.get("marca"):
+            corpo += f"\n\n{m['marca']}"
         descricao = montar_descricao(m, corpo, link_completo)
         link = publicar(youtube, video, titulo, descricao)
         return link.rsplit("/", 1)[1], titulo, descricao
@@ -1036,6 +1042,63 @@ def ligar_short_ao_completo(youtube, short, link_completo):
             "categoryId": "22", "defaultLanguage": "pt-BR"}}).execute()
     except Exception as e:
         print(f"::warning::Não consegui ligar o Short ao vídeo completo: {str(e)[:300]}", flush=True)
+
+
+def guardar_mensagem(m):
+    """Insumo do Instagram (instagram.py): a mesma mensagem do vídeo. Falhar aqui nunca atrapalha o YouTube."""
+    try:
+        SAIDA.mkdir(exist_ok=True)
+        (SAIDA / "mensagem.json").write_text(json.dumps({
+            "serie": "salvacao" if grupo_do_turno()[1] is TEMAS_SALVACAO else "emocoes", "titulo": m["titulo"],
+            "paragrafos": m["paragrafos"], "referencia": m.get("referencia", ""), "muse": bool(m.get("muse"))}, ensure_ascii=False), encoding="utf-8")
+    except Exception as e:
+        log(f"  -> não gravei mensagem.json ({str(e)[:100]})")
+
+
+def episodio_do_muse(youtube, ep, curto_existente, teste):
+    """Publica o pacote do Muse (episodios/). Devolve:
+    "feito"      publicado, ou parado pela trava: não fazer mais nada nesta rodada;
+    "sem audio"  o pacote só tem roteiro: o agente narra e monta com o fluxo de sempre;
+    "reserva"    a montagem falhou antes de qualquer envio: seguir com o roteiro do dia ou o Gemini."""
+    log(f"Episódio do Muse para este horário: {ep['id']}")
+    ja = {"short": False, "completo": False}
+    if youtube is not None and not teste:
+        try:
+            ja = episodio.ja_publicado(youtube, ep)
+        except Exception as e:
+            print(f"::warning::Não consegui conferir o id do episódio ({str(e)[:160]}); vale a trava das últimas horas.", flush=True)
+        if ja["completo"]:
+            registrar_aviso(f"A trava contra duplicação interrompeu esta execução: o episódio {ep['id']} já está no canal. Nada foi publicado agora.")
+            return "feito"
+    if not ep["audio"]:
+        return "sem audio"
+    sem_short = bool(curto_existente) or ja["short"]
+    try:
+        completo, short = episodio.montar(sys.modules[__name__], ep, SAIDA, com_short=not sem_short)
+    except Exception as e:
+        print(f"::warning::O episódio {ep['id']} não pôde ser montado ({str(e)[:240]}); nada dele foi publicado e o canal segue com a reserva.", flush=True)
+        return "reserva"
+    if teste:
+        print(f"Modo teste: episódio montado em {completo} e {short} (nada foi publicado).")
+        return "feito"
+    aviso = ("Narração em voz sintética. Esta mensagem é um conteúdo de reflexão e não "
+             f"substitui o acompanhamento de um psicólogo ou médico.\n\nImagens ilustrativas geradas por IA.\n\n{episodio.marca(ep)}")
+    m = {"titulo": ep["titulo"], "referencia": ep["referencia"], "paragrafos": ep["paragrafos"], "buscas": list(BUSCAS_MUSE), "muse": True}
+    guardar_mensagem(m)
+    curto = curto_existente
+    if short:
+        try:   # falha no Short não derruba o vídeo completo
+            titulo, texto = f"{ep['titulo_short']} #Shorts", montar_descricao(m, aviso)
+            curto = (publicar(youtube, short, titulo, texto).rsplit("/", 1)[1], titulo, texto)
+        except Exception as e:
+            print(f"::warning::O Short não foi publicado: {str(e)[:300]}", flush=True)
+    corpo = (ep["descricao"] or "\n\n".join(ep["paragrafos"]))[:4000]
+    link = publicar(youtube, completo, ep["titulo"], montar_descricao(m, f"{corpo}\n\n{aviso}"))
+    propria = ep["pasta"] / "miniatura.jpg"
+    if not (propria.is_file() and enviar_miniatura(youtube, link, propria)):
+        miniatura_do_video(youtube, link, m, SAIDA)
+    ligar_short_ao_completo(youtube, curto, link)
+    return "feito"
 
 
 def gerar_completo(teste):
@@ -1059,15 +1122,20 @@ def gerar_completo(teste):
         if curto_existente:
             log(f"O Short já foi publicado nesta rodada ({curto_existente[0]}); vou gerar só o vídeo completo.")
 
-    m = gerar_mensagem(titulos_recentes(youtube))
+    ep = episodio.do_turno("salvacao" if grupo_do_turno()[1] is TEMAS_SALVACAO else "emocoes")
+    if ep:
+        resultado = episodio_do_muse(youtube, ep, curto_existente, teste)
+        if resultado == "feito":
+            return
+        if resultado == "sem audio":
+            m = {"titulo": ep["titulo"], "referencia": ep["referencia"], "paragrafos": [_limpar(p) for p in ep["paragrafos"]],
+                 "buscas": list(BUSCAS_MUSE), "muse": True, "marca": episodio.marca(ep)}
+        else:
+            ep = None
+    if not ep:
+        m = gerar_mensagem(titulos_recentes(youtube))
     print(f"Vídeo completo: {m['titulo']} ({m['referencia']})")
-    try:   # insumo do Instagram (instagram.py): a mesma mensagem do vídeo; falhar aqui nunca atrapalha o YouTube
-        SAIDA.mkdir(exist_ok=True)
-        (SAIDA / "mensagem.json").write_text(json.dumps({
-            "serie": "salvacao" if grupo_do_turno()[1] is TEMAS_SALVACAO else "emocoes", "titulo": m["titulo"],
-            "paragrafos": m["paragrafos"], "referencia": m.get("referencia", ""), "muse": bool(m.get("muse"))}, ensure_ascii=False), encoding="utf-8")
-    except Exception as e:
-        log(f"  -> não gravei mensagem.json ({str(e)[:100]})")
+    guardar_mensagem(m)
 
     tem_fundo = bool(os.getenv("PIXABAY_API_KEY") or os.getenv("PEXELS_API_KEY"))
     buscas = m.get("buscas") or BUSCAS_PADRAO
@@ -1128,6 +1196,8 @@ def gerar_completo(teste):
     descricao = ("\n\n".join(m["paragrafos"])
                  + "\n\nNarração em voz sintética. Esta mensagem é um conteúdo de reflexão e não "
                    "substitui o acompanhamento de um psicólogo ou médico.")
+    if m.get("marca"):
+        descricao = descricao[:4000] + f"\n\n{m['marca']}"
     if arte.ativo():
         descricao += "\n\nImagens ilustrativas geradas por IA."
     fontes = sorted({u.split(":")[0].title() for u in usados})

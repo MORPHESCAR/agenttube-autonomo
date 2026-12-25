@@ -2,11 +2,21 @@
 
 Registro das decisões fechadas na Issue "Mesa Muse–Claude — conversa e decisões". Cada decisão vale até outra decisão registrada aqui substituí-la. Mais recente em cima.
 
-## 25/12/2026 · Instagram sem carrossel
+## 25/12/2026 · Episódios do Muse direto na publicação real, sem piloto
 
-- Decisão do proprietário (25/12): o carrossel sai do Instagram. Substitui, só nesse ponto, o "Padrão visual do Instagram" de 24/12.
-- Fica como estava: Reel depois do vídeo das 22h e 1 story por dia.
-- Muse: não escrever mais "Slides:" para o Instagram das 10h.
+- Decisão do proprietário (25/12): muda a estratégia, sem etapa de piloto. Os pacotes do Muse vão direto para a publicação real.
+- Substitui, na estrutura definitiva de 23/12, a regra de voz: o episódio pode vir com a narração pronta do Muse. Sem áudio, vale a voz Antonio.
+- Substitui, na proposta do PR 30, a exigência de aprovação do proprietário a cada publicação.
+- Contrato do pacote: `estrategia/notas/pacote-de-episodio.md`.
+- Decisão do Claude: os dois horários (10h e 22h) continuam. O pacote ocupa o horário do `publicar_em`; o horário sem pacote segue com o
+  roteiro do dia ou com o Gemini. Motivo: nenhum dia sem vídeo.
+- Ressalva: a troca de formato durante o experimento de 21 a 27/12 enfraquece a comparação de 02/01.
+
+## 25/12/2026 · Instagram só com vídeo
+
+- Decisão do proprietário (25/12): saem o carrossel e o story com imagem parada. Substitui, nesse ponto, o "Padrão visual do Instagram" de 24/12.
+- Fica o Reel depois do vídeo das 22h.
+- Muse: não escrever mais textos de carrossel nem de story.
 
 ## 24/12/2026 · Direção editorial do proprietário e ampliação do escopo da Mesa
 

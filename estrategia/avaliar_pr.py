@@ -2,8 +2,8 @@
 nunca executa nada que venha do PR, só lê a lista de arquivos e o conteúdo pela API.
 
 Mescla sozinha somente se TUDO isto for verdade:
-  1. o PR vem de um ramo `muse/...` deste mesmo repositório e não é rascunho;
-  2. só mexe em arquivos de dados permitidos (calendário, roteiros e notas em texto), sem apagar nem renomear;
+  1. o PR vem de um ramo `muse/...` ou `episodio/...` deste mesmo repositório e não é rascunho;
+  2. só mexe em arquivos de dados permitidos (calendário, roteiros, notas em texto e pacotes em episodios/), sem apagar nem renomear;
   3. o conteúdo passa nos validadores da main (calendário, roteiros, notas).
 Qualquer outra coisa recebe o rótulo `revisar-claude` e um comentário (uma vez por versão do PR).
 
@@ -13,6 +13,7 @@ import base64
 import json
 import os
 import re
+import shutil
 import subprocess
 import sys
 import tempfile
@@ -28,6 +29,9 @@ PERMITIDOS = [
     re.compile(r"^estrategia/instagram/[A-Za-z0-9_\-]+\.md$"),
 ]
 MAX_LINHAS = 800
+RAMOS = ("muse/", "episodio/")
+EPISODIO = re.compile(r"^episodios/([a-z0-9\-]+)/(?:cenas/)?[A-Za-z0-9_\-]+\.(json|md|srt|mp3|jpg|jpeg|png)$")
+MAX_LINHAS_EPISODIO = 12000
 REPO = os.environ.get("REPO", "MORPHESCAR/agenttube-autonomo")
 
 
@@ -63,12 +67,34 @@ def baixar(nome, sha):
     return tmp
 
 
+def conferir_episodios(pr, sha, ids):
+    """Extrai do PR só as pastas dos episódios, para um lugar temporário, e confere com o validador da main."""
+    sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
+    import episodio
+    if not shutil.which("ffprobe"):
+        subprocess.run("sudo apt-get update -qq && sudo apt-get install -y -qq ffmpeg", shell=True, capture_output=True)
+    if subprocess.run(["git", "fetch", "-q", "--depth", "1", "origin", sha], capture_output=True).returncode:
+        return ["não consegui baixar o pacote"]
+    motivos, destino = [], Path(tempfile.mkdtemp())
+    for nome in ids:
+        lista = subprocess.run(["git", "ls-tree", "-r", "-l", sha, f"episodios/{nome}/"], capture_output=True, text=True).stdout
+        linhas = [l.split(None, 4) for l in lista.splitlines()]
+        if not linhas or any(l[0] != "100644" for l in linhas) or sum(int(l[3]) for l in linhas) > episodio.MAX_MB * 1048576:
+            motivos.append(f"`{nome}`: pacote vazio, grande demais ou com tipo de arquivo não permitido")
+            continue
+        pacote = destino / f"{nome}.tar"
+        subprocess.run(["git", "archive", "-o", str(pacote), sha, f"episodios/{nome}"], check=True)
+        subprocess.run(["tar", "-xf", str(pacote), "-C", str(destino)], check=True)
+        motivos += [f"`{nome}`: {e}" for e in episodio.conferir(destino / "episodios" / nome)[1][:8]]
+    return motivos
+
+
 def avaliar(pr, sha, ramo, repo_origem, rascunho):
     motivos = []
     if repo_origem != REPO:
         motivos.append("o ramo não é deste repositório")
-    if not ramo.startswith("muse/"):
-        motivos.append("o ramo não começa com `muse/`")
+    if not ramo.startswith(RAMOS):
+        motivos.append("o ramo não começa com `muse/` nem com `episodio/`")
     if rascunho:
         motivos.append("o PR é um rascunho")
     code, saida = gh("api", f"repos/{REPO}/pulls/{pr}/files?per_page=100")
@@ -76,22 +102,27 @@ def avaliar(pr, sha, ramo, repo_origem, rascunho):
         return segurar(pr, sha, motivos + [f"não consegui listar os arquivos ({saida[:120]})"])
     arquivos = json.loads(saida)
     if len(arquivos) >= 100:
-        motivos.append("o PR tem arquivos demais para a mescla automática")
+        motivos.append("o PR tem arquivos demais para a mescla automática (até 99; mande um episódio por PR)")
     if not arquivos:
         motivos.append("o PR não tem arquivos")
-    linhas = 0
+    linhas, episodios = 0, set()
     for f in arquivos:
         nome = f["filename"]
         linhas += f.get("additions", 0) + f.get("deletions", 0)
         if f["status"] not in ("added", "modified"):
             motivos.append(f"`{nome}`: {f['status']} (só criar ou alterar é permitido)")
-        if not any(p.match(nome) for p in PERMITIDOS):
-            motivos.append(f"`{nome}` não está na lista de arquivos de dados permitidos (calendário, roteiros e notas)")
-    if linhas > MAX_LINHAS:
-        motivos.append(f"o PR mexe em {linhas} linhas (o limite automático é {MAX_LINHAS})")
+        if EPISODIO.match(nome):
+            episodios.add(EPISODIO.match(nome).group(1))
+        elif not any(p.match(nome) for p in PERMITIDOS):
+            motivos.append(f"`{nome}` não está na lista de arquivos de dados permitidos (calendário, roteiros, notas e episodios/)")
+    limite = MAX_LINHAS_EPISODIO if episodios else MAX_LINHAS
+    if linhas > limite:
+        motivos.append(f"o PR mexe em {linhas} linhas (o limite automático é {limite})")
     if not motivos:
         for f in arquivos:
             nome = f["filename"]
+            if EPISODIO.match(nome):
+                continue
             tmp = baixar(nome, sha)
             if tmp is None:
                 motivos.append(f"não consegui ler `{nome}`")
@@ -103,6 +134,11 @@ def avaliar(pr, sha, ramo, repo_origem, rascunho):
                 motivos += [f"`{nome}`: {e}" for e in validar.ler_instagram(tmp, Path(nome).name)[1][:6]]
             else:
                 motivos += [f"`{nome}`: {e}" for e in validar.validar_nota(tmp)[:6]]
+        if episodios and not motivos:
+            try:
+                motivos += conferir_episodios(pr, sha, sorted(episodios))
+            except Exception as e:
+                motivos.append(f"a conferência do pacote falhou ({str(e)[:160]})")
     if motivos:
         return segurar(pr, sha, motivos)
     code, saida = gh("pr", "merge", str(pr), "--repo", REPO, "--squash", "--delete-branch", "--match-head-commit", sha)
@@ -120,7 +156,7 @@ def varrer():
         print("não consegui listar os PRs:", saida[:200])
         return
     for p in json.loads(saida):
-        if not p["headRefName"].startswith("muse/"):
+        if not p["headRefName"].startswith(RAMOS):
             continue
         origem = f"{p['headRepositoryOwner']['login']}/{p['headRepository']['name']}"
         if ja_avaliado(p["number"], p["headRefOid"]):

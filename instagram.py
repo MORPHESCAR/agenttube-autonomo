@@ -1,7 +1,7 @@
 """Instagram @mentesinspiradoras72026: monta e publica o que o canal do YouTube já produz, pela API oficial da Meta.
 
-Espelha o canal: ~22h Reel (Fé e emoções) e 1 story por dia, montado na primeira rodada.
-O carrossel das 10h saiu em 25/12/2026, por decisão do proprietário (montar_carrossel fica só para o ensaio).
+Só vídeo: ~22h, o Reel (Fé e emoções). Carrossel e story com imagem parada saíram em 25/12/2026, por decisão do
+proprietário (montar_carrossel e montar_story ficam só para o ensaio).
 O texto vem da mesma mensagem do vídeo (roteiro do Muse, ou Gemini de reserva); o Reel é o próprio Short do dia.
 
   python instagram.py montar --insumos DIR     monta o que falta, a partir da execução do YouTube (saida/)
@@ -522,7 +522,7 @@ def montar(insumos, ensaio_serie=None, ensaio_real=False):
     if not (m.get("titulo") and len(m.get("paragrafos") or []) >= 3 and m.get("serie") in ("salvacao", "emocoes")):
         raise SystemExit("mensagem.json incompleta")
     data = os.getenv("DATA_EDITORIAL") or hoje()
-    plano = [("story", "story")] if m["serie"] == "salvacao" else [("reel", "22h"), ("story", "story")]
+    plano = [("reel", "22h")] if m["serie"] == "emocoes" else []
     if ensaio_real:
         plano = [("carrossel", "10h"), ("reel", "22h"), ("story", "story")]
     novos = []
