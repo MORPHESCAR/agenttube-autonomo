@@ -430,5 +430,23 @@
   "acao": "playlist_item",
   "alvo": "O que resta quando o sorriso da foto de Natal se a -> Mensagens curtas",
   "resultado": "ok"
+ },
+ {
+  "quando": "2026-12-26T13:09:25.243949+00:00",
+  "acao": "playlist_item",
+  "alvo": "Depois do Natal, a fé continua na segunda-feira -> Salvação e seguir a Cristo",
+  "resultado": "ok"
+ },
+ {
+  "quando": "2026-12-26T13:09:26.065057+00:00",
+  "acao": "descricao",
+  "alvo": "Depois do Natal, a fé continua na segunda-feira",
+  "resultado": "ok"
+ },
+ {
+  "quando": "2026-12-26T13:09:26.487524+00:00",
+  "acao": "playlist_item",
+  "alvo": "O que fazer quando a promessa de Natal já foi queb -> Mensagens curtas",
+  "resultado": "ok"
  }
 ]
