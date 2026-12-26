@@ -412,5 +412,23 @@
   "acao": "playlist_item",
   "alvo": "O presente de Natal que o dinheiro não compra #Sho -> Mensagens curtas",
   "resultado": "ok"
+ },
+ {
+  "quando": "2026-12-26T01:05:56.273682+00:00",
+  "acao": "playlist_item",
+  "alvo": "A solidão de quem sorri nas fotos de Natal -> Fé e emoções",
+  "resultado": "ok"
+ },
+ {
+  "quando": "2026-12-26T01:05:56.690376+00:00",
+  "acao": "descricao",
+  "alvo": "A solidão de quem sorri nas fotos de Natal",
+  "resultado": "ok"
+ },
+ {
+  "quando": "2026-12-26T01:05:57.038039+00:00",
+  "acao": "playlist_item",
+  "alvo": "O que resta quando o sorriso da foto de Natal se a -> Mensagens curtas",
+  "resultado": "ok"
  }
 ]
