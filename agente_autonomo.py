@@ -871,6 +871,42 @@ def renderizar_parte(fundo, overlay, audio, destino, tamanho=(1920, 1080)):
         check=True)
 
 
+MARCA_AUTORIA = "© Mentes Inspiradoras — texto de autoria de Kleber"
+LINHA_ORIGINAL = "Texto original: Mentes Inspiradoras."
+
+
+def marcar_autoria(video, tamanho, ultimos=None, y=None, corpo=None):
+    """Escreve a marca de autoria sobre o vídeo, sem cobrir nada além de uma faixa fina embaixo.
+    'ultimos' = só nos últimos N segundos (None = o vídeo todo). Refaz o arquivo no lugar.
+    Se algo falhar, o vídeo original fica como está: a marca nunca derruba a publicação."""
+    video = Path(video)
+    larg, alt = tamanho
+    try:
+        dur = duracao_audio(video)
+        corpo = corpo or (30 if alt > larg else 30)
+        y = y if y is not None else (int(alt * 0.90) if alt > larg else int(alt * 0.93))
+        img = Image.new("RGBA", tamanho, (0, 0, 0, 0))
+        d = ImageDraw.Draw(img)
+        d.text((larg // 2, y), MARCA_AUTORIA, font=fonte(corpo), fill=(255, 255, 255, 235), anchor="mm",
+               stroke_width=2, stroke_fill=(0, 0, 0, 255))
+        png = video.with_suffix(".marca.png")
+        img.save(png)
+        inicio = max(0.0, dur - ultimos) if ultimos else 0.0
+        tmp = video.with_suffix(".marca.mp4")
+        filtro = (f"[0:v][1:v]overlay=0:0:shortest=1:enable='gte(t,{inicio:.2f})',format=yuv420p[v]")
+        subprocess.run(["ffmpeg", "-y", "-loglevel", "error", "-i", str(video), "-loop", "1", "-framerate", "30",
+                        "-i", str(png), "-filter_complex", filtro, "-map", "[v]", "-map", "0:a?",
+                        "-c:v", "libx264", "-preset", "veryfast", "-crf", "20", "-c:a", "copy",
+                        "-t", f"{dur:.3f}", str(tmp)], check=True, timeout=600)
+        if abs(duracao_audio(tmp) - dur) > 0.5:
+            raise RuntimeError("duração mudou depois da marca")
+        tmp.replace(video)
+        png.unlink(missing_ok=True)
+    except Exception as e:
+        log(f"Marca de autoria não aplicada em {video.name} ({str(e)[:120]}); seguindo sem ela.")
+    return video
+
+
 # A abertura fica só visual e curta: o vídeo começa direto na mensagem. O convite vem no final.
 ABERTURA_SEGUNDOS = 3.0
 TEXTO_FINAL = ("Que Deus abençoe você. Se esta mensagem tocou o seu coração, inscreva-se no canal "
@@ -884,7 +920,14 @@ def montar_descricao(m, corpo, link_completo=None):
     topo = f"{m['titulo']}\n{m['referencia']}\n\n{CHAMADA}"
     if link_completo:
         topo += f"\n\nMensagem completa: {link_completo}"
-    return f"{topo}\n\n{corpo}\n\n{HASHTAGS}"
+    return f"{topo}\n\n{corpo}\n\n{LINHA_ORIGINAL}\n\n{HASHTAGS}"
+
+
+def _com_marca(destino, nome):
+    """A tela final de inscrição ganha a marca de autoria embaixo, sem mexer no resto dela."""
+    if nome == "final.mp4":
+        marcar_autoria(destino, (1920, 1080))
+    return destino
 
 
 def preparar_intro(destino, nome="inicio.mp4", texto=None, limite=None, voz_pronta=None):
@@ -917,7 +960,7 @@ def preparar_intro(destino, nome="inicio.mp4", texto=None, limite=None, voz_pron
                  f"[0:v]{vf},tpad=stop_mode=clone:stop_duration={extra + 0.1:.2f},format=yuv420p[v];"
                  "[1:a]adelay=400|400,apad[a]",
                  "-map", "[v]", "-map", "[a]", "-t", f"{total:.2f}", *saida], check=True)
-            return destino
+            return _com_marca(destino, nome)
         tem_audio = subprocess.run(
             ["ffprobe", "-v", "error", "-select_streams", "a", "-show_entries", "stream=codec_type",
              "-of", "csv=p=0", str(origem)], capture_output=True, text=True).stdout.strip() != ""
@@ -929,7 +972,7 @@ def preparar_intro(destino, nome="inicio.mp4", texto=None, limite=None, voz_pron
             saida = ["-t", f"{limite:.2f}", *saida]
         cmd += ["-vf", vf, "-map", "0:v", "-map", "0:a" if tem_audio else "1:a", *saida]
         subprocess.run(cmd, check=True)
-        return destino
+        return _com_marca(destino, nome)
     except Exception as e:
         log(f"Falha ao preparar {nome} ({str(e)[:120]}); seguindo sem ele.")
         return None
@@ -998,6 +1041,8 @@ def gerar_short(m):
         parte = SAIDA / f"short_parte{i:03}.mp4"
         renderizar_parte(item["fundo"], item["overlay"], item["audio"], parte, (1080, 1920))
         partes.append(parte)
+    if partes:
+        marcar_autoria(partes[-1], (1080, 1920), ultimos=3.0, y=1700)
 
     lista, video = SAIDA / "short_lista.txt", SAIDA / "short.mp4"
     lista.write_text("".join(f"file '{p.name}'\n" for p in partes), encoding="utf-8")

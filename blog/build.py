@@ -70,11 +70,17 @@ def cabecalho(cfg, home=False):
 <nav class="menu"><a href="/">Início</a><a href="/sobre/">Sobre</a><a href="/blog/">Textos</a><a href="/estudos/">Estudos</a><a href="/contato/">Contato</a>
 <a class="caixa" href="{esc(cfg['youtube'])}" target="_blank" rel="noopener">Canal no YouTube</a></nav></div></header>"""
 
+def autoria(cfg, p):
+    """Marca de autoria no fim de cada texto. Vale para todos os posts e estudos, pelo modelo."""
+    ano = (p.get("data") or "")[:4] or str(date.today().year)
+    return (f'<p class="autoria">© {esc(ano)} {esc(cfg["nome"])} — texto de autoria de Kleber. Todos os direitos reservados. '
+            "Reprodução somente com autorização, crédito e link para o original.</p>")
+
 def rodape(cfg):
     return f"""<footer><div class="wrap">
 <a class="marca" href="/"><b>Mentes Inspiradoras</b><small>Reflexões de fé e vida</small></a>
 <nav><a href="/sobre/">Sobre</a><a href="/blog/">Textos</a><a href="/estudos/">Estudos</a><a href="/contato/">Contato</a><a href="/privacidade/">Privacidade</a><a href="{esc(cfg['youtube'])}" target="_blank" rel="noopener">YouTube</a></nav>
-<div class="fim">© {date.today().year} {esc(cfg['nome'])}. Todos os direitos reservados.</div></div></footer>"""
+<div class="fim">© {date.today().year} {esc(cfg['nome'])} — texto de autoria de Kleber. Todos os direitos reservados. Reprodução somente com autorização, crédito e link para o original.</div></div></footer>"""
 
 def pagina(cfg, titulo, corpo, caminho, descricao=None, home=False, tipo="website", imagem=None):
     base = f"https://{cfg['dominio']}"
@@ -208,7 +214,7 @@ def main():
             ouvir = ('<div class="ouvir"><span>Ouça este texto</span>'
                      f'<audio controls preload="none" src="/audio/{nome_mp3}">Seu navegador não toca áudio.</audio></div>')
         art = (f'<main><article class="artigo"><p class="eyebrow">{esc(serie)}</p><h1>{esc(p["titulo"])}</h1>'
-               f'<div class="meta">{data_br(p["data"])} · Por {esc(cfg["autor"])}</div>{ouvir}{topo}{ht}{aviso}{convite(cfg)}</article></main>')
+               f'<div class="meta">{data_br(p["data"])} · Por {esc(cfg["autor"])}</div>{ouvir}{topo}{ht}{aviso}{autoria(cfg, p)}{convite(cfg)}</article></main>')
         escrever(out, p["url"].strip("/"), pagina(cfg, p["titulo"], art, p["url"], p["resumo"], tipo="article", imagem=p.get("imagem")))
 
     # lista de textos

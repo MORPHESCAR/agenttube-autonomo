@@ -128,3 +128,5 @@ h2.livro:first-child{margin-top:0}
 .ouvir{display:flex;align-items:center;gap:18px;flex-wrap:wrap;margin:0 0 44px;padding:16px 20px;background:var(--bege);border-left:2px solid var(--ouro)}
 .ouvir span{font:400 .64rem/1 var(--sans);letter-spacing:.3em;text-transform:uppercase;color:var(--suave)}
 .ouvir audio{flex:1;min-width:220px;height:40px}
+
+.artigo p.autoria{margin:3em 0 1.2em;padding-top:1.4em;border-top:1px solid #e4e1db;font-size:.78rem;line-height:1.7;letter-spacing:.02em;color:var(--suave)}

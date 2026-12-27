@@ -376,6 +376,7 @@ def montar(agente, ep, saida, com_short=True):
     if com_short:
         short = saida / "short.mp4"
         _miolo(agente, ep, "short", saida).replace(short)
+        agente.marcar_autoria(short, (1080, 1920), ultimos=3.0, y=1700)
         faixa = agente.escolher_musica(None)
         if faixa and agente.misturar_musica(short, faixa, saida / "short_final.mp4", volume=0.15):
             short = saida / "short_final.mp4"
