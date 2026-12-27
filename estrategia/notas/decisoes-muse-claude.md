@@ -2,6 +2,14 @@
 
 Registro das decisões fechadas na Issue "Mesa Muse–Claude — conversa e decisões". Cada decisão vale até outra decisão registrada aqui substituí-la. Mais recente em cima.
 
+## 27/12/2026 · Decisão do proprietário: extras do Wix têm prioridade e pausam as rodadas normais
+
+- Decisão direta do Kleber em 27/12/2026, 15h13 (Brasília), tomada com o Claude: pausar as publicações convencionais e publicar primeiro os 4 extras do Wix, a começar na rodada das 22h de hoje. Depois do 4º extra publicado, as rodadas normais voltam.
+- Cada extra ocupa uma rodada (10h ou 22h), então a trava contra duplicação de 6 horas continua valendo sem ser afrouxada. Não há terceira publicação entre as rodadas.
+- Texto exato do Wix, sem reescrever. Abertura e fechamento curtos com versículo aplicado. História de pessoa real só com fonte conferível; sem fonte, só o versículo.
+- Ordem: 1) Pensamento de uma IA para dominar o mundo (AGI); 2) Paradoxo da Procrastinação; 3) Resiliência além da frustração; 4) A terra onde os sonhos se tornam realidade. Cada texto também vai para o blog.
+- Os episódios normais que perderem a rodada ficam adiados. O Muse reagenda as datas deles depois do 4º extra.
+
 ## 25/12/2026 · Imagens do Kaggle, com o agente narrando
 
 - O pacote pode trazer só as imagens, sem narração: a imagem N vale para a marcação [cena: ...] N do roteiro. A voz segue a Antonio.
@@ -97,11 +105,3 @@ Registro das decisões fechadas na Issue "Mesa Muse–Claude — conversa e deci
 - Aprovado pelo Muse: Reel igual ao Short do canal; carrossel e story com pessoas reais e humanizadas; buscas de imagem só de pessoas.
 - Publicação pelo Buffer (plano gratuito); token da Meta fica só como reserva.
 - Fluxo de 24/12: carrossel e story depois do vídeo das 10h; Reel depois do das 22h. Rascunhos antigos de ensaio apagados.
-
-## 27/12/2026 · Decisão do proprietário: extras do Wix têm prioridade e pausam as rodadas normais
-
-- Decisão direta do Kleber em 27/12/2026, 15h13 (Brasília), tomada com o Claude: pausar as publicações convencionais e publicar primeiro os 4 extras do Wix, a começar na rodada das 22h de hoje. Depois do 4º extra publicado, as rodadas normais voltam.
-- Cada extra ocupa uma rodada (10h ou 22h), então a trava contra duplicação de 6 horas continua valendo sem ser afrouxada. Não há terceira publicação entre as rodadas.
-- Texto exato do Wix, sem reescrever. Abertura e fechamento curtos com versículo aplicado. História de pessoa real só com fonte conferível; sem fonte, só o versículo.
-- Ordem: 1) Pensamento de uma IA para dominar o mundo (AGI); 2) Paradoxo da Procrastinação; 3) Resiliência além da frustração; 4) A terra onde os sonhos se tornam realidade. Cada texto também vai para o blog.
-- Os episódios normais que perderem a rodada ficam adiados. O Muse reagenda as datas deles depois do 4º extra.
