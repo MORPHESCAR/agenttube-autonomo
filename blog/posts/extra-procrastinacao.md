@@ -1,7 +1,7 @@
 titulo: Desvendando o Paradoxo da Procrastinação: Caminhos para Ação e Produtividade
 slug: extra-procrastinacao
 data: 2026-12-28
-imagem: /img/compartilhar.jpg
+imagem: /img/extra-procrastinacao.jpg
 serie: Fé e emoções
 tags: Eclesiastes 11 · Procrastinação
 resumo: Por que adiamos o que sabemos que precisamos fazer, e caminhos práticos para transformar adiamento em ação.

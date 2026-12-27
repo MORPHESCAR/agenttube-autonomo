@@ -1,7 +1,7 @@
 titulo: A terra onde os sonhos se tornam realidade
 slug: extra-sonhos
 data: 2026-12-29
-imagem: /img/compartilhar.jpg
+imagem: /img/extra-sonhos.jpg
 serie: Fé e emoções
 tags: Provérbios 16 · Sonhos
 resumo: Um convite a plantar os sonhos no solo fértil da esperança e acreditar que o impossível é apenas o começo.

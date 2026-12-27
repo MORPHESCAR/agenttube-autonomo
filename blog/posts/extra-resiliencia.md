@@ -1,7 +1,7 @@
 titulo: Resiliência além da frustração: A jornada da perseverança
 slug: extra-resiliencia
 data: 2026-12-28
-imagem: /img/compartilhar.jpg
+imagem: /img/extra-resiliencia.jpg
 serie: Fé e emoções
 tags: Isaías 41 · Perseverança
 resumo: A frustração testa a vontade, mas é na adversidade que a perseverança se revela.
