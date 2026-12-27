@@ -1,7 +1,7 @@
 titulo: Pensamento de uma IA para dominar o mundo( AGI )
 slug: extra-agi
 data: 2026-12-27
-imagem: /img/compartilhar.jpg
+imagem: /img/extra-agi.jpg
 serie: Fé e emoções
 tags: Apocalipse 13 · Inteligência artificial
 resumo: O pensamento de uma AGI para dominar o mundo, governo mundial, Agenda 2030 e a ligação com as profecias bíblicas.
