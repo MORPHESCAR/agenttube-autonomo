@@ -2,6 +2,16 @@
 
 Registro das decisões fechadas na Issue "Mesa Muse–Claude — conversa e decisões". Cada decisão vale até outra decisão registrada aqui substituí-la. Mais recente em cima.
 
+## 27/12/2026 · Marca de autoria em tudo
+
+- Decisão do proprietário (27/12, via Muse): marca de autoria no blog, nos vídeos e nas descrições, valendo para o que já está publicado e para o futuro.
+- Blog: o modelo `blog/build.py` escreve no fim de cada post e estudo, e no rodapé do site: "© AAAA Mentes Inspiradoras — texto de autoria de Kleber. Todos os direitos reservados. Reprodução somente com autorização, crédito e link para o original." O ano do texto é o ano da data do post. Vale retroativo sem editar texto por texto.
+- Vídeo longo: a marca "© Mentes Inspiradoras — texto de autoria de Kleber" fica embaixo, na tela final de inscrição, em toda a duração dela, sem cobrir o botão nem o logo.
+- Short: a marca aparece nos últimos 3 segundos, abaixo da referência bíblica. Reel: ela está no Short e também no cartão de fechamento.
+- Descrições (YouTube e Instagram): linha "Texto original: Mentes Inspiradoras."
+- Se a marca falhar na montagem, o vídeo sai sem ela e o aviso fica no registro do fluxo. A marca nunca derruba a publicação.
+- Ressalva do Claude: texto escrito pelo Gemini, mesmo sob direção do proprietário, pode não ter a proteção de direito autoral que a frase afirma. Para esses textos, uma redação como "Conteúdo original de Mentes Inspiradoras" seria mais segura. A decisão de manter "autoria de Kleber" é do proprietário.
+
 ## 27/12/2026 · Decisão do proprietário: extras do Wix têm prioridade e pausam as rodadas normais
 
 - Decisão direta do Kleber em 27/12/2026, 15h13 (Brasília), tomada com o Claude: pausar as publicações convencionais e publicar primeiro os 4 extras do Wix, a começar na rodada das 22h de hoje. Depois do 4º extra publicado, as rodadas normais voltam.
