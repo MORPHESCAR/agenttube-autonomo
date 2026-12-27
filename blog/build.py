@@ -236,7 +236,7 @@ def main():
     else:
         blocos = '<div class="vazio">Os primeiros estudos chegam em breve.</div>'
     corpo = (f'<main><section class="titulo"><div class="wrap"><p class="eyebrow">Estudos bíblicos</p><h1>A Bíblia, capítulo por capítulo</h1>'
-             f'<p>Um estudo novo a cada dia, seguindo a ordem da Bíblia a partir de Gênesis. Cada estudo traz o contexto histórico, a leitura que aponta para Cristo e para o fim, e a aplicação para os dias de hoje. São preparados com apoio de inteligência artificial, por isso confira sempre com a sua Bíblia.</p></div></section>'
+             f'<p>Um estudo novo a cada dia, seguindo a ordem da Bíblia a partir de Gênesis. Cada estudo traz o contexto histórico, a leitura que aponta para Cristo e para o fim, e a aplicação para os dias de hoje. Qualquer discordância com as referências bíblicas citadas, consulte sua Bíblia ou entre em contato conosco para futuras conferências.</p></div></section>'
              f'<section class="sec"><div class="wrap">{blocos}</div></section></main>')
     escrever(out, "estudos", pagina(cfg, "Estudos bíblicos", corpo, "/estudos/", "Estudos bíblicos diários, capítulo por capítulo, com contexto histórico, leitura escatológica e aplicação para hoje."))
 
