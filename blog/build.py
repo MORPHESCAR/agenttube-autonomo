@@ -128,7 +128,7 @@ def secao_contato(cfg):
 def secao_sobre(cfg, completo=False):
     extra = ""
     if completo:
-        extra = """<p class="t">O conteúdo é preparado com cuidado e voltado à edificação. Qualquer discordância com as referências bíblicas citadas, consulte sua Bíblia ou entre em contato conosco para futuras conferências.</p>
+        extra = """<p class="t">Cada mensagem parte da Bíblia e é preparada com cuidado, para edificar. Confira sempre as passagens na sua Bíblia. Se notar qualquer diferença nas referências citadas, fale com a gente e nós conferimos.</p>
 <p class="t">Não estamos ligados a nenhuma denominação. A ideia é ajudar, não dividir.</p>"""
     return f"""<section class="sec"><div class="wrap dois">
 <figure class="retrato"><img src="/img/sobre.jpg" alt="Uma figura pequena caminhando em direção à luz do amanhecer" loading="lazy"></figure>
@@ -236,7 +236,7 @@ def main():
     else:
         blocos = '<div class="vazio">Os primeiros estudos chegam em breve.</div>'
     corpo = (f'<main><section class="titulo"><div class="wrap"><p class="eyebrow">Estudos bíblicos</p><h1>A Bíblia, capítulo por capítulo</h1>'
-             f'<p>Um estudo novo a cada dia, seguindo a ordem da Bíblia a partir de Gênesis. Cada estudo traz o contexto histórico, a leitura que aponta para Cristo e para o fim, e a aplicação para os dias de hoje. Qualquer discordância com as referências bíblicas citadas, consulte sua Bíblia ou entre em contato conosco para futuras conferências.</p></div></section>'
+             f'<p>Um estudo novo a cada dia, seguindo a ordem da Bíblia a partir de Gênesis. Cada estudo traz o contexto histórico, a leitura que aponta para Cristo e para o fim, e a aplicação para os dias de hoje. Cada mensagem parte da Bíblia e é preparada com cuidado, para edificar. Confira sempre as passagens na sua Bíblia. Se notar qualquer diferença nas referências citadas, fale com a gente e nós conferimos.</p></div></section>'
              f'<section class="sec"><div class="wrap">{blocos}</div></section></main>')
     escrever(out, "estudos", pagina(cfg, "Estudos bíblicos", corpo, "/estudos/", "Estudos bíblicos diários, capítulo por capítulo, com contexto histórico, leitura escatológica e aplicação para hoje."))
 
