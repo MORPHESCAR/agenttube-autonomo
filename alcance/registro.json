@@ -466,5 +466,23 @@
   "acao": "playlist_item",
   "alvo": "O peso de sorrir para a foto quando o coração está -> Mensagens curtas",
   "resultado": "ok"
+ },
+ {
+  "quando": "2026-12-27T13:16:28.423978+00:00",
+  "acao": "playlist_item",
+  "alvo": "Pastores de Belém: Deus avisa primeiro quem ningué -> Salvação e seguir a Cristo",
+  "resultado": "ok"
+ },
+ {
+  "quando": "2026-12-27T13:16:28.943140+00:00",
+  "acao": "descricao",
+  "alvo": "Pastores de Belém: Deus avisa primeiro quem ninguém nota (Lu",
+  "resultado": "ok"
+ },
+ {
+  "quando": "2026-12-27T13:16:29.265244+00:00",
+  "acao": "playlist_item",
+  "alvo": "O peso de se sentir invisível e sem importância #S -> Mensagens curtas",
+  "resultado": "ok"
  }
 ]
