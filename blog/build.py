@@ -128,7 +128,7 @@ def secao_contato(cfg):
 def secao_sobre(cfg, completo=False):
     extra = ""
     if completo:
-        extra = """<p class="t">As mensagens são escritas e revisadas com apoio de ferramentas de inteligência artificial, e os vídeos usam narração sintética e imagens geradas ou licenciadas. Dizemos isso com clareza porque o leitor merece saber. O conteúdo é preparado com cuidado e voltado à edificação.</p>
+        extra = """<p class="t">O conteúdo é preparado com cuidado e voltado à edificação. Qualquer discordância com as referências bíblicas citadas, consulte sua Bíblia ou entre em contato conosco para futuras conferências.</p>
 <p class="t">Não estamos ligados a nenhuma denominação. A ideia é ajudar, não dividir.</p>"""
     return f"""<section class="sec"><div class="wrap dois">
 <figure class="retrato"><img src="/img/sobre.jpg" alt="Uma figura pequena caminhando em direção à luz do amanhecer" loading="lazy"></figure>
