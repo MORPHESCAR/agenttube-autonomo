@@ -448,5 +448,23 @@
   "acao": "playlist_item",
   "alvo": "O que fazer quando a promessa de Natal já foi queb -> Mensagens curtas",
   "resultado": "ok"
+ },
+ {
+  "quando": "2026-12-27T01:17:03.946305+00:00",
+  "acao": "playlist_item",
+  "alvo": "A cadeira vazia neste fim de ano: consolo para que -> Fé e emoções",
+  "resultado": "ok"
+ },
+ {
+  "quando": "2026-12-27T01:17:04.531868+00:00",
+  "acao": "descricao",
+  "alvo": "A cadeira vazia neste fim de ano: consolo para quem perdeu a",
+  "resultado": "ok"
+ },
+ {
+  "quando": "2026-12-27T01:17:05.051910+00:00",
+  "acao": "playlist_item",
+  "alvo": "O peso de sorrir para a foto quando o coração está -> Mensagens curtas",
+  "resultado": "ok"
  }
 ]
