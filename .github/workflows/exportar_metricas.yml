@@ -1,0 +1,47 @@
+name: Exportar métricas (só leitura)
+
+on:
+  workflow_dispatch:
+  schedule:
+    - cron: '40 9 * * *'   # todo dia às 06h40 (Brasília); só lê os números, não publica nem altera o canal
+
+permissions:
+  contents: write
+
+concurrency:
+  group: exportar-metricas
+  cancel-in-progress: false
+
+jobs:
+  exportar:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          ref: ${{ github.event.repository.default_branch }}
+
+      - uses: actions/setup-python@v6
+        with:
+          python-version: '3.11'
+
+      - name: Instalar bibliotecas
+        run: pip install edge-tts pillow google-api-python-client google-auth-oauthlib
+
+      - name: Exportar (só lê os números)
+        shell: bash
+        env:
+          TOKEN_JSON: ${{ secrets.TOKEN_NOVO_JSON || secrets.TOKEN_JSON }}
+        run: python exportar_metricas.py
+
+      - name: Apagar credenciais
+        if: always()
+        run: rm -f token.json
+
+      - name: Guardar no repositório
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add metricas
+          git diff --cached --quiet || git commit -m "Métricas: exportação diária [skip ci]"
+          for i in 1 2 3; do git pull --rebase origin "${{ github.event.repository.default_branch }}" && git push && break; sleep 5; done
