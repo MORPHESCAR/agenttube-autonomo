@@ -502,5 +502,23 @@
   "acao": "playlist_item",
   "alvo": "O que você esconde atrás desse sorriso? #Shorts -> Mensagens curtas",
   "resultado": "ok"
+ },
+ {
+  "quando": "2026-12-28T13:24:31.773188+00:00",
+  "acao": "playlist_item",
+  "alvo": "Desvendando o paradoxo da procrastinação: caminhos -> Salvação e seguir a Cristo",
+  "resultado": "ok"
+ },
+ {
+  "quando": "2026-12-28T13:24:32.413168+00:00",
+  "acao": "descricao",
+  "alvo": "Desvendando o paradoxo da procrastinação: caminhos para ação",
+  "resultado": "ok"
+ },
+ {
+  "quando": "2026-12-28T13:24:33.136562+00:00",
+  "acao": "playlist_item",
+  "alvo": "A armadilha de esperar pelo momento perfeito #Shor -> Mensagens curtas",
+  "resultado": "ok"
  }
 ]
