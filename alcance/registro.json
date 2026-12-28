@@ -484,5 +484,23 @@
   "acao": "playlist_item",
   "alvo": "O peso de se sentir invisível e sem importância #S -> Mensagens curtas",
   "resultado": "ok"
+ },
+ {
+  "quando": "2026-12-28T01:10:06.505432+00:00",
+  "acao": "playlist_item",
+  "alvo": "A vergonha que você esconde de Deus -> Fé e emoções",
+  "resultado": "ok"
+ },
+ {
+  "quando": "2026-12-28T01:10:07.147881+00:00",
+  "acao": "descricao",
+  "alvo": "A vergonha que você esconde de Deus",
+  "resultado": "ok"
+ },
+ {
+  "quando": "2026-12-28T01:10:07.592317+00:00",
+  "acao": "playlist_item",
+  "alvo": "O que você esconde atrás desse sorriso? #Shorts -> Mensagens curtas",
+  "resultado": "ok"
  }
 ]
