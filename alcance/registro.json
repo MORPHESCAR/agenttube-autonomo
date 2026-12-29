@@ -538,5 +538,23 @@
   "acao": "playlist_item",
   "alvo": "A verdade sobre a sua vontade de desistir #Shorts -> Mensagens curtas",
   "resultado": "ok"
+ },
+ {
+  "quando": "2026-12-29T13:12:05.124846+00:00",
+  "acao": "playlist_item",
+  "alvo": "A terra onde os sonhos se tornam realidade -> Salvação e seguir a Cristo",
+  "resultado": "ok"
+ },
+ {
+  "quando": "2026-12-29T13:12:05.313104+00:00",
+  "acao": "descricao",
+  "alvo": "A terra onde os sonhos se tornam realidade",
+  "resultado": "ok"
+ },
+ {
+  "quando": "2026-12-29T13:12:05.692032+00:00",
+  "acao": "playlist_item",
+  "alvo": "O peso de carregar um sonho escondido #Shorts -> Mensagens curtas",
+  "resultado": "ok"
  }
 ]
