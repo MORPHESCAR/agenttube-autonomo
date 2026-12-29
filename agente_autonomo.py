@@ -856,7 +856,7 @@ def renderizar_parte(fundo, overlay, audio, destino, tamanho=(1920, 1080)):
     legenda = Path(destino).with_suffix(".ass")
     falada = ""
     if legendas.ass(audio, legenda, tamanho):
-        falada = "ass=" + str(legenda).replace("\\", "/").replace(":", "\\:") + ","
+        falada = legendas.filtro(legenda) + ","
     filtro = (
         f"[0:v]{base}[bg];"
         f"[bg][1:v]overlay=0:0,{falada}fade=t=in:st=0:d={fade:.2f},fade=t=out:st={max(0.0, dur - fade):.2f}:d={fade:.2f},"

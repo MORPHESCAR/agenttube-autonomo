@@ -360,7 +360,7 @@ def _miolo(agente, ep, parte, saida):
     pronto, seg = saida / f"ep_{parte}.mp4", total / 30
     subprocess.run(["ffmpeg", "-y", "-loglevel", "error", "-f", "concat", "-safe", "0", "-i", str(lista), "-i", str(audio),
                     "-filter_complex",
-                    f"[0:v]ass={str(ass).replace(chr(92), '/').replace(':', chr(92) + ':')},fade=t=in:st=0:d=0.4,"
+                    f"[0:v]{legendas.filtro(ass)},fade=t=in:st=0:d=0.4,"
                     f"fade=t=out:st={seg - 0.4:.2f}:d=0.4,fps=30,setsar=1,format=yuv420p[v];"
                     "[1:a]loudnorm=I=-16:TP=-1.5:LRA=11,aresample=48000,aformat=channel_layouts=stereo,apad[a]",
                     "-map", "[v]", "-map", "[a]", "-c:v", "libx264", "-preset", "veryfast", "-crf", "23",
