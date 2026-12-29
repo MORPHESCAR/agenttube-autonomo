@@ -1,10 +1,10 @@
 {
  "versao": 1,
- "gerado_em": "2026-12-29T10:55:40.974308+00:00",
+ "gerado_em": "2026-12-29T17:30:31.896331+00:00",
  "canal": {
   "inscritos": 23,
-  "visualizacoes_total": 3652,
-  "videos_total": 151
+  "visualizacoes_total": 3668,
+  "videos_total": 153
  },
  "diario": [
   {
@@ -191,6 +191,30 @@
   }
  ],
  "envios": [
+  {
+   "id": "d3GwfLvHz1o",
+   "titulo": "A terra onde os sonhos se tornam realidade",
+   "tipo": "video",
+   "publicado": "2026-12-29T13:12:20+00:00",
+   "views": 0,
+   "minutos": 0,
+   "retencao_media_pct": null,
+   "inscritos_ganhos": 0,
+   "ctr_miniatura_pct": null,
+   "retencao_30s_pct": null
+  },
+  {
+   "id": "V_uwhyISWfs",
+   "titulo": "O peso de carregar um sonho escondido #Shorts",
+   "tipo": "short",
+   "publicado": "2026-12-29T13:05:06+00:00",
+   "views": 0,
+   "minutos": 0,
+   "retencao_media_pct": null,
+   "inscritos_ganhos": 0,
+   "ctr_miniatura_pct": null,
+   "retencao_30s_pct": null
+  },
   {
    "id": "Ng2MS20AdyQ",
    "titulo": "Resiliência além da frustração: a jornada da perseverança",
