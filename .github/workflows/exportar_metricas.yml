@@ -44,4 +44,4 @@ jobs:
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
           git add metricas
           git diff --cached --quiet || git commit -m "Métricas: exportação diária [skip ci]"
-          for i in 1 2 3; do git pull --rebase origin "${{ github.event.repository.default_branch }}" && git push && break; sleep 5; done
+          for i in 1 2 3; do git pull --rebase --autostash origin "${{ github.event.repository.default_branch }}" && git push && break; sleep 5; done
