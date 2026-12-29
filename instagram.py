@@ -440,7 +440,7 @@ def _tela_gancho(titulo, destino):
     if atual:
         linhas.append(atual)
     for i, linha in enumerate(linhas[:4]):
-        d.text((540, 300 + i * 100), linha, font=f, fill=(255, 255, 255, 255), anchor="mt",
+        d.text((540, 340 + i * 100), linha, font=f, fill=(255, 255, 255, 255), anchor="mt",
                stroke_width=4, stroke_fill=(0, 0, 0, 255))
     img.save(destino)
 
