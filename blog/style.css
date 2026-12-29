@@ -17,8 +17,8 @@ h1,h2,h3{font-family:var(--serif);font-weight:300;line-height:1.08;margin:0}
 .marca{text-decoration:none;display:block}
 .marca b{display:block;font:400 1.4rem/1 var(--serif);letter-spacing:.3em;text-transform:uppercase;font-weight:500}
 .marca small{display:block;margin-top:9px;font:400 .58rem/1 var(--sans);letter-spacing:.42em;text-transform:uppercase;color:var(--suave)}
-.menu{display:flex;align-items:center;gap:28px;flex-wrap:wrap}
-.menu a{text-decoration:none;font:400 .66rem/1 var(--sans);letter-spacing:.24em;text-transform:uppercase}
+.menu{display:flex;align-items:center;gap:18px;flex-wrap:wrap}
+.menu a{text-decoration:none;font:400 .66rem/1 var(--sans);letter-spacing:.2em;text-transform:uppercase}
 .menu a:hover{color:var(--ouro)}
 .menu a.caixa{border:1px solid currentColor;padding:16px 22px}
 .menu a.caixa:hover{background:var(--tinta);color:#fff;border-color:var(--tinta)}
@@ -93,6 +93,9 @@ section.sec.bege{background:var(--bege)}
 .convite{background:var(--bege);padding:56px 48px;margin:70px 0 0;text-align:center}
 .convite h3{font-size:2.2rem;font-weight:400;margin-bottom:12px}.convite p{margin:0 0 28px!important;font-size:.95rem!important;letter-spacing:0!important;text-transform:none!important;color:#6a6a6a!important}
 .vazio{padding:80px 0;text-align:center;color:var(--suave)}
+.convite .outro{display:block;width:max-content;max-width:100%;margin:24px auto 0;font:400 .66rem/1.6 var(--sans);letter-spacing:.24em;text-transform:uppercase;text-decoration:none;border-bottom:1px solid currentColor}
+.convite .outro:hover{color:var(--ouro)}
+
 /* rodape */
 footer{background:#111114;color:#aaa;padding:80px 0 50px;font-size:.85rem}
 footer .wrap{display:flex;justify-content:space-between;gap:50px;flex-wrap:wrap;align-items:flex-start}

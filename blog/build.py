@@ -22,6 +22,7 @@ import markdown
 AQUI = Path(__file__).resolve().parent
 MESES = ["janeiro","fevereiro","março","abril","maio","junho","julho","agosto","setembro","outubro","novembro","dezembro"]
 MES3 = ["jan","fev","mar","abr","mai","jun","jul","ago","set","out","nov","dez"]
+ICONE_IG = '<svg viewBox="0 0 24 24" width="22" height="22" style="fill:none" stroke="currentColor" stroke-width="1.6" aria-hidden="true"><rect x="3" y="3" width="18" height="18" rx="5"/><circle cx="12" cy="12" r="4.2"/><circle cx="17.3" cy="6.7" r=".7" fill="currentColor"/></svg>'
 ICONE_YT = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M23.5 6.2a3 3 0 0 0-2.1-2.1C19.5 3.6 12 3.6 12 3.6s-7.5 0-9.4.5A3 3 0 0 0 .5 6.2C0 8.1 0 12 0 12s0 3.9.5 5.8a3 3 0 0 0 2.1 2.1c1.9.5 9.4.5 9.4.5s7.5 0 9.4-.5a3 3 0 0 0 2.1-2.1c.5-1.9.5-5.8.5-5.8s0-3.9-.5-5.8zM9.6 15.6V8.4l6.2 3.6-6.2 3.6z"/></svg>'
 
 def data_br(s):
@@ -67,7 +68,7 @@ def tags_ads(cfg):
 def cabecalho(cfg, home=False):
     return f"""<header class="topo"><div class="wrap">
 <a class="marca" href="/"><b>Mentes Inspiradoras</b><small>Reflexões de fé e vida</small></a>
-<nav class="menu"><a href="/">Início</a><a href="/sobre/">Sobre</a><a href="/blog/">Textos</a><a href="/estudos/">Estudos</a><a href="/contato/">Contato</a>
+<nav class="menu"><a href="/">Início</a><a href="/sobre/">Sobre</a><a href="/blog/">Textos</a><a href="/estudos/">Estudos</a><a href="/contato/">Contato</a><a href="{esc(cfg['instagram'])}" target="_blank" rel="noopener">Instagram</a>
 <a class="caixa" href="{esc(cfg['youtube'])}" target="_blank" rel="noopener">Canal no YouTube</a></nav></div></header>"""
 
 def autoria(cfg, p):
@@ -79,7 +80,7 @@ def autoria(cfg, p):
 def rodape(cfg):
     return f"""<footer><div class="wrap">
 <a class="marca" href="/"><b>Mentes Inspiradoras</b><small>Reflexões de fé e vida</small></a>
-<nav><a href="/sobre/">Sobre</a><a href="/blog/">Textos</a><a href="/estudos/">Estudos</a><a href="/contato/">Contato</a><a href="/privacidade/">Privacidade</a><a href="{esc(cfg['youtube'])}" target="_blank" rel="noopener">YouTube</a></nav>
+<nav><a href="/sobre/">Sobre</a><a href="/blog/">Textos</a><a href="/estudos/">Estudos</a><a href="/contato/">Contato</a><a href="/privacidade/">Privacidade</a><a href="{esc(cfg['youtube'])}" target="_blank" rel="noopener">YouTube</a><a href="{esc(cfg['instagram'])}" target="_blank" rel="noopener">Instagram</a></nav>
 <div class="fim">© {date.today().year} {esc(cfg['nome'])} — texto de autoria de Kleber. Todos os direitos reservados. Reprodução somente com autorização, crédito e link para o original.</div></div></footer>"""
 
 def pagina(cfg, titulo, corpo, caminho, descricao=None, home=False, tipo="website", imagem=None):
@@ -117,16 +118,17 @@ def item(p, n):
             f'<h3><a href="{p["url"]}">{esc(p["titulo"])}</a></h3><p>{esc(p["resumo"])}</p>{tags}</article>')
 
 def secao_contato(cfg):
-    yt = esc(cfg["youtube"])
+    yt, ig = esc(cfg["youtube"]), esc(cfg["instagram"])
     gmail = f"https://mail.google.com/mail/?view=cm&fs=1&to={esc(cfg['email'])}&su=Contato%20pelo%20site"
     return f"""<section class="sec bege"><div class="wrap contato">
 <div><p class="eyebrow">Contato</p><h2>Escreva para nós, com a calma de quem conversa.</h2>
 <p class="t">Se você quer um pedido de oração, uma sugestão de tema ou apenas dizer como um texto chegou até você, a porta está aberta.</p>
 <div class="info"><div><div class="r">E-mail</div><div class="v">{esc(cfg['email'])}</div></div>
 <div><div class="r">Canal</div><div class="v"><a href="{yt}" target="_blank" rel="noopener">Mentes Inspiradoras</a></div></div>
+<div><div class="r">Instagram</div><div class="v"><a href="{ig}" target="_blank" rel="noopener">@mentesinspiradoras72026</a></div></div>
 <div><div class="r">Assuntos</div><div class="v">Oração, temas e sugestões</div></div>
 <div><div class="r">Resposta</div><div class="v">Assim que possível</div></div></div>
-<div class="social"><a href="{yt}" target="_blank" rel="noopener" aria-label="YouTube">{ICONE_YT}</a></div></div>
+<div class="social"><a href="{yt}" target="_blank" rel="noopener" aria-label="YouTube">{ICONE_YT}</a><a href="{ig}" target="_blank" rel="noopener" aria-label="Instagram">{ICONE_IG}</a></div></div>
 <div class="cartao"><h3>Pedido de oração ou sugestão de tema</h3>
 <p>Escreva em poucas linhas. Cada mensagem é lida com respeito, e nada é publicado sem a sua permissão.</p>
 <a class="btn" target="_blank" rel="noopener" href="{gmail}">Escrever pelo Gmail</a></div></div></section>"""
@@ -149,7 +151,8 @@ def secao_sobre(cfg, completo=False):
 
 def convite(cfg):
     return (f'<div class="convite"><h3>Uma palavra todos os dias</h3><p>Mensagens novas em vídeo no canal, para ouvir no seu ritmo.</p>'
-            f'<a class="btn" target="_blank" rel="noopener" href="{esc(cfg["youtube"])}">Assistir no YouTube</a></div>')
+            f'<a class="btn" target="_blank" rel="noopener" href="{esc(cfg["youtube"])}">Assistir no YouTube</a>'
+            f'<a class="outro" target="_blank" rel="noopener" href="{esc(cfg["instagram"])}">Seguir no Instagram</a></div>')
 
 def escrever(out, caminho, conteudo):
     d = out / caminho.strip("/")
