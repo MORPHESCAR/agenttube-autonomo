@@ -520,5 +520,23 @@
   "acao": "playlist_item",
   "alvo": "A armadilha de esperar pelo momento perfeito #Shor -> Mensagens curtas",
   "resultado": "ok"
+ },
+ {
+  "quando": "2026-12-29T01:12:34.839946+00:00",
+  "acao": "playlist_item",
+  "alvo": "Resiliência além da frustração: a jornada da perse -> Fé e emoções",
+  "resultado": "ok"
+ },
+ {
+  "quando": "2026-12-29T01:12:35.106918+00:00",
+  "acao": "descricao",
+  "alvo": "Resiliência além da frustração: a jornada da perseverança",
+  "resultado": "ok"
+ },
+ {
+  "quando": "2026-12-29T01:12:35.600718+00:00",
+  "acao": "playlist_item",
+  "alvo": "A verdade sobre a sua vontade de desistir #Shorts -> Mensagens curtas",
+  "resultado": "ok"
  }
 ]
