@@ -20,15 +20,15 @@ EMO = {"alegria": (3, 3), "animacao": (9, 6), "orgulho": (-1, 0), "tristeza": (-
 SR = 24000; so = [int(x) for x in os.environ.get("SO", "").split(",") if x]; idx = {}; bins = []; pos = 0; rel = []; gastos = 0
 
 def lote(voz, itens, vel, tom):
-    corpo = "".join(f'<bookmark mark="{k}"/><prosody rate="{vel + EMO.get(e, (0, 0))[0]:+d}%" pitch="{tom + EMO.get(e, (0, 0))[1]:+d}%"><s>{escape(t)}</s></prosody><break time="650ms"/>' for k, (_, t, e) in enumerate(itens)) + '<bookmark mark="fim"/>'
+    corpo = "".join(f'<bookmark mark="{k}"/><prosody rate="{vel + EMO.get(e, (0, 0))[0]:+d}%" pitch="{tom + EMO.get(e, (0, 0))[1]:+d}%"><s>{escape(t)}</s></prosody><break time="650ms"/>' for k, (_, t, e) in enumerate(itens))
     ssml = f'<speak version="1.0" xmlns="http://www.w3.org/2001/10/synthesis" xmlns:mstts="https://www.w3.org/2001/mstts" xml:lang="pt-BR"><voice name="{voz}"><lang xml:lang="pt-BR">{corpo}</lang></voice></speak>'
     if "Multilingual" not in voz: ssml = ssml.replace('<lang xml:lang="pt-BR">', "").replace("</lang>", "")
-    for tent in range(4):
+    for tent in range(3):
         s = sdk.SpeechSynthesizer(speech_config=cfg(), audio_config=None); m = []
         s.bookmark_reached.connect(lambda ev: m.append((ev.text, ev.audio_offset / 1e7)))
         r = s.speak_ssml_async(ssml).get()
-        if r.reason == sdk.ResultReason.SynthesizingAudioCompleted and len(m) == len(itens) + 1:
-            return np.frombuffer(r.audio_data, dtype=np.int16).astype(np.float32) / 32768, [x[1] for x in m]
+        if r.reason == sdk.ResultReason.SynthesizingAudioCompleted and len(m) >= len(itens):
+            a = np.frombuffer(r.audio_data, dtype=np.int16).astype(np.float32) / 32768; return a, [x[1] for x in m[:len(itens)]] + [len(a) / SR]
         d = getattr(r, "cancellation_details", None); msg = str(getattr(d, "error_details", r.reason))[:300]; print("tentativa", tent, voz, len(m), msg, flush=True)
         if "quota" in msg.lower(): print(f"::error title=cota::{msg}"); sys.exit(3)
         time.sleep(15 * (tent + 1))
