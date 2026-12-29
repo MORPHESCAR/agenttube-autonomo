@@ -2,6 +2,19 @@
 
 Registro das decisões fechadas na Issue "Mesa Muse–Claude — conversa e decisões". Cada decisão vale até outra decisão registrada aqui substituí-la. Mais recente em cima.
 
+## 29/12/2026 · Legenda nova em todos os vídeos
+
+- Decisão do proprietário (29/12): todos os vídeos novos, longos, Shorts e Reels, saem com a legenda em Montserrat Black, maiúsculas brancas com contorno preto, e a palavra falada em dourado.
+- Poucas palavras por vez: até 3 no Short/Reel e até 5 no vídeo longo. Fim de frase sempre fecha o bloco.
+- Vale a partir da primeira publicação depois da mescla, ainda dentro do período do experimento. Na leitura de 02/01, separar os vídeos com a legenda nova dos anteriores.
+- Os vídeos já publicados ficam como estão.
+- Feito em `legendas.py` (usado pelo agente e pelos episódios do Muse); a letra e a licença ficam em `fontes/`.
+
+## 29/12/2026 · Sai a marca de autoria dos vídeos
+
+- Decisão do proprietário (29/12): a linha "© Mentes Inspiradoras — texto de autoria de Kleber" sai dos vídeos novos: tela final do vídeo longo, fim do Short e fechamento do Reel. Substitui, só nesse ponto, a decisão de 27/12.
+- No blog e nas descrições nada muda.
+
 ## 27/12/2026 · Marca de autoria em tudo
 
 - Decisão do proprietário (27/12, via Muse): marca de autoria no blog, nos vídeos e nas descrições, valendo para o que já está publicado e para o futuro.
@@ -115,11 +128,3 @@ Registro das decisões fechadas na Issue "Mesa Muse–Claude — conversa e deci
 - Aprovado pelo Muse: Reel igual ao Short do canal; carrossel e story com pessoas reais e humanizadas; buscas de imagem só de pessoas.
 - Publicação pelo Buffer (plano gratuito); token da Meta fica só como reserva.
 - Fluxo de 24/12: carrossel e story depois do vídeo das 10h; Reel depois do das 22h. Rascunhos antigos de ensaio apagados.
-
-## 29/12/2026 · Legenda nova em todos os vídeos
-
-- Decisão do proprietário (29/12): todos os vídeos novos, longos, Shorts e Reels, saem com a legenda em Montserrat Black, maiúsculas brancas com contorno preto, e a palavra falada em dourado.
-- Poucas palavras por vez: até 3 no Short/Reel e até 5 no vídeo longo. Fim de frase sempre fecha o bloco.
-- Vale a partir da primeira publicação depois da mescla, ainda dentro do período do experimento. Na leitura de 02/01, separar os vídeos com a legenda nova dos anteriores.
-- Os vídeos já publicados ficam como estão.
-- Feito em `legendas.py` (usado pelo agente e pelos episódios do Muse); a letra e a licença ficam em `fontes/`.

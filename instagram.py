@@ -448,14 +448,6 @@ def _tela_gancho(titulo, destino):
 def _tela_fechamento(destino):
     fundo = imagem_de_fundo((1080, 1920), 5, False)
     desenhar(fundo, "Assista à mensagem completa no YouTube", destino, rodape="Mentes Inspiradoras", maximo_fonte=74)
-    try:   # marca de autoria embaixo do cartão de fechamento
-        img = Image.open(destino).convert("RGB")
-        d = ImageDraw.Draw(img)
-        d.text((img.width // 2, int(img.height * 0.90)), "© Mentes Inspiradoras — texto de autoria de Kleber",
-               font=fonte(30), fill=(255, 255, 255), anchor="mm", stroke_width=2, stroke_fill=(0, 0, 0))
-        img.save(destino, quality=92)
-    except Exception as e:
-        print(f"::warning::Marca de autoria não aplicada no fechamento do Reel ({str(e)[:100]})", flush=True)
 
 
 def montar_reel(m, pasta, origem_video, override):
