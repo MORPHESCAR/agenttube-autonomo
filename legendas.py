@@ -14,6 +14,12 @@ TEMPOS = {}
 DESTAQUE = "&H78D7FF&"  # dourado (o formato ASS usa azul, verde, vermelho)
 BRANCO = "&HFFFFFF&"
 
+# Letra da legenda: vai junto com o código, então sai igual em qualquer máquina. Licença livre em fontes/Montserrat-OFL.txt
+PASTA_FONTES = Path(__file__).resolve().parent / "fontes"
+FONTE_ARQUIVO = PASTA_FONTES / "Montserrat-Black.ttf"
+FONTE_NOME = "Montserrat Black"
+FONTE_ALTURA = 1.562  # altura da linha dessa letra (o tamanho no ASS é o da linha, não o do corpo)
+
 
 def ssml(texto, voz, velocidade="-8%", tom="-6%"):
     """Fala de pregação: pausa entre as frases, e a pergunta um pouco mais lenta, com pausa maior."""
@@ -132,7 +138,9 @@ def _grupos(palavras, max_palavras, max_letras):
             grupo, letras = [], 0
         grupo.append(item)
         letras += len(item[2]) + (1 if letras else 0)
-        if item[2].rstrip('"”\'').endswith((".", "?", "!", ";", ":", ",")) and len(grupo) >= 2:
+        palavra = item[2].rstrip('"”\'')
+        # fim de frase sempre fecha o bloco, para não misturar com o começo da próxima
+        if palavra.endswith((".", "?", "!", "…")) or (palavra.endswith((";", ":", ",")) and len(grupo) >= 2):
             yield grupo
             grupo, letras = [], 0
     if grupo:
@@ -148,27 +156,51 @@ def _limpo(palavra):
     return palavra.replace("\\", "/").replace("{", "(").replace("}", ")")
 
 
+def _escapar(caminho):
+    return str(caminho).replace("\\", "/").replace(":", "\\:")
+
+
+def filtro(arquivo):
+    """Filtro do ffmpeg que desenha a legenda, já com a pasta da nossa letra."""
+    return f"ass={_escapar(arquivo)}:fontsdir={_escapar(PASTA_FONTES)}"
+
+
+def _escala(textos, corpo, util):
+    """Quanto encolher (em %) cada bloco que não couber na largura da tela, por ter palavra muito comprida."""
+    try:
+        from PIL import ImageFont
+        letra = ImageFont.truetype(str(FONTE_ARQUIVO), 1000)
+        return [min(100, int(100 * util / max(1, letra.getlength(t) * corpo / FONTE_ALTURA / 1000))) for t in textos]
+    except Exception as e:  # sem medir, a legenda sai no tamanho normal
+        print(f"::warning::Não consegui medir a legenda ({str(e)[:100]})", flush=True)
+        return [100] * len(textos)
+
+
 def ass(audio, destino, tamanho):
-    """Escreve a legenda (ASS) do áudio, com a palavra falada em dourado. Devolve False se não houver tempos."""
+    """Escreve a legenda (ASS) do áudio: maiúsculas grossas, poucas palavras por vez e a palavra falada em dourado.
+    Devolve False se não houver tempos."""
     palavras = TEMPOS.get(str(audio))
     if not palavras:
         return False
     largura, altura = tamanho
     em_pe = altura > largura
-    corpo, margem = (84, 520) if em_pe else (64, 140)
-    max_palavras, max_letras = (4, 20) if em_pe else (7, 40)
+    corpo, margem, contorno = (136, 560, 6) if em_pe else (104, 120, 5)
+    max_palavras, max_letras = (3, 13) if em_pe else (5, 26)
     linhas = [
         "[Script Info]", "ScriptType: v4.00+", f"PlayResX: {largura}", f"PlayResY: {altura}",
-        "WrapStyle: 0", "ScaledBorderAndShadow: yes", "", "[V4+ Styles]",
+        "WrapStyle: 2", "ScaledBorderAndShadow: yes", "", "[V4+ Styles]",
         "Format: Name, Fontname, Fontsize, PrimaryColour, SecondaryColour, OutlineColour, BackColour, Bold, "
         "Italic, Underline, StrikeOut, ScaleX, ScaleY, Spacing, Angle, BorderStyle, Outline, Shadow, "
         "Alignment, MarginL, MarginR, MarginV, Encoding",
-        f"Style: Fala,DejaVu Serif,{corpo},&H00FFFFFF,&H00FFFFFF,&H00000000,&H80000000,-1,0,0,0,"
-        f"100,100,0,0,1,4,2,2,80,80,{margem},1",
+        f"Style: Fala,{FONTE_NOME},{corpo},&H00FFFFFF,&H00FFFFFF,&H00000000,&H60000000,0,0,0,0,"
+        f"100,100,0,0,1,{contorno},4,2,60,60,{margem},1",
         "", "[Events]", "Format: Layer, Start, End, Style, Name, MarginL, MarginR, MarginV, Effect, Text",
     ]
     grupos = list(_grupos(palavras, max_palavras, max_letras))
+    textos = [[_limpo(p).upper() for _, _, p in grupo] for grupo in grupos]
+    escalas = _escala([" ".join(t) for t in textos], corpo, largura - 140)
     for g, grupo in enumerate(grupos):
+        cheio, menor = escalas[g], int(escalas[g] * 0.88)
         limite = grupos[g + 1][0][0] if g + 1 < len(grupos) else float("inf")
         saida = min(limite, grupo[-1][1] + 0.3)
         for i, (comeco, _, _) in enumerate(grupo):
@@ -176,8 +208,10 @@ def ass(audio, destino, tamanho):
             if g == 0 and i == 0:
                 comeco = 0.0
             texto = " ".join(
-                f"{{\\c{DESTAQUE}}}{_limpo(p)}{{\\c{BRANCO}}}" if k == i else _limpo(p)
-                for k, (_, _, p) in enumerate(grupo))
-            linhas.append(f"Dialogue: 0,{_relogio(comeco)},{_relogio(termino)},Fala,,0,0,0,,{texto}")
+                f"{{\\c{DESTAQUE}}}{p}{{\\c{BRANCO}}}" if k == i else p for k, p in enumerate(textos[g]))
+            # o bloco novo entra com um salto curto; depois fica parado enquanto a cor anda
+            entrada = (f"{{\\fscx{menor}\\fscy{menor}\\t(0,90,\\fscx{cheio}\\fscy{cheio})}}" if i == 0
+                       else f"{{\\fscx{cheio}\\fscy{cheio}}}")
+            linhas.append(f"Dialogue: 0,{_relogio(comeco)},{_relogio(termino)},Fala,,0,0,0,,{entrada}{texto}")
     Path(destino).write_text("\n".join(linhas) + "\n", encoding="utf-8")
     return True
