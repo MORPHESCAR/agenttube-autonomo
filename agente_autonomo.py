@@ -874,6 +874,28 @@ def renderizar_parte(fundo, overlay, audio, destino, tamanho=(1920, 1080)):
 LINHA_ORIGINAL = "Texto original: Mentes Inspiradoras."
 
 
+def gravar_simbolo(video, lado=130, x=70, y=155, opacidade=0.8):
+    """Grava o símbolo do canal no alto à esquerda do Short (e do Reel, que sai dele), longe da legenda e dos botões.
+    Nos vídeos longos quem mostra a marca é o próprio YouTube. Se algo falhar, o vídeo segue sem o símbolo."""
+    video = Path(video)
+    tmp = video.with_suffix(".simbolo.mp4")
+    try:
+        dur = duracao_audio(video)
+        filtro = (f"[1:v]scale={lado}:{lado},format=rgba,colorchannelmixer=aa={opacidade}[s];"
+                  f"[0:v][s]overlay={x}:{y},format=yuv420p[v]")
+        subprocess.run(["ffmpeg", "-y", "-loglevel", "error", "-i", str(video),
+                        "-i", str(Path(__file__).resolve().parent / "imagens" / "simbolo.png"),
+                        "-filter_complex", filtro, "-map", "[v]", "-map", "0:a?", "-c:v", "libx264",
+                        "-preset", "veryfast", "-crf", "20", "-c:a", "copy", str(tmp)], check=True, timeout=600)
+        if abs(duracao_audio(tmp) - dur) > 0.5:
+            raise RuntimeError("a duração mudou")
+        tmp.replace(video)
+    except Exception as e:
+        tmp.unlink(missing_ok=True)
+        print(f"::warning::Símbolo do canal não gravado em {video.name} ({str(e)[:120]}); seguindo sem ele.", flush=True)
+    return video
+
+
 # A abertura fica só visual e curta: o vídeo começa direto na mensagem. O convite vem no final.
 ABERTURA_SEGUNDOS = 3.0
 TEXTO_FINAL = ("Que Deus abençoe você. Se esta mensagem tocou o seu coração, inscreva-se no canal "
@@ -1009,6 +1031,7 @@ def gerar_short(m):
     duracao = duracao_audio(video)
     if duracao > 180:
         raise RuntimeError(f"Short ficou longo demais ({duracao:.0f}s)")
+    gravar_simbolo(video)
     log(f"Short pronto: {duracao:.0f}s")
     faixa = escolher_musica(clima_do_tema(m["titulo"]))
     saida_musica = SAIDA / "short_final.mp4"

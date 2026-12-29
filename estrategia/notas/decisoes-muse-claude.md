@@ -2,6 +2,12 @@
 
 Registro das decisões fechadas na Issue "Mesa Muse–Claude — conversa e decisões". Cada decisão vale até outra decisão registrada aqui substituí-la. Mais recente em cima.
 
+## 29/12/2026 · Símbolo do canal gravado nos Shorts e Reels
+
+- Decisão do proprietário (29/12): os Shorts novos, e os Reels que saem deles, levam o símbolo do canal gravado no alto à esquerda, pequeno e meio transparente, durante o vídeo todo.
+- Vídeo longo: não gravar. A marca-d'água do próprio YouTube já está ligada no canal e aparece neles, inclusive nos antigos.
+- Se a gravação falhar, o vídeo sai sem o símbolo e o aviso fica no registro do fluxo.
+
 ## 29/12/2026 · Legenda nova em todos os vídeos
 
 - Decisão do proprietário (29/12): todos os vídeos novos, longos, Shorts e Reels, saem com a legenda em Montserrat Black, maiúsculas brancas com contorno preto, e a palavra falada em dourado.
