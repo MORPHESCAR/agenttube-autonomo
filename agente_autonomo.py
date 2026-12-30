@@ -214,6 +214,16 @@ INSTRUCAO_DESTAQUE = (
 )
 DURACAO_MAX_SHORT = 58.0  # segundos
 
+# Short curto (decisão do proprietário, 30/12/2026): 10 a 20 segundos e uma ideia só. Vale junto com a regra de um longo por dia.
+INSTRUCAO_CURTO = (
+    "Escolha frases seguidas que, sozinhas, formem um vídeo de 10 a 20 segundos com uma ideia só. "
+    "A primeira frase precisa prender em dois segundos: uma pergunta direta ou uma dor dita na segunda pessoa, que se entenda sem "
+    "o que veio antes (não pode começar com 'mas', 'e', 'então', 'por isso', 'ele' ou 'isso'). "
+    "A última frase fecha a ideia com a virada ou a resposta, sem ficar no meio do raciocínio."
+)
+DURACAO_MAX_CURTO = 21.0       # segundos
+LETRAS_CURTO = (120, 270)      # tamanho do texto que cabe em 10 a 20 segundos de narração
+
 
 def log(msg):
     print(f"[{datetime.now().strftime('%H:%M:%S')}] {msg}", flush=True)
@@ -1016,10 +1026,82 @@ def escolher_destaque(m):
     return 0, m["titulo"]
 
 
+def _frases(m):
+    """Frases do roteiro, na ordem, cada uma com o número do parágrafo de origem."""
+    return [(pi, f.strip()) for pi, par in enumerate(m["paragrafos"]) for f in re.split(r"(?<=[.!?])\s+", par.strip()) if f.strip()]
+
+
+def _tamanho(frases, inicio, fim):
+    return sum(len(t) + 1 for _, t in frases[inicio:fim + 1])
+
+
+def _janela_reserva(frases):
+    """Sem a IA: começa numa pergunta, se houver, e vai até completar o tamanho."""
+    minimo, maximo = LETRAS_CURTO
+    melhor = None
+    for i, (_, t) in enumerate(frases):
+        for f in range(i, len(frases)):
+            n = _tamanho(frases, i, f)
+            if n > maximo:
+                break
+            if n >= minimo:
+                nota = (t.endswith("?"), not re.match(r"(?i)(mas|e|então|por isso|ele|ela|isso|porque)\b", t), not frases[f][1].endswith("?"), -i)
+                if melhor is None or nota > melhor[0]:
+                    melhor = (nota, i, f)
+                break
+    return (melhor[1], melhor[2]) if melhor else (0, 0)
+
+
+def escolher_curto(m):
+    """Escolhe frases seguidas do próprio roteiro, sem reescrever nada. Devolve ([(parágrafo, trecho)], título)."""
+    frases = _frases(m)
+    escolha, titulo = None, m["titulo"]
+    minimo, maximo = LETRAS_CURTO
+    prompt = (f"{INSTRUCAO_CURTO}\n\nA soma das frases escolhidas deve ter de {minimo} a {maximo} caracteres; o tamanho de cada uma está entre "
+              "parênteses. Crie também um título de até 60 caracteres, sem prometer o que o trecho não entrega. "
+              'Responda só com JSON: {"inicio": 0, "fim": 2, "titulo": "..."}\n\n'
+              f"Título do vídeo: {m['titulo']}\nFrases numeradas:\n" + "\n".join(f"{i} ({len(t)}): {t}" for i, (_, t) in enumerate(frases)))
+    try:
+        chave = _chave_gemini()
+        for modelo in modelos_de_texto(chave):
+            try:
+                resp = _http_json(
+                    f"https://generativelanguage.googleapis.com/v1beta/models/{modelo}:generateContent", chave,
+                    {"contents": [{"parts": [{"text": prompt}]}],
+                     "generationConfig": {"responseMimeType": "application/json", "temperature": 0.5}})
+                r = _parse_json(resp["candidates"][0]["content"]["parts"][0]["text"])
+                i, f = int(r["inicio"]), int(r["fim"])
+                if not 0 <= i <= f < len(frases):
+                    raise ValueError("frases fora do roteiro")
+                while f > i and _tamanho(frases, i, f) > maximo:
+                    f -= 1
+                while f + 1 < len(frases) and _tamanho(frases, i, f) < minimo and _tamanho(frases, i, f + 1) <= maximo:
+                    f += 1
+                if not minimo * 0.7 <= _tamanho(frases, i, f) <= maximo:
+                    raise ValueError(f"trecho com {_tamanho(frases, i, f)} caracteres")
+                escolha, titulo = (i, f), _limpar(r.get("titulo", "")) or m["titulo"]
+                break
+            except Exception as e:
+                log(f"  -> escolha do trecho curto falhou com {modelo} ({str(e)[:100]})")
+    except Exception as e:
+        log(f"  -> escolha do trecho curto falhou ({str(e)[:100]})")
+    i, f = escolha or _janela_reserva(frases)
+    por_paragrafo = {}
+    for pi, t in frases[i:f + 1]:
+        por_paragrafo[pi] = f"{por_paragrafo.get(pi, '')} {t}".strip()
+    return [(pi, parte) for pi, texto in por_paragrafo.items() for parte in dividir(texto, 90)], titulo
+
+
 def gerar_short(m):
     """Monta o Short vertical, com menos de um minuto. Devolve (arquivo, título, fontes dos fundos)."""
-    inicio, titulo = escolher_destaque(m)
-    trechos = [(pi, t) for pi, par in enumerate(m["paragrafos"]) if pi >= inicio for t in dividir(par)]
+    limite = DURACAO_MAX_SHORT
+    if _um_longo_por_dia():
+        trechos, titulo = escolher_curto(m)
+        limite = DURACAO_MAX_CURTO
+        log("Short curto: " + " ".join(t for _, t in trechos))
+    else:
+        inicio, titulo = escolher_destaque(m)
+        trechos = [(pi, t) for pi, par in enumerate(m["paragrafos"]) if pi >= inicio for t in dividir(par)]
     buscas = m.get("buscas") or BUSCAS_PADRAO
     fundo_png = SAIDA / "short_fundo.png"
     criar_fundo_estatico(fundo_png, (1080, 1920))
@@ -1029,7 +1111,7 @@ def gerar_short(m):
         audio = SAIDA / f"short_voz{i:03}.mp3"
         narrar(trecho, audio, muse=bool(m.get("muse")))
         dur = duracao_audio(audio)
-        if cenas and total + dur > DURACAO_MAX_SHORT:
+        if cenas and total + dur > limite:
             break
         cenas.append((pi, trecho, audio))
         total += dur

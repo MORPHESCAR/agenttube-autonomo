@@ -93,7 +93,7 @@ def serie_de(publicado):
     local = publicado.astimezone(BRASILIA)
     manha = 6 <= local.hour < 17
     try:
-        import planejamento      # desde 04/01/2027 há um longo por dia, e a série dele alterna
+        import planejamento      # desde 01/01/2027 há um longo por dia, e a série dele alterna
         if planejamento.um_longo(local.date().isoformat()):
             return planejamento.serie_da_rodada(manha, local.date().isoformat())
     except Exception:
