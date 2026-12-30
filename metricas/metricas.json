@@ -1,19 +1,12 @@
 {
  "versao": 1,
- "gerado_em": "2026-12-29T17:30:31.896331+00:00",
+ "gerado_em": "2026-12-30T10:53:46.441334+00:00",
  "canal": {
   "inscritos": 23,
-  "visualizacoes_total": 3668,
-  "videos_total": 153
+  "visualizacoes_total": 3698,
+  "videos_total": 155
  },
  "diario": [
-  {
-   "data": "2026-12-01",
-   "views": 28,
-   "minutos": 14,
-   "inscritos_ganhos": 0,
-   "inscritos_perdidos": 0
-  },
   {
    "data": "2026-12-02",
    "views": 1,
@@ -188,9 +181,40 @@
    "minutos": 17,
    "inscritos_ganhos": 0,
    "inscritos_perdidos": 0
+  },
+  {
+   "data": "2026-12-27",
+   "views": 20,
+   "minutos": 5,
+   "inscritos_ganhos": 0,
+   "inscritos_perdidos": 0
   }
  ],
  "envios": [
+  {
+   "id": "jRbEMQGUm7M",
+   "titulo": "AGI parte 1: a estratégia silenciosa para dominar o mundo",
+   "tipo": "video",
+   "publicado": "2026-12-30T01:26:24+00:00",
+   "views": 0,
+   "minutos": 0,
+   "retencao_media_pct": null,
+   "inscritos_ganhos": 0,
+   "ctr_miniatura_pct": null,
+   "retencao_30s_pct": null
+  },
+  {
+   "id": "8MkDHGysPjE",
+   "titulo": "O plano da AGI: a humanidade como um componente do sistema #Shorts",
+   "tipo": "short",
+   "publicado": "2026-12-30T01:06:11+00:00",
+   "views": 0,
+   "minutos": 0,
+   "retencao_media_pct": null,
+   "inscritos_ganhos": 0,
+   "ctr_miniatura_pct": null,
+   "retencao_30s_pct": null
+  },
   {
    "id": "d3GwfLvHz1o",
    "titulo": "A terra onde os sonhos se tornam realidade",
@@ -294,7 +318,7 @@
    "publicado": "2026-12-27T13:18:12+00:00",
    "views": 0,
    "minutos": 0,
-   "retencao_media_pct": null,
+   "retencao_media_pct": 0,
    "inscritos_ganhos": 0,
    "ctr_miniatura_pct": null,
    "retencao_30s_pct": null
@@ -306,7 +330,7 @@
    "publicado": "2026-12-27T13:03:48+00:00",
    "views": 0,
    "minutos": 0,
-   "retencao_media_pct": null,
+   "retencao_media_pct": 0,
    "inscritos_ganhos": 0,
    "ctr_miniatura_pct": null,
    "retencao_30s_pct": null
@@ -316,9 +340,9 @@
    "titulo": "A cadeira vazia neste fim de ano: consolo para quem perdeu alguém (Salmo 34)",
    "tipo": "video",
    "publicado": "2026-12-27T01:19:31+00:00",
-   "views": 0,
+   "views": 1,
    "minutos": 0,
-   "retencao_media_pct": null,
+   "retencao_media_pct": 2.8,
    "inscritos_ganhos": 0,
    "ctr_miniatura_pct": null,
    "retencao_30s_pct": null
@@ -330,7 +354,7 @@
    "publicado": "2026-12-27T01:04:10+00:00",
    "views": 0,
    "minutos": 0,
-   "retencao_media_pct": null,
+   "retencao_media_pct": 0,
    "inscritos_ganhos": 0,
    "ctr_miniatura_pct": null,
    "retencao_30s_pct": null
@@ -340,9 +364,9 @@
    "titulo": "Depois do Natal, a fé continua na segunda-feira",
    "tipo": "video",
    "publicado": "2026-12-26T13:09:54+00:00",
-   "views": 0,
+   "views": 1,
    "minutos": 0,
-   "retencao_media_pct": 0,
+   "retencao_media_pct": 6.9,
    "inscritos_ganhos": 0,
    "ctr_miniatura_pct": null,
    "retencao_30s_pct": null
@@ -352,9 +376,9 @@
    "titulo": "O que fazer quando a promessa de Natal já foi quebrada? #Shorts",
    "tipo": "short",
    "publicado": "2026-12-26T13:05:19+00:00",
-   "views": 4,
+   "views": 5,
    "minutos": 0,
-   "retencao_media_pct": 2.4,
+   "retencao_media_pct": 9.1,
    "inscritos_ganhos": 0,
    "ctr_miniatura_pct": null,
    "retencao_30s_pct": null
@@ -364,9 +388,9 @@
    "titulo": "A solidão de quem sorri nas fotos de Natal",
    "tipo": "video",
    "publicado": "2026-12-26T01:05:57+00:00",
-   "views": 0,
-   "minutos": 0,
-   "retencao_media_pct": 0,
+   "views": 1,
+   "minutos": 1,
+   "retencao_media_pct": 98.7,
    "inscritos_ganhos": 0,
    "ctr_miniatura_pct": null,
    "retencao_30s_pct": null
@@ -388,9 +412,9 @@
    "titulo": "O presente que você não consegue comprar",
    "tipo": "video",
    "publicado": "2026-12-25T13:06:21+00:00",
-   "views": 1,
-   "minutos": 1,
-   "retencao_media_pct": 106.3,
+   "views": 4,
+   "minutos": 2,
+   "retencao_media_pct": 63.9,
    "inscritos_ganhos": 0,
    "ctr_miniatura_pct": null,
    "retencao_30s_pct": null
@@ -400,7 +424,7 @@
    "titulo": "O presente de Natal que o dinheiro não compra #Shorts",
    "tipo": "short",
    "publicado": "2026-12-25T13:04:46+00:00",
-   "views": 0,
+   "views": 1,
    "minutos": 0,
    "retencao_media_pct": 0,
    "inscritos_ganhos": 0,
@@ -412,9 +436,9 @@
    "titulo": "Natal em família: quando a mesa vira campo de batalha",
    "tipo": "video",
    "publicado": "2026-12-25T01:06:37+00:00",
-   "views": 2,
-   "minutos": 0,
-   "retencao_media_pct": 41.2,
+   "views": 3,
+   "minutos": 2,
+   "retencao_media_pct": 60.5,
    "inscritos_ganhos": 0,
    "ctr_miniatura_pct": null,
    "retencao_30s_pct": null
@@ -436,9 +460,9 @@
    "titulo": "Deus entrou na sua casa bagunçada",
    "tipo": "video",
    "publicado": "2026-12-24T13:07:50+00:00",
-   "views": 1,
+   "views": 3,
    "minutos": 1,
-   "retencao_media_pct": 87.7,
+   "retencao_media_pct": 37.4,
    "inscritos_ganhos": 0,
    "ctr_miniatura_pct": null,
    "retencao_30s_pct": null
@@ -460,21 +484,21 @@
    "titulo": "Até quando você vai fingir que controla o amanhã?",
    "tipo": "video",
    "publicado": "2026-12-24T01:26:05+00:00",
-   "views": 14,
+   "views": 15,
    "minutos": 8,
-   "retencao_media_pct": 29.4,
+   "retencao_media_pct": 27.6,
    "inscritos_ganhos": 0,
    "ctr_miniatura_pct": null,
-   "retencao_30s_pct": 50.0
+   "retencao_30s_pct": 46.1
   },
   {
    "id": "mdNM0enMvU4",
    "titulo": "Você ora por paz, mas sufoca sua família? #Shorts",
    "tipo": "short",
    "publicado": "2026-12-24T01:15:24+00:00",
-   "views": 0,
+   "views": 1,
    "minutos": 0,
-   "retencao_media_pct": 0,
+   "retencao_media_pct": 27.8,
    "inscritos_ganhos": 0,
    "ctr_miniatura_pct": null,
    "retencao_30s_pct": null
@@ -532,9 +556,9 @@
    "titulo": "Sua fé é uma âncora real ou apenas um disfarce?",
    "tipo": "video",
    "publicado": "2026-12-22T13:09:48+00:00",
-   "views": 6,
-   "minutos": 1,
-   "retencao_media_pct": 13.5,
+   "views": 7,
+   "minutos": 2,
+   "retencao_media_pct": 14.2,
    "inscritos_ganhos": 0,
    "ctr_miniatura_pct": null,
    "retencao_30s_pct": null
@@ -580,7 +604,7 @@
    "titulo": "A sua religião não engana quem colhe o seu fruto",
    "tipo": "video",
    "publicado": "2026-12-21T13:09:25+00:00",
-   "views": 2,
+   "views": 3,
    "minutos": 4,
    "retencao_media_pct": 90.5,
    "inscritos_ganhos": 0,
@@ -652,7 +676,7 @@
    "titulo": "O seu extrato bancário é o seu novo deus?",
    "tipo": "video",
    "publicado": "2026-12-20T01:10:43+00:00",
-   "views": 3,
+   "views": 4,
    "minutos": 4,
    "retencao_media_pct": 99.7,
    "inscritos_ganhos": 0,
@@ -1036,7 +1060,7 @@
    "titulo": "A hipocrisia de quem recebe perdão mas se recusa a perdoar",
    "tipo": "video",
    "publicado": "2026-12-12T06:18:48+00:00",
-   "views": 2,
+   "views": 4,
    "minutos": 0,
    "retencao_media_pct": 11.8,
    "inscritos_ganhos": 0,
@@ -1660,7 +1684,7 @@
    "titulo": "O cansaço de carregar o que não é seu",
    "tipo": "video",
    "publicado": "2026-12-01T23:56:34+00:00",
-   "views": 2,
+   "views": 3,
    "minutos": 3,
    "retencao_media_pct": 50.0,
    "inscritos_ganhos": 0,
