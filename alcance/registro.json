@@ -574,5 +574,23 @@
   "acao": "playlist_item",
   "alvo": "O plano da AGI: a humanidade como um componente do -> Mensagens curtas",
   "resultado": "ok"
+ },
+ {
+  "quando": "2026-12-30T13:18:15.929347+00:00",
+  "acao": "playlist_item",
+  "alvo": "AGI parte 2: por que um governo mundial único seri -> Salvação e seguir a Cristo",
+  "resultado": "ok"
+ },
+ {
+  "quando": "2026-12-30T13:18:16.420187+00:00",
+  "acao": "descricao",
+  "alvo": "AGI parte 2: por que um governo mundial único seria o cenári",
+  "resultado": "ok"
+ },
+ {
+  "quando": "2026-12-30T13:18:16.861881+00:00",
+  "acao": "playlist_item",
+  "alvo": "O momento em que a resistência à IA se torna impos -> Mensagens curtas",
+  "resultado": "ok"
  }
 ]
