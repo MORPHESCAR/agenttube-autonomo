@@ -5,15 +5,16 @@ on:
     - cron: '30 2 * * *'     # 23h30 de Brasília
   workflow_dispatch:
   push:
+    branches: [main]   # nunca grava a partir de outro ramo
     paths:
       - 'relatorio_diario.py'
       - '.github/workflows/relatorio_diario.yml'
 
-# Só lê (YouTube e GitHub) e abre uma Issue marcando o dono do repositório: o e-mail do GitHub entrega o relatório.
+# Só lê o YouTube e o GitHub e grava o relatório na pasta relatorios/, que o Escritório Virtual mostra. Não abre Issue e não envia e-mail.
 permissions:
-  contents: read
+  contents: write
   actions: read
-  issues: write
+  issues: read
   pull-requests: read
 
 concurrency:
@@ -26,6 +27,8 @@ jobs:
     timeout-minutes: 10
     steps:
       - uses: actions/checkout@v5
+        with:
+          ref: ${{ github.event.repository.default_branch }}
       - uses: actions/setup-python@v6
         with:
           python-version: '3.11'
@@ -36,14 +39,18 @@ jobs:
           GITHUB_REPOSITORY: ${{ github.repository }}
           TOKEN_JSON: ${{ secrets.TOKEN_NOVO_JSON || secrets.TOKEN_JSON }}
         run: python relatorio_diario.py
-      - name: Abrir a Issue do relatório
-        env:
-          GH_TOKEN: ${{ github.token }}
-        run: |
-          gh label create relatorio --color 0e8a16 --description "Relatório diário" --force || true
-          data=$(TZ=America/Sao_Paulo date +%d/%m/%Y)
-          { echo "@MORPHESCAR"; echo; cat relatorio_diario.md; } > corpo.md
-          gh issue create --title "Relatório diário de $data" --label relatorio --body-file corpo.md
       - name: Apagar credenciais
         if: always()
-        run: rm -f token.json relatorio_diario.md corpo.md
+        run: rm -f token.json
+      - name: Guardar no repositório
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add relatorios
+          git diff --cached --quiet || git commit -m "Relatório diário [skip ci]"
+          for i in 1 2 3; do
+            git pull --rebase --autostash origin "${{ github.event.repository.default_branch }}" && git push origin "HEAD:${{ github.event.repository.default_branch }}" && exit 0
+            git rebase --abort 2>/dev/null || true
+            sleep 5
+          done
+          echo "::error title=Relatório diário::não consegui gravar o relatório no repositório"; exit 1
