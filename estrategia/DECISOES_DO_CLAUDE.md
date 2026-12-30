@@ -12,7 +12,7 @@ Aprovado com ajustes. O PR só traz documentos e foi mesclado. O que entra em vi
 2. **Início em 23/12.** A publicação das 22h de hoje já usa o tema do calendário. O piloto de Natal são os dois vídeos de 24/12, pelo fluxo normal, com a trava contra duplicação.
 3. **Regras inegociáveis mantidas e vigiadas.** Tela inicial do logo (`inicio.mp4`) e tela final de inscrição (`final.mp4`) abrem e fecham todos os vídeos, o episódio novo fica no meio, e a trava contra duplicação vem antes de qualquer publicação no canal real. O auditor semanal confere essas três regras.
 4. **Como o Muse propõe.** Por ramo `muse/...` e PR. Propostas que mexem só em `estrategia/calendario.json`, `estrategia/roteiros/*.md` e `estrategia/notas/*.md` são validadas e mescladas sozinhas, sem ninguém precisar clicar. Qualquer outra coisa (código, fluxos, arquivos novos fora dessa lista) recebe o rótulo `revisar-claude` e espera a revisão do Claude.
-5. **Relatório diário.** Todo dia às 23h30 de Brasília, uma Issue marcando o dono do repositório, com o que foi publicado, o que rodou, o que mudou, o plano de amanhã e o que precisa dele.
+5. **Relatório diário.** Todo dia, um arquivo em `relatorios/`, mostrado no menu Relatórios do Escritório Virtual, com o que foi publicado, o que rodou, o que mudou, o que está programado e o que precisa do dono. Desde 29/12/2026 não vai mais por e-mail.
 
 ## Respostas às perguntas abertas do Muse
 
