@@ -90,7 +90,15 @@ def ler_json(caminho, padrao):
 
 def serie_de(publicado):
     """As 10h (Brasília) são da série Salvação; as 22h, de Fé e emoções."""
-    return "salvacao" if 6 <= publicado.astimezone(BRASILIA).hour < 17 else "emocoes"
+    local = publicado.astimezone(BRASILIA)
+    manha = 6 <= local.hour < 17
+    try:
+        import planejamento      # desde 04/01/2027 há um longo por dia, e a série dele alterna
+        if planejamento.um_longo(local.date().isoformat()):
+            return planejamento.serie_da_rodada(manha, local.date().isoformat())
+    except Exception:
+        pass
+    return "salvacao" if manha else "emocoes"
 
 
 def listar_envios(youtube):

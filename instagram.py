@@ -46,6 +46,7 @@ VALIDADE_HORAS = 36           # conteúdo montado que não saiu a tempo (sem tok
 RENOVAR_TOKEN_DIAS = 50       # o token dura 60 dias; o relatório avisa a partir daqui
 HASHTAGS = "#fé #Jesus #Bíblia #MentesInspiradoras #reflexão"
 CTA = "Vídeo completo no canal Mentes Inspiradoras, no YouTube."
+CTA_SO_SHORT = "Mais mensagens no canal Mentes Inspiradoras, no YouTube."   # rodada das 22h sem vídeo longo
 AVISO_SAUDE = "Conteúdo de reflexão, que não substitui o acompanhamento de um psicólogo ou médico."
 # cenas de reserva, no mesmo estilo humano dos Shorts (o gerador de cenas aplica o estilo de foto natural)
 BUSCAS = ["a family sharing dinner around a warm kitchen table, seen from the side, soft evening light",
@@ -126,7 +127,7 @@ def legenda_de(m, override=None):
         if pergunta_de(m) and len(m["paragrafos"]) > 1:
             partes.append(limpar(pergunta_de(m)))
         texto = "\n\n".join(partes)
-    return f"{texto}\n\n{CTA}\n{AVISO_SAUDE}\n\nTexto original: Mentes Inspiradoras.\n\n{HASHTAGS}"[:2150]
+    return f"{texto}\n\n{CTA_SO_SHORT if m.get('so_short') else CTA}\n{AVISO_SAUDE}\n\nTexto original: Mentes Inspiradoras.\n\n{HASHTAGS}"[:2150]
 
 
 def textos_dos_slides(m, override=None, maximo=10):
@@ -445,9 +446,10 @@ def _tela_gancho(titulo, destino):
     img.save(destino)
 
 
-def _tela_fechamento(destino):
+def _tela_fechamento(destino, so_short=False):
     fundo = imagem_de_fundo((1080, 1920), 5, False)
-    desenhar(fundo, "Assista à mensagem completa no YouTube", destino, rodape="Mentes Inspiradoras", maximo_fonte=74)
+    desenhar(fundo, "Veja mais mensagens no YouTube" if so_short else "Assista à mensagem completa no YouTube", destino,
+             rodape="Mentes Inspiradoras", maximo_fonte=74)
 
 
 def montar_reel(m, pasta, origem_video, override):
@@ -460,7 +462,7 @@ def montar_reel(m, pasta, origem_video, override):
         raise RuntimeError(f"o Short tem {dur:.0f}s, mais do que cabe no Reel com o fechamento")
     gancho, fecho = pasta / "_gancho.png", pasta / "_fecho.jpg"
     _tela_gancho(m["titulo"], gancho)
-    _tela_fechamento(fecho)
+    _tela_fechamento(fecho, bool(m.get("so_short")))
     cauda, passo = 3.5, 0.6
     saida = pasta / "reel.mp4"
     filtro = (
@@ -522,7 +524,8 @@ def montar(insumos, ensaio_serie=None, ensaio_real=False):
     if not (m.get("titulo") and len(m.get("paragrafos") or []) >= 3 and m.get("serie") in ("salvacao", "emocoes")):
         raise SystemExit("mensagem.json incompleta")
     data = os.getenv("DATA_EDITORIAL") or hoje()
-    plano = [("reel", "22h")] if m["serie"] == "emocoes" else []
+    noite = m["rodada"] == "22h" if m.get("rodada") else m["serie"] == "emocoes"
+    plano = [("reel", "22h")] if noite else []
     if ensaio_real:
         plano = [("carrossel", "10h"), ("reel", "22h"), ("story", "story")]
     novos = []

@@ -301,13 +301,13 @@ def conferir(pasta):
 
 
 def do_turno(serie, hoje=None):
-    """Episódio do Muse para hoje nesta série, já conferido, ou None. Nunca levanta erro."""
+    """Episódio do Muse para hoje nesta série (None = qualquer uma), já conferido, ou None. Nunca levanta erro."""
     try:
         import planejamento
         hoje = hoje or planejamento._hoje()
         for pasta in sorted(PASTA.glob(f"{hoje}-*")):
             ep, erros = conferir(pasta)
-            if ep and ep["serie"] != serie:
+            if ep and serie and ep["serie"] != serie:
                 continue
             if erros:
                 print(f"::warning::Episódio do Muse ignorado ({pasta.name}): {'; '.join(erros)[:400]}", flush=True)

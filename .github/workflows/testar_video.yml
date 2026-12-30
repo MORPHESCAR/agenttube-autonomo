@@ -2,6 +2,16 @@ name: Testar Video (sem publicar)
 
 on:
   workflow_dispatch:
+    inputs:
+      serie:
+        description: 'Rodada a ensaiar: salvacao = 10h, emocoes = 22h'
+        type: choice
+        default: automatico
+        options: [automatico, salvacao, emocoes]
+      data:
+        description: 'Dia a ensaiar (AAAA-MM-DD); vazio = hoje'
+        type: string
+        default: ''
 
 permissions:
   contents: read
@@ -33,6 +43,9 @@ jobs:
           AZURE_SPEECH_REGION: ${{ secrets.AZURE_SPEECH_REGION }}
           CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          SERIE: ${{ inputs.serie }}
+          DATA_EDITORIAL: ${{ inputs.data }}
+          UM_LONGO_POR_DIA: '1'  # a mesma regra da publicação real
         run: python agente_autonomo.py --teste
 
       - name: Guardar os vídeos para baixar
@@ -41,6 +54,7 @@ jobs:
           name: video-de-teste
           path: |
             saida/completo.mp4
+            saida/mensagem.json
             saida/short.mp4
             saida/short_final.mp4
             saida/*cena*.png
