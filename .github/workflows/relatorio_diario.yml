@@ -5,6 +5,7 @@ on:
     - cron: '30 2 * * *'     # 23h30 de Brasília
   workflow_dispatch:
   push:
+    branches: [main]   # nunca grava a partir de outro ramo
     paths:
       - 'relatorio_diario.py'
       - '.github/workflows/relatorio_diario.yml'
@@ -26,6 +27,8 @@ jobs:
     timeout-minutes: 10
     steps:
       - uses: actions/checkout@v5
+        with:
+          ref: ${{ github.event.repository.default_branch }}
       - uses: actions/setup-python@v6
         with:
           python-version: '3.11'
@@ -45,4 +48,9 @@ jobs:
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
           git add relatorios
           git diff --cached --quiet || git commit -m "Relatório diário [skip ci]"
-          for i in 1 2 3; do git pull --rebase --autostash origin "${{ github.event.repository.default_branch }}" && git push origin "HEAD:${{ github.event.repository.default_branch }}" && break; sleep 5; done
+          for i in 1 2 3; do
+            git pull --rebase --autostash origin "${{ github.event.repository.default_branch }}" && git push origin "HEAD:${{ github.event.repository.default_branch }}" && exit 0
+            git rebase --abort 2>/dev/null || true
+            sleep 5
+          done
+          echo "::error title=Relatório diário::não consegui gravar o relatório no repositório"; exit 1
