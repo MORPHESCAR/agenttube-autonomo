@@ -65,9 +65,20 @@ def programado(dia):
         cal = json.loads((BASE / "estrategia" / "calendario.json").read_text(encoding="utf-8"))["dias"].get(dia.isoformat()) or {}
     except (OSError, KeyError, ValueError):
         cal = {}
-    for h, campo in ((10, "salvacao"), (22, "emocoes")):
+    try:
+        sys.path.insert(0, str(BASE))
+        import planejamento
+        novo = planejamento.um_longo(dia.isoformat())
+        longa = planejamento.serie_do_longo(dia.isoformat()) if novo else "salvacao"
+    except Exception:
+        novo, longa = False, "salvacao"
+    if novo:      # um longo por dia: o episódio do Muse sai às 10h, e às 22h só o Short da outra série
+        achados = {10: next(iter(achados.values()))} if achados else {}   # o mesmo que o agente escolhe: o primeiro em ordem alfabética
+    for h, campo in ((10, longa), (22, "emocoes" if longa == "salvacao" else "salvacao")):
         if cal.get(campo):
             achados.setdefault(h, cal[campo])
+    if novo:
+        achados = {h: t + (" (vídeo longo e Short)" if h == 10 else " (só Short)") for h, t in achados.items()}
     return achados
 
 

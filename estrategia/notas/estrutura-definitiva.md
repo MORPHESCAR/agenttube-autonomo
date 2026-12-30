@@ -24,9 +24,14 @@ gerenciar prompts entre os dois. Ele recebe somente o relatório diário.
    sem clonagem e sem credencial nova. Canal mantém pt-BR-DonatoNeural.
 4. Intro do logo e tela final de inscrição preservadas, episódio novo no
    meio, legendas sempre, trava contra duplicação obrigatória.
-5. Horários: longo 10h (Salvação e seguir a Cristo), longo 22h (Fé e
-   emoções), Shorts pareados como hoje. Shorts extras 12h30/19h30
-   adiados até a leitura do experimento em 02/01/2027.
+5. Horários até 03/01/2027: longo 10h (Salvação e seguir a Cristo), longo
+   22h (Fé e emoções), Shorts pareados.
+   Desde 04/01/2027 (decisão do proprietário, 29/12/2026): um vídeo longo
+   por dia, às 10h, com o Short dele, e às 22h só um Short, com a outra
+   série do dia, que vira o Reel. A série do longo é a do episódio do Muse;
+   sem episódio, alterna, começando por Salvação em 04/01.
+   O Muse entrega no máximo um episódio longo por dia. Se houver dois
+   pacotes na mesma data, só o primeiro em ordem alfabética sai.
 6. Relatório diário ao proprietário: executado, planejado, bloqueios.
 7. Métricas lidas semanalmente; temas ajustados por dados, sem pedir
    aprovação. Regra editorial de saúde/emoções sempre vigente.

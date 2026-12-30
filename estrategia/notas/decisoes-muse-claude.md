@@ -2,6 +2,15 @@
 
 Registro das decisões fechadas na Issue "Mesa Muse–Claude — conversa e decisões". Cada decisão vale até outra decisão registrada aqui substituí-la. Mais recente em cima.
 
+## 29/12/2026 · Um vídeo longo por dia a partir de 04/01/2027
+
+- Decisão do proprietário (29/12): sai um dos dois vídeos longos do dia, e os Shorts continuam.
+- Motivo, em números desde novembro: 85 longos somam 261 visualizações e 1 inscrito; 65 Shorts somam 2.277 visualizações e 13 inscritos.
+- 10h: longo e Short da mesma série. 22h: só o Short da outra série, que também vira o Reel. O calendário continua com dois temas por dia.
+- Muse: no máximo um episódio longo por dia desde 04/01. Pacote marcado para as 22h sai às 10h.
+- Execução: planejamento.py (INICIO_UM_LONGO) e a chave UM_LONGO_POR_DIA do video_diario.yml. Tirar a chave volta aos dois longos.
+- Calendário: os temas "Véspera de Ano Novo" (04/01) e "Ano Novo" (05/01) foram reescritos, porque sairiam depois da data.
+
 ## 29/12/2026 · Símbolo do canal gravado nos Shorts e Reels
 
 - Decisão do proprietário (29/12): os Shorts novos, e os Reels que saem deles, levam o símbolo do canal gravado no alto à esquerda, pequeno e meio transparente, durante o vídeo todo.

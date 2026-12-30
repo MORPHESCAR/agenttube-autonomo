@@ -145,11 +145,42 @@ def tema_do_rodizio(temas, agora=None):
         return random.choice(temas)
 
 
+def _um_longo_por_dia():
+    """Regra de 29/12/2026: um vídeo longo por dia (10h) e só Short às 22h. Ligada no video_diario.yml, vale a partir de
+    planejamento.INICIO_UM_LONGO. Qualquer problema devolve False e o agente segue como antes."""
+    if os.getenv("UM_LONGO_POR_DIA") != "1":
+        return False
+    try:
+        import planejamento
+        return planejamento.um_longo()
+    except Exception:
+        return False
+
+
+def _rodada_da_manha(agora=None):
+    """O agendador das 10h envia SERIE=salvacao e o das 22h, SERIE=emocoes; sem isso, vale o horário."""
+    serie = os.getenv("SERIE", "").strip().lower()
+    if serie in ("salvacao", "emocoes"):
+        return serie == "salvacao"
+    return (agora or datetime.now(timezone.utc)).hour >= 12
+
+
+def so_short():
+    """Nesta rodada sai só o Short (22h, com a regra de um longo por dia)?"""
+    return _um_longo_por_dia() and not _rodada_da_manha()
+
+
 def grupo_do_turno(agora=None):
     """Manhã (10h de Brasília): salvação. Noite (22h de Brasília): fé e emoções.
+    Com um longo por dia, a série do longo alterna e a noite fica com a outra (planejamento.serie_da_rodada).
 
     O agendador informa a série na variável SERIE; sem ela, vale o horário.
     """
+    if _um_longo_por_dia():
+        import planejamento
+        if planejamento.serie_da_rodada(_rodada_da_manha(agora)) == "salvacao":
+            return "Salvação e seguir a Cristo", TEMAS_SALVACAO
+        return "Fé e emoções", TEMAS_EMOCIONAIS
     serie = os.getenv("SERIE", "").strip().lower()
     if serie == "salvacao":
         return "Salvação e seguir a Cristo", TEMAS_SALVACAO
@@ -1083,6 +1114,7 @@ def guardar_mensagem(m):
         SAIDA.mkdir(exist_ok=True)
         (SAIDA / "mensagem.json").write_text(json.dumps({
             "serie": "salvacao" if grupo_do_turno()[1] is TEMAS_SALVACAO else "emocoes", "titulo": m["titulo"],
+            **({"rodada": "22h" if so_short() else "10h", "so_short": so_short()} if _um_longo_por_dia() else {}),
             "paragrafos": m["paragrafos"], "referencia": m.get("referencia", ""), "muse": bool(m.get("muse"))}, ensure_ascii=False), encoding="utf-8")
     except Exception as e:
         log(f"  -> não gravei mensagem.json ({str(e)[:100]})")
@@ -1132,6 +1164,29 @@ def episodio_do_muse(youtube, ep, curto_existente, teste):
         miniatura_do_video(youtube, link, m, SAIDA)
     ligar_short_ao_completo(youtube, curto, link)
     return "feito"
+
+
+def gerar_so_short(teste):
+    """Rodada das 22h com um longo por dia: publica só o Short, com a mesma trava contra duplicação."""
+    youtube = None
+    try:
+        youtube = conectar_youtube()
+    except Exception as e:
+        if not teste:
+            raise
+        log(f"Modo teste sem YouTube ({str(e)[:100]}); seguindo sem checar vídeos recentes.")
+    if youtube is not None and not teste and os.getenv("FORCAR_PUBLICACAO") != "1":
+        existente, _ = envios_recentes(youtube)
+        if existente:
+            registrar_aviso(
+                f"A trava contra duplicação interrompeu esta execução: o Short \"{existente[1]}\" "
+                f"(https://youtu.be/{existente[0]}) já foi publicado nas últimas {JANELA_DUPLICACAO_HORAS} horas. Nada foi publicado agora.")
+            return
+    m = gerar_mensagem(titulos_recentes(youtube))
+    print(f"Só o Short nesta rodada: {m['titulo']} ({m['referencia']})")
+    guardar_mensagem(m)
+    if publicar_short(youtube, m, None, teste) is None and not teste:
+        raise RuntimeError("o Short das 22h não foi publicado (motivo no aviso acima)")   # sem o longo, a falha precisa aparecer
 
 
 def gerar_completo(teste):
@@ -1254,7 +1309,10 @@ def main():
     teste = "--teste" in sys.argv
     verificar_ambiente(teste)
     SAIDA.mkdir(exist_ok=True)
-    gerar_completo(teste)
+    if so_short():
+        gerar_so_short(teste)
+    else:
+        gerar_completo(teste)
 
 
 if __name__ == "__main__":

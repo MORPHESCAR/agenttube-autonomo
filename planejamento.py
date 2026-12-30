@@ -6,6 +6,7 @@ rodízio de temas de sempre. Este módulo nunca interrompe a publicação.
 import json
 import os
 from datetime import datetime, timedelta, timezone
+from functools import lru_cache
 from pathlib import Path
 
 ARQUIVO = Path(__file__).resolve().parent / "estrategia" / "calendario.json"
@@ -52,3 +53,40 @@ def tema_planejado(serie, agora=None):
         return tema.strip() if isinstance(tema, str) and tema.strip() else None
     except Exception:
         return None
+
+
+# --------------------------------------------------------------------------
+# Um vídeo longo por dia (decisão do proprietário, 29/12/2026)
+# --------------------------------------------------------------------------
+# 10h: vídeo longo + Short dele. 22h: só um Short, com a outra série do dia (é ele que vira o Reel).
+# Para voltar a dois longos por dia, basta tirar UM_LONGO_POR_DIA do video_diario.yml.
+INICIO_UM_LONGO = "2027-01-04"
+OUTRA_SERIE = {"salvacao": "emocoes", "emocoes": "salvacao"}
+
+
+def um_longo(dia=None):
+    """A regra vale nesta data? (dia no formato AAAA-MM-DD, de Brasília)"""
+    return (dia or _hoje()) >= INICIO_UM_LONGO
+
+
+def serie_do_longo(dia=None):
+    """Série do vídeo longo do dia: a do episódio do Muse, se houver; senão alterna, começando por Salvação em 04/01/2027."""
+    return _serie_do_longo(dia or _hoje())
+
+
+@lru_cache(maxsize=None)
+def _serie_do_longo(dia):      # a resposta não muda no meio de uma rodada, e o pacote só é conferido uma vez
+    try:
+        import episodio
+        ep = episodio.do_turno(None, dia)
+        if ep:
+            return ep["serie"]
+    except Exception:
+        pass
+    dias = datetime.fromisoformat(dia).toordinal() - datetime.fromisoformat(INICIO_UM_LONGO).toordinal()
+    return "salvacao" if dias % 2 == 0 else "emocoes"
+
+
+def serie_da_rodada(manha, dia=None):
+    longa = serie_do_longo(dia)
+    return longa if manha else OUTRA_SERIE[longa]
