@@ -556,5 +556,23 @@
   "acao": "playlist_item",
   "alvo": "O peso de carregar um sonho escondido #Shorts -> Mensagens curtas",
   "resultado": "ok"
+ },
+ {
+  "quando": "2026-12-30T01:24:05.291274+00:00",
+  "acao": "playlist_item",
+  "alvo": "AGI parte 1: a estratégia silenciosa para dominar  -> Fé e emoções",
+  "resultado": "ok"
+ },
+ {
+  "quando": "2026-12-30T01:24:05.726335+00:00",
+  "acao": "descricao",
+  "alvo": "AGI parte 1: a estratégia silenciosa para dominar o mundo",
+  "resultado": "ok"
+ },
+ {
+  "quando": "2026-12-30T01:24:06.201807+00:00",
+  "acao": "playlist_item",
+  "alvo": "O plano da AGI: a humanidade como um componente do -> Mensagens curtas",
+  "resultado": "ok"
  }
 ]
