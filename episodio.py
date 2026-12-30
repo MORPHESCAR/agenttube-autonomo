@@ -42,7 +42,7 @@ AUDIO = ("narracao-longo.mp3", "narracao-short.mp3", "legendas-longo.srt", "lege
 MAX_MB = 40
 MAX_MB_ENVIO = 56          # o mesmo pacote em base64 fica cerca de um terço maior
 EM_TEXTO = re.compile(r"^((?:cenas/)?[A-Za-z0-9_\-]{1,60}\.(?:mp3|jpg|jpeg|png))(?:\.(\d{2}))?\.b64$")
-DURACAO = {"longo": (120, 1500), "short": (12, 75)}
+DURACAO = {"longo": (120, 1500), "short": (8, 75)}
 TAMANHO = {"longo": (1920, 1080), "short": (1080, 1920)}
 SERIES = {"10h": "salvacao", "22h": "emocoes"}
 

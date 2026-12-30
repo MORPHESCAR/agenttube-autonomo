@@ -58,9 +58,10 @@ def tema_planejado(serie, agora=None):
 # --------------------------------------------------------------------------
 # Um vídeo longo por dia (decisão do proprietário, 29/12/2026)
 # --------------------------------------------------------------------------
+# Em 30/12 ele antecipou o começo de 04/01 para 01/01/2027 e pediu foco nos Shorts, que passam a ter de 10 a 20 segundos.
 # 10h: vídeo longo + Short dele. 22h: só um Short, com a outra série do dia (é ele que vira o Reel).
 # Para voltar a dois longos por dia, basta tirar UM_LONGO_POR_DIA do video_diario.yml.
-INICIO_UM_LONGO = "2027-01-04"
+INICIO_UM_LONGO = "2027-01-01"
 OUTRA_SERIE = {"salvacao": "emocoes", "emocoes": "salvacao"}
 
 
@@ -70,7 +71,7 @@ def um_longo(dia=None):
 
 
 def serie_do_longo(dia=None):
-    """Série do vídeo longo do dia: a do episódio do Muse, se houver; senão alterna, começando por Salvação em 04/01/2027."""
+    """Série do vídeo longo do dia: a do episódio do Muse, se houver; senão alterna, começando por Salvação em 01/01/2027."""
     return _serie_do_longo(dia or _hoje())
 
 

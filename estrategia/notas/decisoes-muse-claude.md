@@ -2,6 +2,15 @@
 
 Registro das decisões fechadas na Issue "Mesa Muse–Claude — conversa e decisões". Cada decisão vale até outra decisão registrada aqui substituí-la. Mais recente em cima.
 
+## 30/12/2026 · Foco nos Shorts e um longo por dia já em 01/01/2027
+
+- Decisão do proprietário (30/12): a rotina normal volta depois da série AGI, com um vídeo longo por dia e foco nos Shorts. O começo passou de 04/01 para 01/01/2027.
+- 31/12 ainda tem dois longos: AGI parte 4 às 10h e a Oração de Ano Novo (Salmo 90) às 22h, porque a oração só faz sentido nessa noite.
+- Short curto: de 10 a 20 segundos, com frases seguidas do próprio roteiro, sem reescrever. A primeira frase é a pergunta ou a dor.
+- Motivo: de 12 a 21/12, os quatro Shorts de 8 a 16 segundos tiveram média de 202 visualizações, e os quinze de 50 a 58 segundos, 42. Amostra pequena: é um teste.
+- Fila com um longo por dia: 01/01 Isaías 43, 02/01 Mateus 6, 03/01 Neemias, 04/01 Filipenses 4, 05/01 Romanos 8.
+- Pacote com narração pronta: o Short pode ter de 8 a 75 segundos, e o combinado é de 10 a 20.
+
 ## 29/12/2026 · Um vídeo longo por dia a partir de 04/01/2027
 
 - Decisão do proprietário (29/12): sai um dos dois vídeos longos do dia, e os Shorts continuam.
