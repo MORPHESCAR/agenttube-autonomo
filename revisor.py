@@ -9,6 +9,7 @@ maior nota quando não há fundo aprovado para repetir. Se o Gemini falhar, o v�
 import base64
 import json
 import subprocess
+import time
 from pathlib import Path
 
 import cenas
@@ -16,7 +17,16 @@ import cenas
 NOTA_MINIMA = 6
 MAXIMO_POR_CONSULTA = 30
 MAXIMO_DE_CENAS = 90        # três consultas por vídeo; antes só as 30 primeiras cenas eram olhadas
+PRAZO = 20 * 60             # segundos de revisão no vídeo longo (no Short, 6 minutos): a publicação não pode esperar mais
+IMAGENS_NOVAS = 40          # trocas por imagem de IA em cada vídeo: a cota grátis do dia é dividida com a outra rodada
 DISTANCIA, USOS = 4, 2      # um fundo aprovado se repete no máximo 2 vezes, e nunca a menos de 4 cenas do outro uso
+
+_limite = {"fim": float("inf"), "imagens": IMAGENS_NOVAS}
+
+
+def _acabou_o_tempo():
+    return time.monotonic() >= _limite["fim"]
+
 
 CRITERIOS = (
     "You review backgrounds for a short Christian sermon video before it is published. For each item you get "
@@ -55,11 +65,14 @@ def _avaliar(agente, itens, tamanho):
         partes.append({"inline_data": {"mime_type": "image/jpeg", "data": _quadro(item, tamanho)}})
     chave = agente._chave_gemini()
     for modelo in agente.modelos_de_texto(chave):
+        if _acabou_o_tempo():
+            print("Revisor: o tempo reservado para a revisão acabou")
+            break
         try:
             r = agente._http_json(
                 f"https://generativelanguage.googleapis.com/v1beta/models/{modelo}:generateContent", chave,
                 {"contents": [{"parts": partes}],
-                 "generationConfig": {"responseMimeType": "application/json", "temperature": 0.2}})
+                 "generationConfig": {"responseMimeType": "application/json", "temperature": 0.2}}, timeout=90, tentativas=2)
             notas = agente._parse_json(r["candidates"][0]["content"]["parts"][0]["text"])
             if isinstance(notas, list) and len(notas) == len(itens):
                 return notas
@@ -71,10 +84,12 @@ def _avaliar(agente, itens, tamanho):
 
 def revisar(agente, itens, tamanho, pasta, usados, cache, prefixo=""):
     """itens: [{'trecho', 'fundo': (tipo, caminho)}]. Troca item['fundo'] quando houver opção melhor."""
+    _limite.update(fim=time.monotonic() + (360 if tamanho[1] > tamanho[0] else PRAZO), imagens=IMAGENS_NOVAS)
     todos = [i for i in itens if i["fundo"][0] in ("video", "arte")][:MAXIMO_DE_CENAS]
     for lote in range(0, len(todos), MAXIMO_POR_CONSULTA):
-        _revisar_lote(agente, todos[lote:lote + MAXIMO_POR_CONSULTA], tamanho, pasta, usados, cache,
-                      prefixo + (f"l{lote // MAXIMO_POR_CONSULTA}_" if lote else ""))
+        if not _revisar_lote(agente, todos[lote:lote + MAXIMO_POR_CONSULTA], tamanho, pasta, usados, cache,
+                             prefixo + (f"l{lote // MAXIMO_POR_CONSULTA}_" if lote else "")):
+            break                                # Gemini fora do ar ou tempo esgotado: os outros lotes ficam como estão
     for item in itens:
         if "melhor" in item:
             item["fundo"] = item["melhor"]
@@ -116,6 +131,7 @@ def _cobrir_reprovadas(itens):
 
 
 def _revisar_lote(agente, fila, tamanho, pasta, usados, cache, prefixo):
+    """Devolve False quando não vale a pena tentar o lote seguinte."""
     for item in fila:
         item["original"] = item["fundo"][0]
     for rodada in (1, 2, 3):
@@ -127,7 +143,7 @@ def _revisar_lote(agente, fila, tamanho, pasta, usados, cache, prefixo):
             print(f"Revisor: não foi possível revisar ({str(e)[:100]})")
             notas = None
         if notas is None:
-            break
+            return False
         reprovados = []
         for item, avaliacao in zip(fila, notas):
             try:
@@ -145,11 +161,14 @@ def _revisar_lote(agente, fila, tamanho, pasta, usados, cache, prefixo):
             break
         fila = []
         for n, item in enumerate(reprovados):
+            if _acabou_o_tempo():
+                return False
             novo = _trocar(agente, item, rodada, tamanho, Path(pasta) / f"{prefixo}troca{rodada}_{n:03}",
                            usados, cache)
             if novo:
                 item["fundo"] = novo
                 fila.append(item)
+    return not _acabou_o_tempo()
 
 
 def _trocar(agente, item, rodada, tamanho, destino, usados, cache):
@@ -160,8 +179,9 @@ def _trocar(agente, item, rodada, tamanho, destino, usados, cache):
         if busca and agente.baixar_clipe(busca, clipe, usados, cache, vertical=tamanho[1] > tamanho[0]):
             return ("video", clipe)
     descricao = str(sugestao.get("cena") or "").strip()
-    if not descricao:
+    if not descricao or _limite["imagens"] <= 0:
         return None
+    _limite["imagens"] -= 1
     estilo = cenas.ESTILO if rodada == 1 and item["original"] == "arte" else cenas.ESTILO_REAL
     imagem = cenas.criar(descricao, estilo, destino.with_suffix(".png"))
     return ("arte", imagem) if imagem else None

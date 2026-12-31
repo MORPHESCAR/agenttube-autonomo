@@ -127,10 +127,12 @@ def ler_publicacao(log, inicio):
         r.append(("cota", ATENCAO, "Cota diária de imagens acabou no meio da rodada", "O restante saiu com vídeos reais, sem prejuízo para a publicação.", "Claude"))
     elif sem >= 10:
         r.append(("imagens", ATENCAO, "Muitas imagens não foram criadas", f"{sem} pedidos recusados na rodada. O restante saiu com vídeos reais.", "Claude"))
-    notas = [(int(a), int(b)) for a, b in re.findall(r"Revisor: (\d+) cenas conferidas, (\d+) aprovadas", log)]
+    # o número entre parênteses são cenas cobertas com um fundo repetido: não contam como imagem aprovada
+    notas = [(int(a), int(b) - int(c or 0)) for a, b, c in
+             re.findall(r"Revisor: (\d+) cenas conferidas, (\d+) aprovadas(?: no resultado final \((\d+) com fundo)?", log)]
     if any(a >= 4 and b / a < 0.5 for a, b in notas):
         a, b = min(notas, key=lambda x: x[1] / max(1, x[0]))
-        r.append(("cenas", ATENCAO, "Imagens fracas passaram para o vídeo", f"O revisor aprovou só {b} de {a} cenas e o vídeo saiu mesmo assim.", "Claude e Muse"))
+        r.append(("cenas", ATENCAO, "Imagens fracas passaram para o vídeo", f"O revisor aprovou só {b} de {a} cenas; as outras repetiram um fundo aprovado ou saíram como estavam.", "Claude e Muse"))
     return r
 
 
