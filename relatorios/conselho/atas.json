@@ -73,7 +73,7 @@
      "titulo": "Link estranho em texto que vai ao ar é recusado",
      "autor": "Vex",
      "projeto": "ambos",
-     "resultado": "aplicada",
+     "resultado": "parte",
      "votos": {
       "Orion Scan": {
        "sim": true,
@@ -265,7 +265,7 @@
      "titulo": "Peças das automações presas à versão exata",
      "autor": "Luz Patch",
      "projeto": "ambos",
-     "resultado": "aplicada",
+     "resultado": "parte",
      "votos": {
       "Orion Scan": {
        "sim": true,
@@ -425,7 +425,7 @@
      "titulo": "Vídeo abre já com o assunto na tela",
      "autor": "Orion Scan",
      "projeto": "ambos",
-     "resultado": "aplicada",
+     "resultado": "parte",
      "votos": {
       "Orion Scan": {
        "sim": true,
