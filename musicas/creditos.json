@@ -1,0 +1,10 @@
+{
+  "_leia": "Só toca nos vídeos a faixa de musicas/Worship que estiver registrada aqui, com licença e origem. 'de' e 'ate' (AAAA-MM-DD, horário de Brasília) são opcionais. 'credito' vai para a descrição quando a licença exige.",
+  "Worship5.mp3": {
+    "titulo": "Freezing but warm",
+    "autor": "Meydän",
+    "licenca": "CC BY 4.0",
+    "prova": "Título, autor e licença estão gravados no próprio arquivo (campos title, artist e copyright).",
+    "credito": "🎵 Música: \"Freezing but warm\", de Meydän, CC BY 4.0 (creativecommons.org/licenses/by/4.0). Volume ajustado e trecho cortado."
+  }
+}

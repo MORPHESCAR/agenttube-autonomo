@@ -87,6 +87,7 @@ jobs:
             saida/mensagem.json
             saida/short.mp4
             saida/short_final.mp4
+            saida/short_final.mp4.credito.txt
             saida/*cena*.png
           if-no-files-found: ignore
           retention-days: 3

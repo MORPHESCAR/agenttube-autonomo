@@ -1,7 +1,8 @@
 """Escolhe uma faixa da sua playlist e mistura no video final com ffmpeg.
 
 Usa somente as musicas da pasta `musicas/Worship` do repositorio (mp3, m4a, wav, ogg, flac, aac
-ou opus). Qualquer outra faixa em `musicas/` e ignorada.
+ou opus) que estejam registradas em `musicas/creditos.json`, com licenca e origem. Faixa sem registro
+nao toca: foi assim que duas musicas sem permissao comprovada foram parar nos videos ate 31/12/2026.
 
 Uso no agente_autonomo.py (as chamadas atuais continuam funcionando):
 
@@ -11,13 +12,16 @@ Uso no agente_autonomo.py (as chamadas atuais continuam funcionando):
 
 Se algo falhar, devolve False e o video segue sem musica (nunca derruba a publicacao).
 """
+import json
 import random
 import subprocess
 import unicodedata
+from datetime import datetime, timedelta, timezone
 from pathlib import Path
 
 BASE = Path(__file__).resolve().parent
 PLAYLIST = BASE / "musicas" / "Worship"   # so as faixas desta pasta sao usadas
+CREDITOS = BASE / "musicas" / "creditos.json"
 EXTENSOES = {".mp3", ".m4a", ".aac", ".wav", ".ogg", ".opus", ".flac"}
 
 VOLUME = 0.18       # musica em relacao a narracao. Mais baixo = 0.10, mais alto = 0.18
@@ -57,11 +61,41 @@ def _faixas(pasta):
     return sorted(p for p in pasta.rglob("*") if p.is_file() and p.suffix.lower() in EXTENSOES)
 
 
+def _registro():
+    try:
+        return {k: v for k, v in json.loads(CREDITOS.read_text(encoding="utf-8")).items()
+                if isinstance(v, dict) and v.get("licenca") and v.get("autor")}
+    except Exception as e:
+        print(f"::warning::Nao consegui ler {CREDITOS.name} ({type(e).__name__}): o video sai sem musica.")
+        return {}
+
+
+def _liberadas(hoje=None):
+    """Faixas com licenca registrada e dentro do periodo de uso (datas de Brasilia)."""
+    hoje = hoje or datetime.now(timezone(timedelta(hours=-3))).date().isoformat()
+    reg = _registro()
+    return [f for f in _faixas(PLAYLIST) if f.name in reg
+            and str(reg[f.name].get("de") or "") <= hoje and hoje < str(reg[f.name].get("ate") or "9999")]
+
+
+def _marca_credito(video):
+    return Path(f"{video}.credito.txt")
+
+
+def credito_do_video(video):
+    """Linha de credito que a licenca da musica deste video exige na descricao, ou texto vazio.
+    Fica gravada ao lado do video por misturar_musica, entao so existe se a musica entrou mesmo."""
+    try:
+        return _marca_credito(video).read_text(encoding="utf-8").strip()
+    except OSError:
+        return ""
+
+
 def escolher_musica(clima=None):
     global _ULTIMA
-    faixas = _faixas(PLAYLIST)
+    faixas = _liberadas()
     if not faixas:
-        print(f"Nenhuma musica em {PLAYLIST}: o video sai sem fundo musical.")
+        print(f"::warning::Nenhuma musica com licenca registrada em {PLAYLIST.name}: o video sai sem fundo musical.")
         return None
     opcoes = [f for f in faixas if f != _ULTIMA] or faixas
     _ULTIMA = random.choice(opcoes)
@@ -115,7 +149,11 @@ def misturar_musica(video_entrada, musica, video_saida, volume=VOLUME):
             print("Falha ao misturar musica:", r.stderr[-500:])
             return False
         saida = Path(video_saida)
-        return saida.exists() and saida.stat().st_size > 0
+        if not (saida.exists() and saida.stat().st_size > 0):
+            return False
+        _marca_credito(video_saida).write_text(
+            str(_registro().get(Path(musica).name, {}).get("credito") or ""), encoding="utf-8")
+        return True
     except Exception as e:
         print("Falha ao misturar musica:", e)
         return False
