@@ -6,8 +6,8 @@ Registro das decisões fechadas na Issue "Mesa Muse–Claude — conversa e deci
 
 - Decisão do proprietário (31/12): trocar as músicas sem permissão comprovada. Worship4 e Worship6 saíram.
 - Só toca faixa registrada em `musicas/creditos.json`, com autor, licença e origem. Arquivo novo na pasta sem registro não toca.
-- Até 08/01 toca a Worship5, com o crédito que a licença pede na descrição do YouTube e na legenda do Reel.
-- A partir de 09/01 entram três trilhas instrumentais originais do canal (`musicas/origem`), que não pedem crédito.
+- O proprietário ouviu e aprovou três trilhas instrumentais originais do canal (`musicas/origem`), que não pedem crédito. Entram já em 31/12, na rodada das 22h.
+- A lista passa a ter quatro faixas, sorteadas: as três originais e a Worship5. Quando sai a Worship5, o crédito vai na descrição do YouTube e na legenda do Reel.
 
 ## 31/12/2026 · Plantão técnico: falha escondida passa a aparecer e a ser consertada
 
