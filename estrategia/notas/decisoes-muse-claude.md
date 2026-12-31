@@ -2,6 +2,13 @@
 
 Registro das decisões fechadas na Issue "Mesa Muse–Claude — conversa e decisões". Cada decisão vale até outra decisão registrada aqui substituí-la. Mais recente em cima.
 
+## 31/12/2026 · Música de fundo: só com licença registrada
+
+- Decisão do proprietário (31/12): trocar as músicas sem permissão comprovada. Worship4 e Worship6 saíram.
+- Só toca faixa registrada em `musicas/creditos.json`, com autor, licença e origem. Arquivo novo na pasta sem registro não toca.
+- Até 08/01 toca a Worship5, com o crédito que a licença pede na descrição do YouTube e na legenda do Reel.
+- A partir de 09/01 entram três trilhas instrumentais originais do canal (`musicas/origem`), que não pedem crédito.
+
 ## 31/12/2026 · Plantão técnico: falha escondida passa a aparecer e a ser consertada
 
 - Pedido do proprietário (31/12): time técnico mais eficiente em monitorar e corrigir.

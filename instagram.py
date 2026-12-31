@@ -119,7 +119,7 @@ def pergunta_de(m):
     return ultimo if ultimo.endswith("?") else ""
 
 
-def legenda_de(m, override=None):
+def legenda_de(m, override=None, credito=""):
     if override and override.get("legenda"):
         texto = limpar(override["legenda"])
     else:
@@ -127,7 +127,11 @@ def legenda_de(m, override=None):
         if pergunta_de(m) and len(m["paragrafos"]) > 1:
             partes.append(limpar(pergunta_de(m)))
         texto = "\n\n".join(partes)
-    return f"{texto}\n\n{CTA_SO_SHORT if m.get('so_short') else CTA}\n{AVISO_SAUDE}\n\nTexto original: Mentes Inspiradoras.\n\n{HASHTAGS}"[:2150]
+    fim = f"\n\n{CTA_SO_SHORT if m.get('so_short') else CTA}\n{AVISO_SAUDE}\n\nTexto original: Mentes Inspiradoras.\n\n"
+    if not credito:
+        return f"{texto}{fim}{HASHTAGS}"[:2150]
+    fim += f"{credito}\n\n{HASHTAGS}"                       # a licença da música exige o crédito: quem encurta é o texto
+    return texto[:max(0, 2150 - len(fim))].rstrip() + fim
 
 
 def textos_dos_slides(m, override=None, maximo=10):
@@ -485,7 +489,7 @@ def montar_reel(m, pasta, origem_video, override):
     dur2, v2, a2 = duracao_e_codecs(saida)
     if v2["height"] <= v2["width"] or dur2 > 90 or not a2:
         raise RuntimeError(f"o Reel montado não serve (duração {dur2:.0f}s, {v2['width']}x{v2['height']}, áudio {bool(a2)})")
-    return ["reel.mp4"], legenda_de(m, override)
+    return ["reel.mp4"], legenda_de(m, override, m.get("credito_musica") or "")
 
 
 def revisao_editorial(textos):
@@ -521,6 +525,8 @@ def montar(insumos, ensaio_serie=None, ensaio_real=False):
             return []
         m = json.loads(arquivo.read_text(encoding="utf-8"))
         video = next((p for p in (Path(insumos) / "short_final.mp4", Path(insumos) / "short.mp4") if p.exists()), None)
+        from musica import credito_do_video
+        m["credito_musica"] = credito_do_video(video) if video else ""
     if not (m.get("titulo") and len(m.get("paragrafos") or []) >= 3 and m.get("serie") in ("salvacao", "emocoes")):
         raise SystemExit("mensagem.json incompleta")
     data = os.getenv("DATA_EDITORIAL") or hoje()

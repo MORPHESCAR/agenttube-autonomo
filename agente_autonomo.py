@@ -26,7 +26,7 @@ import legendas
 import leitura_biblica
 import revisor
 import titulos
-from musica import clima_do_tema, escolher_musica, misturar_musica
+from musica import clima_do_tema, credito_do_video, escolher_musica, misturar_musica
 from miniatura import enviar_miniatura, miniatura_do_video
 import json
 import os
@@ -965,7 +965,7 @@ def _abertura(m, limite=220):
     return saida if len(saida) <= limite * 2 else ""
 
 
-def montar_descricao(m, corpo, link_completo=None):
+def montar_descricao(m, corpo, link_completo=None, credito=""):
     """As primeiras linhas são as que aparecem na busca e antes do 'mais': dizem do que trata a mensagem, com a passagem.
     O título não se repete, porque já aparece logo acima."""
     if corpo.startswith(AVISO_VOZ):
@@ -975,7 +975,14 @@ def montar_descricao(m, corpo, link_completo=None):
     topo = f"{abertura}\n\n{m['referencia']}\n\n{CHAMADA}\n{SITE}"
     if link_completo:
         topo += f"\n\nMensagem completa: {link_completo}"
-    return f"{topo}\n\n{corpo}\n\n{LINHA_ORIGINAL}\n\n{HASHTAGS}"
+    fim = (f"{credito}\n\n" if credito else "") + f"{LINHA_ORIGINAL}\n\n{HASHTAGS}"
+    # se passar do limite, quem encurta é o texto da mensagem. Os avisos, a marca do episódio (que a trava contra repetição lê)
+    # e o crédito da música (que a licença exige) ficam inteiros.
+    passou = len(topo) + len(corpo) + len(fim) + 4 - 4750
+    if credito and passou > 0 and AVISO_VOZ in corpo:
+        texto, avisos = corpo[:corpo.rindex(AVISO_VOZ)].rstrip(), corpo[corpo.rindex(AVISO_VOZ):]
+        corpo = f"{texto[:max(0, len(texto) - passou - 1)].rstrip()}…\n\n{avisos}"
+    return f"{topo}\n\n{corpo}\n\n{fim}"
 
 
 def preparar_intro(destino, nome="inicio.mp4", texto=None, limite=None, voz_pronta=None):
@@ -1192,7 +1199,7 @@ def publicar_short(youtube, m, link_completo, teste):
             corpo += "\n\nVídeos de fundo: " + " e ".join(fontes) + "."
         if m.get("marca"):
             corpo += f"\n\n{m['marca']}"
-        descricao = montar_descricao(m, corpo, link_completo)
+        descricao = montar_descricao(m, corpo, link_completo, credito_do_video(video))
         link = publicar(youtube, video, titulo, descricao)
         return link.rsplit("/", 1)[1], titulo, descricao
     except Exception as e:
@@ -1260,12 +1267,12 @@ def episodio_do_muse(youtube, ep, curto_existente, teste):
     curto = curto_existente
     if short:
         try:   # falha no Short não derruba o vídeo completo
-            titulo, texto = f"{ep['titulo_short']} #Shorts", montar_descricao(m, aviso)
+            titulo, texto = f"{ep['titulo_short']} #Shorts", montar_descricao(m, aviso, credito=credito_do_video(short))
             curto = (publicar(youtube, short, titulo, texto).rsplit("/", 1)[1], titulo, texto)
         except Exception as e:
             print(f"::warning::O Short não foi publicado: {str(e)[:300]}", flush=True)
     corpo = (ep["descricao"] or "\n\n".join(ep["paragrafos"]))[:4000]
-    link = publicar(youtube, completo, ep["titulo"], montar_descricao(m, f"{corpo}\n\n{aviso}"))
+    link = publicar(youtube, completo, ep["titulo"], montar_descricao(m, f"{corpo}\n\n{aviso}", credito=credito_do_video(completo)))
     propria = ep["pasta"] / "miniatura.jpg"
     if not (propria.is_file() and enviar_miniatura(youtube, link, propria)):
         miniatura_do_video(youtube, link, m, SAIDA)
@@ -1407,7 +1414,7 @@ def gerar_completo(teste):
     saida_musica = SAIDA / "video_final.mp4"
     if faixa and misturar_musica(video, faixa, saida_musica):
         video = saida_musica
-    link = publicar(youtube, video, m["titulo"], montar_descricao(m, descricao))
+    link = publicar(youtube, video, m["titulo"], montar_descricao(m, descricao, credito=credito_do_video(video)))
     miniatura_do_video(youtube, link, m, SAIDA)
     ligar_short_ao_completo(youtube, curto, link)
 
