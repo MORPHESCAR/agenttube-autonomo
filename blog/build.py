@@ -10,12 +10,13 @@ Cada post e um .md com cabecalho simples:
   serie: Fe e emocoes          (opcional)
   tags: Mateus 6 · Ansiedade   (opcional)
   video: ID_DO_YOUTUBE         (opcional)
-  imagem: /img/arquivo.jpg     (opcional)
+  imagem: /img/arquivo.jpg     (opcional; sem ela, vale /img/<slug>.jpg ou /img/estudo-<slug>.jpg, se existir)
   ---
   texto em markdown
 """
 import argparse, html, json, re, shutil
-from datetime import date
+from datetime import date, datetime
+from email.utils import format_datetime
 from pathlib import Path
 import markdown
 
@@ -60,15 +61,58 @@ def resumo_auto(txt):
 def esc(x):
     return html.escape(x, quote=True)
 
+def achar_imagem(p):
+    """Só usa imagem que existe. Sem a linha 'imagem:', procura pelo nome do texto; sem arquivo, a página usa a capa escrita."""
+    nomes = [p.get("imagem", ""), f"/img/{p['slug']}.jpg", f"/img/estudo-{p['slug']}.jpg"]
+    return next((n for n in nomes if n.startswith("/img/") and (AQUI / n.lstrip("/")).is_file()), None)
+
+def capa_escrita(p):
+    """No lugar de uma foto que ainda não existe: a passagem bíblica do texto, em letra grande."""
+    passagem = (p.get("tags") or p.get("serie") or "").split("·")[0].strip() or "Reflexão"
+    return f'<span class="passagem" aria-hidden="true">{esc(passagem)}</span>'
+
+def titulo_pagina(cfg, titulo):
+    """O nome do site só entra quando cabe: o Google corta títulos com mais de 60 letras, mais ou menos."""
+    if not titulo:
+        return f"{cfg['nome']}: reflexões bíblicas e estudos da Bíblia"
+    completo = f"{titulo} | {cfg['nome']}"
+    return completo if len(completo) <= 62 else titulo
+
+def json_ld(*blocos):
+    txt = json.dumps({"@context": "https://schema.org", "@graph": list(blocos)}, ensure_ascii=False).replace("<", "\\u003c")
+    return f'<script type="application/ld+json">{txt}</script>'
+
+def ficha_site(cfg):
+    base = f"https://{cfg['dominio']}"
+    return {"@type": "Organization", "@id": base + "/#site", "name": cfg["nome"], "url": base + "/",
+            "email": cfg["email"], "sameAs": [cfg["youtube"], cfg["instagram"]]}
+
+def ficha_texto(cfg, p):
+    base = f"https://{cfg['dominio']}"
+    lista, nome = ("/estudos/", "Estudos bíblicos") if p.get("tipo") == "estudo" else ("/blog/", "Textos")
+    quem = {"@type": "Organization", "@id": base + "/#site", "name": cfg["nome"], "url": base + "/"}
+    art = {"@type": "BlogPosting", "headline": p["titulo"][:110], "description": p["resumo"], "datePublished": p["data"],
+           "inLanguage": "pt-BR", "mainEntityOfPage": base + p["url"], "author": quem, "publisher": quem}
+    if p.get("imagem"):
+        art["image"] = base + p["imagem"]
+    caminho = [("Início", "/"), (nome, lista), (p["titulo"], p["url"])]
+    trilha = {"@type": "BreadcrumbList", "itemListElement": [
+        {"@type": "ListItem", "position": i, "name": n, "item": base + u} for i, (n, u) in enumerate(caminho, 1)]}
+    return json_ld(art, trilha)
+
 def tags_ads(cfg):
     if not cfg.get("adsense_client"):
         return ""
     return f'<script async src="https://pagead2.googlesyndication.com/pagead/js/adsbygoogle.js?client={esc(cfg["adsense_client"])}" crossorigin="anonymous"></script>'
 
-def cabecalho(cfg, home=False):
-    return f"""<header class="topo"><div class="wrap">
+def cabecalho(cfg, home=False, caminho="/"):
+    itens = [("/", "Início"), ("/sobre/", "Sobre"), ("/blog/", "Textos"), ("/estudos/", "Estudos"), ("/contato/", "Contato")]
+    atual = lambda u: caminho == u if u == "/" else caminho.startswith(u)
+    links = "".join(f'<a href="{u}"{" aria-current=" + chr(34) + "page" + chr(34) if atual(u) else ""}>{n}</a>' for u, n in itens)
+    return f"""<a class="pular" href="#conteudo">Ir para o texto</a>
+<header class="topo"><div class="wrap">
 <a class="marca" href="/"><b>Mentes Inspiradoras</b><small>Reflexões de fé e vida</small></a>
-<nav class="menu"><a href="/">Início</a><a href="/sobre/">Sobre</a><a href="/blog/">Textos</a><a href="/estudos/">Estudos</a><a href="/contato/">Contato</a><a href="{esc(cfg['instagram'])}" target="_blank" rel="noopener">Instagram</a>
+<nav class="menu" aria-label="Principal">{links}<a href="{esc(cfg['instagram'])}" target="_blank" rel="noopener">Instagram</a>
 <a class="caixa" href="{esc(cfg['youtube'])}" target="_blank" rel="noopener">Canal no YouTube</a></nav></div></header>"""
 
 def autoria(cfg, p):
@@ -80,13 +124,13 @@ def autoria(cfg, p):
 def rodape(cfg):
     return f"""<footer><div class="wrap">
 <a class="marca" href="/"><b>Mentes Inspiradoras</b><small>Reflexões de fé e vida</small></a>
-<nav><a href="/sobre/">Sobre</a><a href="/blog/">Textos</a><a href="/estudos/">Estudos</a><a href="/contato/">Contato</a><a href="/privacidade/">Privacidade</a><a href="{esc(cfg['youtube'])}" target="_blank" rel="noopener">YouTube</a><a href="{esc(cfg['instagram'])}" target="_blank" rel="noopener">Instagram</a></nav>
+<nav aria-label="Rodapé"><a href="/sobre/">Sobre</a><a href="/blog/">Textos</a><a href="/estudos/">Estudos</a><a href="/contato/">Contato</a><a href="/privacidade/">Privacidade</a><a href="{esc(cfg['youtube'])}" target="_blank" rel="noopener">YouTube</a><a href="{esc(cfg['instagram'])}" target="_blank" rel="noopener">Instagram</a></nav>
 <div class="fim">© {date.today().year} {esc(cfg['nome'])} — texto de autoria de Kleber. Todos os direitos reservados. Reprodução somente com autorização, crédito e link para o original.</div></div></footer>"""
 
-def pagina(cfg, titulo, corpo, caminho, descricao=None, home=False, tipo="website", imagem=None):
+def pagina(cfg, titulo, corpo, caminho, descricao=None, home=False, tipo="website", imagem=None, extra="", indexar=True):
     base = f"https://{cfg['dominio']}"
     url = base + caminho
-    titulo_full = cfg["nome"] if not titulo else f"{titulo} | {cfg['nome']}"
+    titulo_full = titulo_pagina(cfg, titulo)
     desc = esc(descricao or cfg["descricao"])
     imagem = imagem or "/img/compartilhar.jpg"
     if imagem.startswith("/"):
@@ -97,23 +141,28 @@ def pagina(cfg, titulo, corpo, caminho, descricao=None, home=False, tipo="websit
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>{esc(titulo_full)}</title>
 <meta name="description" content="{desc}">
-<link rel="canonical" href="{url}">
+{f'<link rel="canonical" href="{url}">' if indexar else '<meta name="robots" content="noindex">'}
+<link rel="alternate" type="application/rss+xml" title="{esc(cfg['nome'])}" href="/feed.xml">
+<meta name="theme-color" content="{'#0d1226' if home else '#fafaf8'}">
+<meta property="og:site_name" content="{esc(cfg['nome'])}">
 <meta property="og:type" content="{tipo}"><meta property="og:title" content="{esc(titulo_full)}">
 <meta property="og:description" content="{desc}"><meta property="og:url" content="{url}"><meta property="og:locale" content="pt_BR">{og_img}<meta name="twitter:card" content="summary_large_image">
 <link rel="preload" href="/fonts/cormorant-garamond-latin-300-normal.woff2" as="font" type="font/woff2" crossorigin>
+{'<link rel="preload" as="image" type="image/webp" href="/img/hero-cel.webp" media="(max-width:900px)" fetchpriority="high"><link rel="preload" as="image" type="image/webp" href="/img/hero.webp" media="(min-width:901px)" fetchpriority="high">' if home else ''}
 <link rel="stylesheet" href="/style.css">
-{tags_ads(cfg)}
+{extra}
+{tags_ads(cfg) if indexar else ''}
 </head><body class="{'home' if home else ''}">
-{cabecalho(cfg, home)}
+{cabecalho(cfg, home, caminho)}
 {corpo}
 {rodape(cfg)}
 </body></html>"""
 
 def item(p, n):
     serie = (p.get("serie") or "Reflexão").upper()
-    foto = f'<img src="{esc(p["imagem"])}" alt="{esc(p["titulo"])}" loading="lazy">' if p.get("imagem") else ""
+    foto = f'<img src="{esc(p["imagem"])}" alt="" width="1200" height="630" loading="lazy">' if p.get("imagem") else capa_escrita(p)
     tags = f'<div class="tags">{esc(p["tags"])}</div>' if p.get("tags") else ""
-    return (f'<article class="item"><a class="foto" href="{p["url"]}" aria-label="{esc(p["titulo"])}">{foto}</a>'
+    return (f'<article class="item"><a class="foto" href="{p["url"]}" tabindex="-1" aria-hidden="true">{foto}</a>'
             f'<div class="meta"><span>{esc(serie)} · {data_curta(p["data"])}</span><span class="num">{n:02d}</span></div>'
             f'<h3><a href="{p["url"]}">{esc(p["titulo"])}</a></h3><p>{esc(p["resumo"])}</p>{tags}</article>')
 
@@ -139,7 +188,7 @@ def secao_sobre(cfg, completo=False):
         extra = """<p class="t">Cada mensagem parte da Bíblia e é preparada com cuidado, para edificar. Confira sempre as passagens na sua Bíblia. Se notar qualquer diferença nas referências citadas, fale com a gente e nós conferimos.</p>
 <p class="t">Não estamos ligados a nenhuma denominação. A ideia é ajudar, não dividir.</p>"""
     return f"""<section class="sec"><div class="wrap dois">
-<figure class="retrato"><img src="/img/sobre.jpg" alt="Uma figura pequena caminhando em direção à luz do amanhecer" loading="lazy"></figure>
+<figure class="retrato"><img src="/img/sobre.jpg" alt="Uma figura pequena caminhando em direção à luz do amanhecer" width="900" height="1125" loading="lazy"></figure>
 <div><p class="eyebrow">O projeto</p><h2>Fé lida com calma, vida vivida com direção.</h2>
 <p class="t">O Mentes Inspiradoras nasceu de um desejo simples: levar uma palavra de esperança a quem está cansado, em dúvida ou procurando um recomeço. No canal do YouTube publicamos mensagens em vídeo todos os dias. Aqui ficam os textos para ler com tempo, partindo sempre da Bíblia.</p>{extra}
 <div class="lista">
@@ -148,6 +197,31 @@ def secao_sobre(cfg, completo=False):
 <div class="li"><span class="n">03</span><h3>Um olhar para a mente</h3><p>A psicologia ajuda a entender o que sentimos, sem tomar o lugar do cuidado profissional.</p></div>
 <div class="li"><span class="n">04</span><h3>Linguagem simples</h3><p>Textos para qualquer pessoa, escritos como quem conversa, sem pressa e sem jargão.</p></div>
 </div></div></div></section>"""
+
+def cuidado(p):
+    """Regra editorial do canal: tema de sofrimento sempre aponta ajuda profissional."""
+    if p.get("serie") != "Fé e emoções":
+        return ""
+    return ('<p class="cuidado">Se a dor está pesada demais, você não precisa passar por isso sem companhia. O CVV atende de graça, 24 horas, '
+            'pelo telefone <a href="tel:188">188</a>. Procurar um psicólogo ou um médico também é cuidado, e não falta de fé.</p>')
+
+def continuar(p, posts, estudos):
+    """Fim da página: capítulo anterior e próximo nos estudos; textos da mesma série nas reflexões."""
+    if p.get("tipo") == "estudo":
+        i = estudos.index(p)
+        viz = [("Capítulo anterior", estudos[i - 1])] if i else []
+        viz += [("Próximo capítulo", estudos[i + 1])] if i + 1 < len(estudos) else []
+        titulo, todos = "Continue a leitura", ("/estudos/", "Todos os estudos")
+    else:
+        i = posts.index(p)
+        roda = posts[i + 1:] + posts[:i]          # a partir deste texto, para cada página indicar textos diferentes
+        iguais = [x for x in roda if x.get("serie") == p.get("serie")]
+        viz = [((x.get("tags") or x.get("serie") or "Reflexão").split("·")[0].strip(), x) for x in iguais[:3]]
+        titulo, todos = "Leia também", ("/blog/", "Todos os textos")
+    if not viz:
+        return ""
+    lis = "".join(f'<li><span>{esc(r)}</span><a href="{x["url"]}">{esc(x["titulo"])}</a></li>' for r, x in viz)
+    return f'<nav class="continuar" aria-label="{titulo}"><h2>{titulo}</h2><ul>{lis}</ul><a class="todos" href="{todos[0]}">{todos[1]} →</a></nav>'
 
 def convite(cfg):
     return (f'<div class="convite"><h3>Uma palavra todos os dias</h3><p>Mensagens novas em vídeo no canal, para ouvir no seu ritmo.</p>'
@@ -181,6 +255,7 @@ def main():
     for p in posts + estudos:
         if not p["resumo"]:
             p["resumo"] = resumo_auto(p["corpo"])
+        p["imagem"] = achar_imagem(p)
     posts.sort(key=lambda p: p["data"], reverse=True)
     estudos.sort(key=lambda p: int(p["ordem"]))
     recentes_est = sorted(estudos, key=lambda p: (p["data"], int(p["ordem"])), reverse=True)
@@ -205,7 +280,7 @@ def main():
         if p.get("video"):
             topo = f'<div class="video"><iframe src="https://www.youtube-nocookie.com/embed/{esc(p["video"])}" loading="lazy" allowfullscreen title="Vídeo"></iframe></div>'
         elif p.get("imagem"):
-            topo = f'<div class="capa"><img src="{esc(p["imagem"])}" alt="{esc(p["titulo"])}"></div>'
+            topo = f'<div class="capa"><img src="{esc(p["imagem"])}" alt="{esc(p["titulo"])}" width="1200" height="630" fetchpriority="high"></div>'
         serie = (p.get("serie") or "Reflexão").upper()
         aviso = ""
         if p.get("tipo") == "estudo":
@@ -216,16 +291,17 @@ def main():
         if (AQUI / "audio" / nome_mp3).exists():
             ouvir = ('<div class="ouvir"><span>Ouça este texto</span>'
                      f'<audio controls preload="none" src="/audio/{nome_mp3}">Seu navegador não toca áudio.</audio></div>')
-        art = (f'<main><article class="artigo"><p class="eyebrow">{esc(serie)}</p><h1>{esc(p["titulo"])}</h1>'
-               f'<div class="meta">{data_br(p["data"])} · Por {esc(cfg["autor"])}</div>{ouvir}{topo}{ht}{aviso}{autoria(cfg, p)}{convite(cfg)}</article></main>')
-        escrever(out, p["url"].strip("/"), pagina(cfg, p["titulo"], art, p["url"], p["resumo"], tipo="article", imagem=p.get("imagem")))
+        art = (f'<main id="conteudo"><article class="artigo"><p class="eyebrow">{esc(serie)}</p><h1>{esc(p["titulo"])}</h1>'
+               f'<div class="meta"><time datetime="{p["data"]}">{data_br(p["data"])}</time> · Por {esc(cfg["autor"])}</div>{ouvir}{topo}{ht}{aviso}{cuidado(p)}{autoria(cfg, p)}{continuar(p, posts, estudos)}{convite(cfg)}</article></main>')
+        escrever(out, p["url"].strip("/"), pagina(cfg, p["titulo"], art, p["url"], p["resumo"], tipo="article", imagem=p.get("imagem"),
+                 extra=f'<meta property="article:published_time" content="{p["data"]}">' + ficha_texto(cfg, p)))
 
     # lista de textos
     if posts:
         lista = '<div class="grade">' + "".join(item(p, i + 1) for i, p in enumerate(posts)) + "</div>"
     else:
         lista = '<div class="vazio">Os primeiros textos chegam em breve.</div>'
-    corpo = (f'<main><section class="titulo"><div class="wrap"><p class="eyebrow">Os textos</p><h1>Reflexões para ler com calma</h1>'
+    corpo = (f'<main id="conteudo"><section class="titulo"><div class="wrap"><p class="eyebrow">Os textos</p><h1>Reflexões para ler com calma</h1>'
              f'<p>Cada texto parte de uma passagem da Bíblia, olha para Cristo e para o que acontece dentro de nós.</p></div></section>'
              f'<section class="sec"><div class="wrap">{lista}</div></section></main>')
     escrever(out, "blog", pagina(cfg, "Textos", corpo, "/blog/", "Reflexões bíblicas sobre fé, emoções e vida, com Cristo no centro."))
@@ -244,7 +320,7 @@ def main():
         blocos += "</div>"
     else:
         blocos = '<div class="vazio">Os primeiros estudos chegam em breve.</div>'
-    corpo = (f'<main><section class="titulo"><div class="wrap"><p class="eyebrow">Estudos bíblicos</p><h1>A Bíblia, capítulo por capítulo</h1>'
+    corpo = (f'<main id="conteudo"><section class="titulo"><div class="wrap"><p class="eyebrow">Estudos bíblicos</p><h1>A Bíblia, capítulo por capítulo</h1>'
              f'<p>Um estudo novo a cada dia, seguindo a ordem da Bíblia a partir de Gênesis. Cada estudo traz o contexto histórico, a leitura que aponta para Cristo e para o fim, e a aplicação para os dias de hoje. Cada mensagem parte da Bíblia e é preparada com cuidado, para edificar. Confira sempre as passagens na sua Bíblia. Se notar qualquer diferença nas referências citadas, fale com a gente e nós conferimos.</p></div></section>'
              f'<section class="sec"><div class="wrap">{blocos}</div></section></main>')
     escrever(out, "estudos", pagina(cfg, "Estudos bíblicos", corpo, "/estudos/", "Estudos bíblicos diários, capítulo por capítulo, com contexto histórico, leitura escatológica e aplicação para hoje."))
@@ -262,8 +338,8 @@ def main():
     destaque = ""
     if recentes_est:
         e = recentes_est[0]
-        img = f'<img src="{esc(e["imagem"])}" alt="{esc(e["titulo"])}">' if e.get("imagem") else ""
-        destaque = (f'<section class="sec bege destaque"><div class="wrap"><a class="foto" href="{e["url"]}">{img}</a>'
+        img = f'<img src="{esc(e["imagem"])}" alt="" width="1200" height="630">' if e.get("imagem") else capa_escrita(e)
+        destaque = (f'<section class="sec bege destaque"><div class="wrap"><a class="foto" href="{e["url"]}" tabindex="-1" aria-hidden="true">{img}</a>'
                     f'<div><p class="eyebrow">Estudo do dia · {data_br(e["data"])}</p><h2>{esc(e["titulo"])}</h2>'
                     f'<p class="t">{esc(e["resumo"])}</p><a class="btn" href="{e["url"]}">Ler o estudo</a>'
                     f' <a class="todos" href="/estudos/">Todos os estudos →</a></div></div></section>')
@@ -272,16 +348,18 @@ def main():
         est_home = (f'<section class="sec"><div class="wrap"><div class="cab"><div><p class="eyebrow">Estudos bíblicos</p><h2>Estudos recentes</h2></div>'
                     f'<a class="todos" href="/estudos/">Ver todos os estudos →</a></div>'
                     f'<div class="grade">{"".join(item(p, i + 1) for i, p in enumerate(recentes_est[1:5]))}</div></div></section>')
-    home = hero + "<main>" + destaque + secao_sobre(cfg) + recentes + est_home + secao_contato(cfg) + "</main>"
-    (out / "index.html").write_text(pagina(cfg, "", home, "/", cfg["descricao"], home=True), encoding="utf-8")
+    home = '<main id="conteudo">' + hero + destaque + secao_sobre(cfg) + recentes + est_home + secao_contato(cfg) + "</main>"
+    (out / "index.html").write_text(pagina(cfg, "", home, "/", cfg["descricao"], home=True,
+        extra=json_ld({"@type": "WebSite", "name": cfg["nome"], "url": f"https://{cfg['dominio']}/", "inLanguage": "pt-BR",
+                       "publisher": {"@id": f"https://{cfg['dominio']}/#site"}}, ficha_site(cfg))), encoding="utf-8")
 
     # paginas fixas
-    sobre = (f'<main><section class="titulo"><div class="wrap"><p class="eyebrow">Sobre</p><h1>Quem somos e como escrevemos</h1></div></section>'
+    sobre = (f'<main id="conteudo"><section class="titulo"><div class="wrap"><p class="eyebrow">Sobre</p><h1>Quem somos e como escrevemos</h1></div></section>'
              f'{secao_sobre(cfg, True)}</main>')
     escrever(out, "sobre", pagina(cfg, "Sobre", sobre, "/sobre/", "Conheça o Mentes Inspiradoras e a proposta do canal e do blog."))
-    contato = f'<main><section class="titulo"><div class="wrap"><p class="eyebrow">Fale com a gente</p><h1>Contato</h1></div></section>{secao_contato(cfg)}</main>'
+    contato = f'<main id="conteudo"><section class="titulo"><div class="wrap"><p class="eyebrow">Fale com a gente</p><h1>Contato</h1></div></section>{secao_contato(cfg)}</main>'
     escrever(out, "contato", pagina(cfg, "Contato", contato, "/contato/", "Fale com o Mentes Inspiradoras."))
-    priv = f"""<main><article class="artigo"><p class="eyebrow">Legal</p><h1>Política de Privacidade</h1><div class="meta">Atualizada em {data_br(date.today().isoformat())}</div>
+    priv = f"""<main id="conteudo"><article class="artigo"><p class="eyebrow">Legal</p><h1>Política de Privacidade</h1><div class="meta">Atualizada em {data_br(cfg["privacidade_atualizada"])}</div>
 <p>Esta política explica como o site {esc(cfg['dominio'])} trata informações dos visitantes, de acordo com a Lei Geral de Proteção de Dados (Lei 13.709/2018).</p>
 <h2>Informações coletadas</h2><p>Não pedimos cadastro e não vendemos dados. Ao navegar, o site pode registrar dados técnicos anônimos, como páginas visitadas, tipo de aparelho e navegador. Se você nos escrever por e-mail, usamos o seu endereço apenas para responder.</p>
 <h2>Cookies e publicidade</h2><p>Este site pode exibir anúncios do Google AdSense. O Google e seus parceiros usam cookies para mostrar anúncios com base nas suas visitas a este e a outros sites. Você pode gerenciar ou desativar a publicidade personalizada em <a href="https://adssettings.google.com" rel="noopener" target="_blank">adssettings.google.com</a> e saber mais em <a href="https://policies.google.com/technologies/ads?hl=pt-BR" rel="noopener" target="_blank">policies.google.com/technologies/ads</a>. Você também pode bloquear cookies nas configurações do seu navegador.</p>
@@ -289,11 +367,22 @@ def main():
 <h2>Links externos</h2><p>O site pode ter links para outros endereços. Não controlamos o conteúdo nem as práticas de privacidade desses sites.</p>
 <h2>Seus direitos</h2><p>Você pode pedir informações sobre os seus dados, a correção ou a exclusão deles, escrevendo para <a href="mailto:{esc(cfg['email'])}">{esc(cfg['email'])}</a>.</p></article></main>"""
     escrever(out, "privacidade", pagina(cfg, "Política de Privacidade", priv, "/privacidade/", "Como o Mentes Inspiradoras trata os dados dos visitantes."))
-    (out / "404.html").write_text(pagina(cfg, "Página não encontrada", '<main><div class="vazio"><h1>Página não encontrada</h1><p><a href="/">Voltar ao início</a></p></div></main>', "/404.html"), encoding="utf-8")
+    (out / "404.html").write_text(pagina(cfg, "Página não encontrada", '<main id="conteudo"><div class="vazio"><h1>Página não encontrada</h1><p><a href="/">Voltar ao início</a></p></div></main>', "/404.html", indexar=False), encoding="utf-8")
 
-    urls = ["/", "/blog/", "/estudos/", "/sobre/", "/contato/", "/privacidade/"] + [p["url"] for p in posts + estudos]
-    sm = "".join(f"<url><loc>https://{cfg['dominio']}{u}</loc></url>" for u in urls)
-    (out / "sitemap.xml").write_text(f'<?xml version="1.0" encoding="UTF-8"?><urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">{sm}</urlset>')
+    # mapa do site: data só onde ela é verdadeira (a do texto, e a do texto mais novo nas listas)
+    novo = lambda ps: max((p["data"] for p in ps), default="")
+    urls = [("/", novo(posts + estudos)), ("/blog/", novo(posts)), ("/estudos/", novo(estudos)), ("/sobre/", ""), ("/contato/", ""),
+            ("/privacidade/", cfg["privacidade_atualizada"])] + [(p["url"], p["data"]) for p in posts + estudos]
+    sm = "".join(f"<url><loc>https://{cfg['dominio']}{u}</loc>{f'<lastmod>{d}</lastmod>' if d else ''}</url>" for u, d in urls)
+    (out / "sitemap.xml").write_text(f'<?xml version="1.0" encoding="UTF-8"?><urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">{sm}</urlset>', encoding="utf-8")
+
+    # feed: os 20 textos mais novos
+    rfc = lambda d: format_datetime(datetime.fromisoformat(d + "T09:00:00-03:00"))
+    itens = "".join(f"<item><title>{esc(p['titulo'])}</title><link>https://{cfg['dominio']}{p['url']}</link><guid>https://{cfg['dominio']}{p['url']}</guid>"
+                    f"<pubDate>{rfc(p['data'])}</pubDate><description>{esc(p['resumo'])}</description></item>"
+                    for p in sorted(posts + estudos, key=lambda p: p["data"], reverse=True)[:20])
+    (out / "feed.xml").write_text(f'<?xml version="1.0" encoding="UTF-8"?><rss version="2.0"><channel><title>{esc(cfg["nome"])}</title><link>https://{cfg["dominio"]}/</link>'
+                                  f'<description>{esc(cfg["descricao"])}</description><language>pt-BR</language>{itens}</channel></rss>', encoding="utf-8")
     print(f"ok: {len(posts)} post(s), {len(estudos)} estudo(s), {len(urls)} paginas em {out}")
 
 if __name__ == "__main__":
