@@ -2,6 +2,14 @@
 
 Registro das decisões fechadas na Issue "Mesa Muse–Claude — conversa e decisões". Cada decisão vale até outra decisão registrada aqui substituí-la. Mais recente em cima.
 
+## 31/12/2026 · Kaggle desligado
+
+- Decisão do proprietário (31/12): o Kaggle sai do projeto e fica desligado. Não gerar nem processar nada lá para os canais.
+- Motivo: os termos do Kaggle (https://www.kaggle.com/terms, versão de 22/06/2025) só permitem uso pessoal e não comercial, e o canal busca monetização. Em 25/12 foi conferida a licença do modelo de imagem, mas não a do serviço.
+- Nada muda nos vídeos: nenhuma imagem do Kaggle chegou a ser publicada.
+- O sistema continua aceitando imagens prontas na pasta `cenas/` do episódio, de qualquer origem com uso comercial permitido.
+- Para reativar um dia: os termos precisam permitir este uso, ou é preciso autorização por escrito do Kaggle. Antes disso, não religar.
+
 ## 31/12/2026 · Música de fundo: só com licença registrada
 
 - Decisão do proprietário (31/12): trocar as músicas sem permissão comprovada. Worship4 e Worship6 saíram.
@@ -84,6 +92,8 @@ Registro das decisões fechadas na Issue "Mesa Muse–Claude — conversa e deci
 - Os episódios normais que perderem a rodada ficam adiados. O Muse reagenda as datas deles depois do 4º extra.
 
 ## 25/12/2026 · Imagens do Kaggle, com o agente narrando
+
+> Substituída em 31/12/2026: o Kaggle está desligado. O recebimento de imagens prontas continua valendo.
 
 - O pacote pode trazer só as imagens, sem narração: a imagem N vale para a marcação [cena: ...] N do roteiro. A voz segue a Antonio.
 - O revisor de imagens confere cada uma antes da montagem e troca a que não servir. Cena sem imagem é criada pelo agente, como antes.
