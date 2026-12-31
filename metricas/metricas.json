@@ -1,19 +1,12 @@
 {
  "versao": 1,
- "gerado_em": "2026-12-30T17:15:55.996501+00:00",
+ "gerado_em": "2026-12-31T17:28:41.674010+00:00",
  "canal": {
-  "inscritos": 23,
-  "visualizacoes_total": 3698,
-  "videos_total": 156
+  "inscritos": 24,
+  "visualizacoes_total": 3745,
+  "videos_total": 161
  },
  "diario": [
-  {
-   "data": "2026-12-02",
-   "views": 1,
-   "minutos": 3,
-   "inscritos_ganhos": 0,
-   "inscritos_perdidos": 0
-  },
   {
    "data": "2026-12-03",
    "views": 5,
@@ -188,9 +181,64 @@
    "minutos": 5,
    "inscritos_ganhos": 0,
    "inscritos_perdidos": 0
+  },
+  {
+   "data": "2026-12-28",
+   "views": 23,
+   "minutos": 29,
+   "inscritos_ganhos": 1,
+   "inscritos_perdidos": 0
   }
  ],
  "envios": [
+  {
+   "id": "j6UueAAq31U",
+   "titulo": "AGI parte 4: a ligação com a Bíblia, Babel, Apocalipse e o CERN",
+   "tipo": "video",
+   "publicado": "2026-12-31T13:37:15+00:00",
+   "views": 0,
+   "minutos": 0,
+   "retencao_media_pct": null,
+   "inscritos_ganhos": 0,
+   "ctr_miniatura_pct": null,
+   "retencao_30s_pct": null
+  },
+  {
+   "id": "IAUCoMHFErU",
+   "titulo": "A busca por salvação na tecnologia e o eco de Babel #Shorts",
+   "tipo": "short",
+   "publicado": "2026-12-31T13:05:15+00:00",
+   "views": 0,
+   "minutos": 0,
+   "retencao_media_pct": null,
+   "inscritos_ganhos": 0,
+   "ctr_miniatura_pct": null,
+   "retencao_30s_pct": null
+  },
+  {
+   "id": "9klWSoxAcFQ",
+   "titulo": "AGI parte 3: Agenda 2030 e os vetores de influência",
+   "tipo": "video",
+   "publicado": "2026-12-31T01:52:29+00:00",
+   "views": 0,
+   "minutos": 0,
+   "retencao_media_pct": null,
+   "inscritos_ganhos": 0,
+   "ctr_miniatura_pct": null,
+   "retencao_30s_pct": null
+  },
+  {
+   "id": "BV68pkK5fVI",
+   "titulo": "A fabricação de um inimigo comum #Shorts",
+   "tipo": "short",
+   "publicado": "2026-12-31T01:12:21+00:00",
+   "views": 0,
+   "minutos": 0,
+   "retencao_media_pct": null,
+   "inscritos_ganhos": 0,
+   "ctr_miniatura_pct": null,
+   "retencao_30s_pct": null
+  },
   {
    "id": "74q3Ok2wIqY",
    "titulo": "AGI parte 2: por que um governo mundial único seria o cenário ideal",
@@ -294,7 +342,7 @@
    "publicado": "2026-12-28T13:25:38+00:00",
    "views": 0,
    "minutos": 0,
-   "retencao_media_pct": null,
+   "retencao_media_pct": 0,
    "inscritos_ganhos": 0,
    "ctr_miniatura_pct": null,
    "retencao_30s_pct": null
@@ -306,7 +354,7 @@
    "publicado": "2026-12-28T13:05:51+00:00",
    "views": 0,
    "minutos": 0,
-   "retencao_media_pct": null,
+   "retencao_media_pct": 0,
    "inscritos_ganhos": 0,
    "ctr_miniatura_pct": null,
    "retencao_30s_pct": null
@@ -316,9 +364,9 @@
    "titulo": "A vergonha que você esconde de Deus",
    "tipo": "video",
    "publicado": "2026-12-28T01:10:30+00:00",
-   "views": 0,
-   "minutos": 0,
-   "retencao_media_pct": null,
+   "views": 4,
+   "minutos": 2,
+   "retencao_media_pct": 46.9,
    "inscritos_ganhos": 0,
    "ctr_miniatura_pct": null,
    "retencao_30s_pct": null
@@ -330,7 +378,7 @@
    "publicado": "2026-12-28T01:04:43+00:00",
    "views": 0,
    "minutos": 0,
-   "retencao_media_pct": null,
+   "retencao_media_pct": 0,
    "inscritos_ganhos": 0,
    "ctr_miniatura_pct": null,
    "retencao_30s_pct": null
@@ -340,9 +388,9 @@
    "titulo": "Pastores de Belém: Deus avisa primeiro quem ninguém nota (Lucas 2)",
    "tipo": "video",
    "publicado": "2026-12-27T13:18:12+00:00",
-   "views": 0,
-   "minutos": 0,
-   "retencao_media_pct": 0,
+   "views": 1,
+   "minutos": 9,
+   "retencao_media_pct": 99.8,
    "inscritos_ganhos": 0,
    "ctr_miniatura_pct": null,
    "retencao_30s_pct": null
@@ -352,7 +400,7 @@
    "titulo": "O peso de se sentir invisível e sem importância #Shorts",
    "tipo": "short",
    "publicado": "2026-12-27T13:03:48+00:00",
-   "views": 0,
+   "views": 1,
    "minutos": 0,
    "retencao_media_pct": 0,
    "inscritos_ganhos": 0,
@@ -364,9 +412,9 @@
    "titulo": "A cadeira vazia neste fim de ano: consolo para quem perdeu alguém (Salmo 34)",
    "tipo": "video",
    "publicado": "2026-12-27T01:19:31+00:00",
-   "views": 1,
-   "minutos": 0,
-   "retencao_media_pct": 2.8,
+   "views": 4,
+   "minutos": 6,
+   "retencao_media_pct": 22.2,
    "inscritos_ganhos": 0,
    "ctr_miniatura_pct": null,
    "retencao_30s_pct": null
@@ -388,9 +436,9 @@
    "titulo": "Depois do Natal, a fé continua na segunda-feira",
    "tipo": "video",
    "publicado": "2026-12-26T13:09:54+00:00",
-   "views": 1,
-   "minutos": 0,
-   "retencao_media_pct": 6.9,
+   "views": 2,
+   "minutos": 2,
+   "retencao_media_pct": 53.3,
    "inscritos_ganhos": 0,
    "ctr_miniatura_pct": null,
    "retencao_30s_pct": null
@@ -412,10 +460,10 @@
    "titulo": "A solidão de quem sorri nas fotos de Natal",
    "tipo": "video",
    "publicado": "2026-12-26T01:05:57+00:00",
-   "views": 1,
-   "minutos": 1,
-   "retencao_media_pct": 98.7,
-   "inscritos_ganhos": 0,
+   "views": 5,
+   "minutos": 4,
+   "retencao_media_pct": 86.7,
+   "inscritos_ganhos": 1,
    "ctr_miniatura_pct": null,
    "retencao_30s_pct": null
   },
@@ -436,9 +484,9 @@
    "titulo": "O presente que você não consegue comprar",
    "tipo": "video",
    "publicado": "2026-12-25T13:06:21+00:00",
-   "views": 4,
-   "minutos": 2,
-   "retencao_media_pct": 63.9,
+   "views": 5,
+   "minutos": 3,
+   "retencao_media_pct": 65.6,
    "inscritos_ganhos": 0,
    "ctr_miniatura_pct": null,
    "retencao_30s_pct": null
@@ -484,9 +532,9 @@
    "titulo": "Deus entrou na sua casa bagunçada",
    "tipo": "video",
    "publicado": "2026-12-24T13:07:50+00:00",
-   "views": 3,
-   "minutos": 1,
-   "retencao_media_pct": 37.4,
+   "views": 6,
+   "minutos": 2,
+   "retencao_media_pct": 35.0,
    "inscritos_ganhos": 0,
    "ctr_miniatura_pct": null,
    "retencao_30s_pct": null
@@ -784,19 +832,19 @@
    "titulo": "O que sua superioridade tenta esconder? #Shorts",
    "tipo": "short",
    "publicado": "2026-12-18T13:05:35+00:00",
-   "views": 37,
+   "views": 38,
    "minutos": 6,
-   "retencao_media_pct": 43.0,
+   "retencao_media_pct": 41.0,
    "inscritos_ganhos": 1,
    "ctr_miniatura_pct": null,
-   "retencao_30s_pct": 31.2
+   "retencao_30s_pct": 29.4
   },
   {
    "id": "SEJv2RzJxi8",
    "titulo": "O perigo de ser um santo na igreja e um tirano em casa",
    "tipo": "video",
    "publicado": "2026-12-18T01:10:13+00:00",
-   "views": 5,
+   "views": 6,
    "minutos": 1,
    "retencao_media_pct": 15.9,
    "inscritos_ganhos": 0,
@@ -1036,7 +1084,7 @@
    "titulo": "Por que o sucesso alheio te incomoda tanto?",
    "tipo": "video",
    "publicado": "2026-12-13T05:08:33+00:00",
-   "views": 8,
+   "views": 9,
    "minutos": 2,
    "retencao_media_pct": 26.6,
    "inscritos_ganhos": 0,
