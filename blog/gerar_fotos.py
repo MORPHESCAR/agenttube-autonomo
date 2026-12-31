@@ -48,6 +48,8 @@ def main():
             print("Nenhuma foto faltando."); return
     ok = 0
     for slug, desc in fotos.items():
+        if cenas._COTA["acabou"]:
+            print("Paro por aqui: as que faltam ficam para quando a cota zerar."); break
         tmp = AQUI / f"_{slug}.png"
         r = cenas.criar(desc, ESTILO_PAISAGEM if slug == "hero" else ESTILO, tmp)
         if not r:

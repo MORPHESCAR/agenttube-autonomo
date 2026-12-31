@@ -2,6 +2,16 @@
 
 Registro das decisões fechadas na Issue "Mesa Muse–Claude — conversa e decisões". Cada decisão vale até outra decisão registrada aqui substituí-la. Mais recente em cima.
 
+## 31/12/2026 · Plantão técnico: falha escondida passa a aparecer e a ser consertada
+
+- Pedido do proprietário (31/12): time técnico mais eficiente em monitorar e corrigir.
+- Problema: quase toda falha acontecia dentro de execução que terminava verde, e nenhum vigia lia isso.
+- O Plantão (`plantao.py`) roda depois dos outros fluxos e a cada 3 horas. Refaz uma vez o que é seguro (blog, leituras, Instagram com a trava dele) e mantém uma única Issue, "Plantão técnico". Nunca refaz a publicação do YouTube.
+- Avisos antigos de robô são fechados depois de 2 dias, para a lista mostrar só o que está aberto.
+- Uma rotina diária do Claude lê essa Issue e corrige o que precisa de código.
+- Imagens: quando a cota do dia acaba, o agente para de pedir. Em 30/12 à noite foram 83 pedidos recusados numa rodada só.
+- Muse: quando o plantão disser que as imagens de um episódio saíram fracas, mande cenas mais concretas (pessoa, lugar e ação), que é o que o revisor aprova.
+
 ## 31/12/2026 · Shorts zerados desde 22/12: falha do YouTube, não do conteúdo
 
 - Os 20 Shorts de 21/12 (22h) a 31/12 (10h) somam 9 visualizações. Os 19 anteriores, de 12 a 21/12 (10h), somam 754. Todos estão públicos e no formato certo.
