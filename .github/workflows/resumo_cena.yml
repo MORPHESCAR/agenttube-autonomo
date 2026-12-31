@@ -1,0 +1,49 @@
+name: Resumo do Cena & Level (só leitura)
+
+# Lê só os números públicos do canal @CenaeLevel e grava em relatorios/cena/, para o Escritório Virtual mostrar.
+# Não publica nada e não encosta na esteira de nenhum dos dois canais.
+on:
+  workflow_dispatch:
+  schedule:
+    - cron: '10 12 * * *'   # 9h10 de Brasília
+    - cron: '40 23 * * *'   # 20h40, depois do vídeo das 19h
+    - cron: '20 2 * * *'    # 23h20, fecha o dia
+
+permissions:
+  contents: write
+
+concurrency:
+  group: resumo-cena
+  cancel-in-progress: false
+
+jobs:
+  resumo:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          ref: ${{ github.event.repository.default_branch }}
+      - uses: actions/setup-python@v6
+        with:
+          python-version: '3.11'
+      - run: pip install edge-tts gTTS pillow google-api-python-client google-auth-oauthlib
+      - name: Ler os números públicos
+        env:
+          TOKEN_JSON: ${{ secrets.TOKEN_NOVO_JSON || secrets.TOKEN_JSON }}
+        run: python resumo_cena.py
+      - name: Apagar credenciais
+        if: always()
+        run: rm -f token.json
+      - name: Guardar no repositório
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add relatorios/cena
+          git diff --cached --quiet || git commit -m "Resumo do Cena & Level [skip ci]"
+          for i in 1 2 3; do
+            git pull --rebase --autostash origin "${{ github.event.repository.default_branch }}" && git push origin "HEAD:${{ github.event.repository.default_branch }}" && exit 0
+            git rebase --abort 2>/dev/null || true
+            sleep 5
+          done
+          echo "::error title=Resumo do Cena::não consegui gravar o resumo no repositório"; exit 1
