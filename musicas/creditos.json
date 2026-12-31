@@ -5,31 +5,27 @@
     "autor": "Meydän",
     "licenca": "CC BY 4.0",
     "prova": "Título, autor e licença estão gravados no próprio arquivo (campos title, artist e copyright).",
-    "credito": "🎵 Música: \"Freezing but warm\", de Meydän, CC BY 4.0 (creativecommons.org/licenses/by/4.0). Volume ajustado e trecho cortado.",
-    "ate": "2027-01-09"
+    "credito": "🎵 Música: \"Freezing but warm\", de Meydän, CC BY 4.0 (creativecommons.org/licenses/by/4.0). Volume ajustado e trecho cortado."
   },
   "aguas-de-paz.mp3": {
     "titulo": "Águas de paz",
     "autor": "Mentes Inspiradoras",
     "licenca": "Composição original do canal, com amostras CC0",
     "prova": "musicas/origem (partitura e programa que gera a faixa)",
-    "credito": "",
-    "de": "2027-01-09"
+    "credito": ""
   },
   "luz-da-manha.mp3": {
     "titulo": "Luz da manhã",
     "autor": "Mentes Inspiradoras",
     "licenca": "Composição original do canal, com amostras CC0",
     "prova": "musicas/origem (partitura e programa que gera a faixa)",
-    "credito": "",
-    "de": "2027-01-09"
+    "credito": ""
   },
   "quietude.mp3": {
     "titulo": "Quietude",
     "autor": "Mentes Inspiradoras",
     "licenca": "Composição original do canal, com amostras CC0",
     "prova": "musicas/origem (partitura e programa que gera a faixa)",
-    "credito": "",
-    "de": "2027-01-09"
+    "credito": ""
   }
 }
