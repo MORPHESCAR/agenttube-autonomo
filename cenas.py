@@ -20,11 +20,12 @@ from pathlib import Path
 from PIL import Image
 
 MODELO = "@cf/black-forest-labs/flux-1-schnell"
-ESTILO = ("natural candid photograph taken with a real camera, ordinary person in a real everyday place, "
-          "seen from behind, from the side or at a medium distance, soft warm daylight, calm and peaceful "
-          "mood, gentle natural colors, natural anatomy and hands, relaxed natural posture, shallow depth of "
-          "field, nothing dark, nothing ominous, no silhouette, no dramatic sky, no storm, no text, no "
-          "letters, no watermark")
+# O revisor reprova figura solitária, de costas ou escura. O pedido precisa dizer o mesmo: até 31/12/2026 ele pedia "de costas".
+ESTILO = ("natural candid photograph taken with a real camera, real everyday place in bright soft daylight, "
+          "people together, or hands, or meaningful objects in sharp focus, side view or medium distance, calm and "
+          "welcoming mood, gentle natural colors, natural anatomy and hands, relaxed natural posture, one clear subject, "
+          "nothing dark, nothing ominous, no lone figure, nobody seen from behind, no silhouette, no dramatic sky, "
+          "no storm, no text, no letters, no watermark")
 ESTILO_REAL = ("realistic documentary photograph, ordinary people in a real everyday place, natural light, "
                "natural anatomy and hands, one clear subject, no surgical masks, no text, no letters, "
                "no watermark")
@@ -62,10 +63,11 @@ def planejar(agente, mensagem, trechos):
         "and the closing). Choose artwork for between one third and one half of the lines, always including "
         "the first and the last. For each artwork line, describe in English, in at most 25 words, a natural, "
         "realistic, warm photograph of ordinary life that expresses its meaning: an everyday person in a "
-        "real place (a kitchen table, a window, a park path, a quiet street, an open field, a lake shore, "
-        "hands holding an open Bible), seen from behind, from the side or at a medium distance, in soft "
-        "daylight and a calm mood. Start with quiet, pensive soft light and end with warm, hopeful light. "
-        "Never dark, stormy, gloomy or ominous, no silhouettes, no dramatic skies, and no close-up faces. "
+        "real place (a family at a kitchen table, friends talking, a sunlit window, a park path, a quiet street, "
+        "an open field, hands holding an open Bible), from the side or at a medium distance, in bright soft "
+        "daylight and a calm mood. Prefer two or more people, hands or meaningful objects. Keep the light clear from "
+        "start to end. Never a lone figure, nobody seen from behind, never dark, stormy, gloomy or ominous, no "
+        "silhouettes, no dramatic skies, and no close-up faces. "
         "Never depict God or Jesus, and no written words. "
         "For each real footage line, use an empty string. Answer only with a JSON array of exactly "
         f"{len(trechos)} strings.\n\n" + json.dumps(trechos, ensure_ascii=False))

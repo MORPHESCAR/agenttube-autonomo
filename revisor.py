@@ -3,7 +3,8 @@
 O Gemini olha um quadro de cada cena (várias numa só consulta) e dá nota de 0 a 10. Abaixo de 6:
   1ª troca: outro vídeo do Pixabay (cena do dia a dia) ou outra imagem de IA (foto natural e calorosa);
   2ª troca: foto realista gerada por IA.
-Fica a opção de maior nota. Se o Gemini falhar, o vídeo segue sem revisão.
+Se nada passar, a cena recebe um fundo que o revisor aprovou em outro trecho do mesmo vídeo, longe dali. Só fica a opção de
+maior nota quando não há fundo aprovado para repetir. Se o Gemini falhar, o vídeo segue sem revisão.
 """
 import base64
 import json
@@ -14,6 +15,8 @@ import cenas
 
 NOTA_MINIMA = 6
 MAXIMO_POR_CONSULTA = 30
+MAXIMO_DE_CENAS = 90        # três consultas por vídeo; antes só as 30 primeiras cenas eram olhadas
+DISTANCIA, USOS = 4, 2      # um fundo aprovado se repete no máximo 2 vezes, e nunca a menos de 4 cenas do outro uso
 
 CRITERIOS = (
     "You review backgrounds for a short Christian sermon video before it is published. For each item you get "
@@ -25,7 +28,8 @@ CRITERIOS = (
     "figures against a dramatic sky, and to people who look artificial or unsettling. "
     "Natural, warm, calm photographs of ordinary people in real places are good. "
     "For every item also give 'busca': 2 to 4 English words to search concrete, realistic stock footage for "
-    "the line, and 'cena': an English description, at most 25 words, of a realistic photo for it. "
+    "the line, and 'cena': an English description, at most 25 words, of a realistic photo for it, in bright "
+    "daylight, with people together, hands or meaningful objects, never a lone figure or someone seen from behind. "
     "Answer only with a JSON array, one object per item, in order: "
     '[{"nota": 0, "motivo": "curto, em português", "busca": "...", "cena": "..."}]'
 )
@@ -67,7 +71,51 @@ def _avaliar(agente, itens, tamanho):
 
 def revisar(agente, itens, tamanho, pasta, usados, cache, prefixo=""):
     """itens: [{'trecho', 'fundo': (tipo, caminho)}]. Troca item['fundo'] quando houver opção melhor."""
-    fila = [i for i in itens if i["fundo"][0] in ("video", "arte")][:MAXIMO_POR_CONSULTA]
+    todos = [i for i in itens if i["fundo"][0] in ("video", "arte")][:MAXIMO_DE_CENAS]
+    for lote in range(0, len(todos), MAXIMO_POR_CONSULTA):
+        _revisar_lote(agente, todos[lote:lote + MAXIMO_POR_CONSULTA], tamanho, pasta, usados, cache,
+                      prefixo + (f"l{lote // MAXIMO_POR_CONSULTA}_" if lote else ""))
+    for item in itens:
+        if "melhor" in item:
+            item["fundo"] = item["melhor"]
+    conferidos = [i["nota"] for i in itens if "nota" in i]
+    if not conferidos:
+        return
+    aprovadas = sum(n >= NOTA_MINIMA for n in conferidos)
+    try:
+        trocadas = _cobrir_reprovadas(itens)
+    except Exception as e:                       # o conserto nunca derruba a publicação
+        print(f"Revisor: não consegui cobrir as reprovadas ({str(e)[:100]})")
+        trocadas = 0
+    for item in itens:
+        if "melhor" in item and item["fundo"][0] == "arte":        # o Short reaproveita a imagem aprovada
+            cenas._PRONTAS[item["trecho"]] = Path(item["fundo"][1])
+    print(f"Revisor: {len(conferidos)} cenas conferidas, {aprovadas + trocadas} aprovadas no resultado final"
+          f" ({trocadas} com fundo aprovado de outra cena).")
+
+
+def _cobrir_reprovadas(itens):
+    """Cena sem fundo aprovado recebe um que passou em outro trecho do mesmo vídeo: o menos usado e o mais distante."""
+    usos = {}
+    for n, item in enumerate(itens):
+        usos.setdefault(str(item["fundo"][1]), []).append(n)
+    aprovados = {str(i["fundo"][1]): (i["fundo"], i["nota"]) for i in itens if i.get("nota", -1) >= NOTA_MINIMA}
+    trocadas = 0
+    for n, item in enumerate(itens):
+        if not 0 <= item.get("nota", -1) < NOTA_MINIMA:
+            continue
+        opcoes = [(len(usos[c]), -nota, -min(abs(n - u) for u in usos[c]), c) for c, (_, nota) in aprovados.items()
+                  if len(usos[c]) < USOS and min(abs(n - u) for u in usos[c]) >= DISTANCIA]
+        if not opcoes:
+            continue
+        c = min(opcoes)[3]
+        usos[c].append(n)
+        item["fundo"] = aprovados[c][0]
+        trocadas += 1
+    return trocadas
+
+
+def _revisar_lote(agente, fila, tamanho, pasta, usados, cache, prefixo):
     for item in fila:
         item["original"] = item["fundo"][0]
     for rodada in (1, 2, 3):
@@ -102,15 +150,6 @@ def revisar(agente, itens, tamanho, pasta, usados, cache, prefixo=""):
             if novo:
                 item["fundo"] = novo
                 fila.append(item)
-    for item in itens:
-        if "melhor" in item:
-            item["fundo"] = item["melhor"]
-            if item["fundo"][0] == "arte":        # o Short reaproveita a imagem aprovada
-                cenas._PRONTAS[item["trecho"]] = Path(item["fundo"][1])
-    conferidos = [i["nota"] for i in itens if "nota" in i]
-    if conferidos:
-        print(f"Revisor: {len(conferidos)} cenas conferidas, {sum(n >= NOTA_MINIMA for n in conferidos)} "
-              "aprovadas no resultado final.")
 
 
 def _trocar(agente, item, rodada, tamanho, destino, usados, cache):
