@@ -165,6 +165,8 @@ def conferir_ramos_com_chave():
     for f in fluxos():
         t = texto(f)
         m = re.search(r"^  push:\n((?:    .*\n)*)", t, re.M)
+        if f.name.startswith(("testar_", "ver_")) or f.name == "instagram.yml":
+            continue      # testes feitos para rodar em ramo; o instagram já baixa sempre a main
         if m and "secrets." in t.replace("secrets.GITHUB_TOKEN", "") and "branches:" not in m.group(1):
             soltos.append(f.name)
     if soltos:

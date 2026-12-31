@@ -8,7 +8,7 @@ ninguém percebe. Este vigia confere de dois jeitos:
 
 O aviso é uma Issue que marca o proprietário. Só dispara de novo, uma vez, quando não existe NENHUMA execução daquele horário e ainda dá
 tempo de o vídeo sair sem atrapalhar o seguinte: até 14h para o das 10h, e antes da meia-noite para o das 22h (depois da virada a rodada
-pegaria o material do dia seguinte). A trava contra duplicação do próprio fluxo continua valendo.
+pegaria o material do dia seguinte). Como o cron atrasa horas, na prática quase sempre ele só avisa. A trava contra duplicação do próprio fluxo continua valendo.
 """
 import json
 import os
@@ -55,11 +55,11 @@ def situacao(runs, slot):
 
 
 def decidir(estado, slot, agora, encadeado):
-    """(avisar, disparar). A falha comum já abre Issue no próprio fluxo do vídeo, por isso não vira aviso repetido aqui."""
+    """(avisar, disparar). Falha também avisa: se quebrar antes do passo de publicar, o fluxo do vídeo não abre Issue nenhuma."""
     hora = slot.astimezone(BRASILIA).hour
     if estado == "sumiu":
         return True, not encadeado and agora - slot <= PRAZO[hora]
-    return estado == "parou", False
+    return estado in ("parou", "falhou"), False
 
 
 def main():
@@ -79,7 +79,7 @@ def main():
         titulo = f"Vigia: o vídeo das {rotulo} " + ("não foi disparado" if estado == "sumiu" else "parou no meio")
         if not any(i["title"] == titulo for i in api("issues?state=all&per_page=50&labels=vigia-publicacao")):
             corpo = (f"@{REPO.split('/')[0]}, " + (f"não existe nenhuma execução do fluxo \"{FLUXO}\" para o horário das {rotulo} (Brasília). O disparo externo pode ter falhado. "
-                                                   if estado == "sumiu" else f"a execução do horário das {rotulo} (Brasília) foi interrompida antes do fim, então o vídeo pode não ter saído. ")
+                                                   if estado == "sumiu" else f"a execução do horário das {rotulo} (Brasília) foi interrompida ou falhou antes do fim, então o vídeo pode não ter saído. ")
                      + ("O vigia vai disparar o fluxo uma vez; a trava contra duplicação continua valendo." if disparar
                         else "O vigia não disparou de novo, para não atrapalhar o próximo horário nem repetir vídeo.")
                      + "\n\n— Vigia de publicação (agente do Claude)")

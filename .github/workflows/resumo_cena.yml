@@ -38,15 +38,6 @@ jobs:
         env:
           TOKEN_JSON: ${{ secrets.TOKEN_NOVO_JSON || secrets.TOKEN_JSON }}
         run: python resumo_cena.py
-      - name: Avisar se o vídeo das 19h não apareceu
-        if: hashFiles('aviso_cena.txt') != ''
-        env:
-          GH_TOKEN: ${{ github.token }}
-        run: |
-          titulo="$(cat aviso_cena.txt)"; rm -f aviso_cena.txt
-          if [ -z "$(gh issue list --state all --limit 50 --json title --jq '.[].title' | grep -Fx "$titulo" || true)" ]; then
-            gh issue create --title "$titulo" --body "@${{ github.repository_owner }}, na conferência automática não havia vídeo público de hoje no canal. Vale abrir o YouTube Studio e o Buffer antes de qualquer reenvio, para não repetir."
-          fi
       - name: Guardar no repositório
         env:
           CHAVE_DO_FLUXO: ${{ github.token }}
@@ -62,3 +53,13 @@ jobs:
             sleep 5
           done
           echo "::error title=Resumo do Cena::não consegui gravar o resumo no repositório"; exit 1
+      - name: Avisar se o vídeo das 19h não apareceu
+        if: always() && hashFiles('aviso_cena.txt') != ''
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          titulo="$(cat aviso_cena.txt)"
+          ja="$(gh issue list --state all --limit 60 --json title --jq '.[].title')"
+          if ! grep -qFx "$titulo" <<< "$ja"; then
+            gh issue create --title "$titulo" --body "@${{ github.repository_owner }}, na conferência automática não havia vídeo público dessa data no canal. Vale abrir o YouTube Studio e o Buffer antes de qualquer reenvio, para não repetir."
+          fi
