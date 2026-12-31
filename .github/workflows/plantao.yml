@@ -1,0 +1,45 @@
+name: Plantão técnico
+
+# Procura falhas, inclusive as escondidas em execuções verdes, refaz o que é seguro e mantém a Issue "Plantão técnico".
+# Não usa nenhuma chave do canal e não publica no YouTube. O horário automático do GitHub atrasa, por isso também roda quando os outros terminam.
+on:
+  schedule:
+    - cron: '25 */3 * * *'
+  workflow_run:
+    workflows: ["Publicar Video Diario", "Instagram", "Estudo biblico do dia", "Fotos do blog", "Exportar métricas (só leitura)", "Medir experimento (antes e depois)"]
+    types: [completed]
+    branches: [main]
+  workflow_dispatch:
+    inputs:
+      ensaio:
+        description: 'Ensaio: só mostra o que encontrou'
+        type: boolean
+        default: false
+
+permissions:
+  contents: read
+  actions: write
+  issues: write
+
+concurrency:
+  group: plantao
+  cancel-in-progress: false
+
+jobs:
+  plantao:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          ref: main
+          persist-credentials: false
+      - uses: actions/setup-python@v6
+        with:
+          python-version: '3.11'
+      - name: Conferir e consertar
+        env:
+          GH_TOKEN: ${{ github.token }}
+          ENSAIO: ${{ inputs.ensaio && '--ensaio' || '' }}
+        run: python plantao.py $ENSAIO

@@ -10,6 +10,9 @@ Sem eles, ou se algo falhar, devolve None e o agente segue com os vídeos do Pix
 import base64
 import json
 import os
+import re
+import time
+import urllib.error
 import urllib.request
 from io import BytesIO
 from pathlib import Path
@@ -25,6 +28,9 @@ ESTILO = ("natural candid photograph taken with a real camera, ordinary person i
 ESTILO_REAL = ("realistic documentary photograph, ordinary people in a real everyday place, natural light, "
                "natural anatomy and hands, one clear subject, no surgical masks, no text, no letters, "
                "no watermark")
+
+_COTA = {"acabou": False, "espera": 0}    # por execução: para de pedir quando a cota do dia acaba
+ESPERA_MAXIMA = 60                        # segundos somados de novas tentativas numa execução inteira
 
 _PRONTAS = {}      # trecho -> imagem (o Short reaproveita as do vídeo completo)
 _DESCRICOES = {}   # trecho -> descrição da cena em inglês
@@ -105,9 +111,23 @@ def gerar(trecho, termo, destino):
     return imagem
 
 
+def _motivo(erro):
+    """O que o Cloudflare respondeu, curto e sem endereço nem identificador de conta."""
+    try:
+        erros = json.loads(erro.read().decode("utf-8", errors="replace")).get("errors") or []
+        t = "; ".join(f"{e.get('code', '')} {e.get('message', '')}".strip() for e in erros)
+    except Exception:
+        t = ""
+    t = re.sub(r"https?://\S+|[0-9a-f]{24,}", "", t)
+    return " ".join(t.split())[:140]
+
+
 def criar(descricao, estilo, destino):
-    """Gera uma imagem no Cloudflare. Devolve o caminho, ou None se falhar."""
-    if not ativo():
+    """Gera uma imagem no Cloudflare. Devolve o caminho, ou None se falhar.
+
+    Cota do dia esgotada: avisa uma vez e não pede mais nesta execução. Excesso de pedidos ou serviço instável: espera um pouco e
+    tenta de novo, com limite de espera somada, para nunca atrasar a publicação."""
+    if not ativo() or _COTA["acabou"]:
         return None
     url = (f"https://api.cloudflare.com/client/v4/accounts/{_secret('CLOUDFLARE_ACCOUNT_ID')}"
            f"/ai/run/{MODELO}")
@@ -115,8 +135,22 @@ def criar(descricao, estilo, destino):
     try:
         req = urllib.request.Request(url, data=corpo, headers={
             "Authorization": f"Bearer {_secret('CLOUDFLARE_API_TOKEN')}", "Content-Type": "application/json"})
-        with urllib.request.urlopen(req, timeout=90) as r:
-            dados = json.loads(r.read().decode("utf-8"))
+        for tentativa in range(3):
+            try:
+                with urllib.request.urlopen(req, timeout=90) as r:
+                    dados = json.loads(r.read().decode("utf-8"))
+                break
+            except urllib.error.HTTPError as e:
+                motivo = _motivo(e)
+                if e.code == 429 and re.search(r"daily|neurons|allocation|quota", motivo, re.I):
+                    _COTA["acabou"] = True
+                    print(f"Cenas: cota diária de imagens esgotada ({motivo}); o restante segue com vídeos reais.")
+                    return None
+                espera = 5 * (tentativa + 1)
+                if e.code not in (429, 500, 502, 503, 504) or tentativa == 2 or _COTA["espera"] + espera > ESPERA_MAXIMA:
+                    raise RuntimeError(f"HTTP {e.code} {motivo}".strip()) from None
+                _COTA["espera"] += espera
+                time.sleep(espera)
         imagem = (dados.get("result") or dados)["image"]
         Image.open(BytesIO(base64.b64decode(imagem))).convert("RGB").save(destino)
     except Exception as e:

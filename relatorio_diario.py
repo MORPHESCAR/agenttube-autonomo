@@ -188,7 +188,8 @@ def main():
     L += ["", "### Agentes de apoio"]
     try:
         runs_a = api("actions/runs?per_page=100")["workflow_runs"]
-        for nome, funcao in (("Vigia de publicação", "confere se o vídeo das 10h e das 22h foi disparado"),
+        for nome, funcao in (("Plantão técnico", "procura falhas, inclusive em execução verde, e refaz o que é seguro"),
+                             ("Vigia de publicação", "confere se o vídeo das 10h e das 22h foi disparado"),
                              ("Auditor do repositório", "confere logo, tela final, trava e calendário"),
                              ("Guardião", "vigia estranhos, cópias e chaves expostas; só avisa quando acha algo"),
                              ("Diretor de Alcance", "lê o alcance e ajusta o rodízio de temas")):
@@ -223,6 +224,9 @@ def main():
             if "pull_request" not in i and ("falhou" in i["title"] or "Trava contra duplicação" in i["title"]
                                               or i["title"].startswith("Guardião")):
                 pend.append(f"- Issue #{i['number']}: {i['title']}")
+            if i["title"] == "Plantão técnico":
+                import plantao
+                pend += [f"- {v['t']}: {v['d'].strip()}" for v in plantao.ler_estado(i["body"]).get("abertos", {}).values() if "Kleber" in v["q"]]
         espera = [p for p in api("pulls?state=open&per_page=30") if any(l["name"] == "revisar-claude" for l in p["labels"])]
         try:
             if json.loads((BASE / "instagram" / "registro.json").read_text(encoding="utf-8")).get("bloqueio", "").startswith("Falta cadastrar"):
