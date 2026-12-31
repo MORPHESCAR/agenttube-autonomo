@@ -592,5 +592,23 @@
   "acao": "playlist_item",
   "alvo": "O momento em que a resistência à IA se torna impos -> Mensagens curtas",
   "resultado": "ok"
+ },
+ {
+  "quando": "2026-12-31T01:49:01.256768+00:00",
+  "acao": "playlist_item",
+  "alvo": "AGI parte 3: Agenda 2030 e os vetores de influênci -> Fé e emoções",
+  "resultado": "ok"
+ },
+ {
+  "quando": "2026-12-31T01:49:01.735513+00:00",
+  "acao": "descricao",
+  "alvo": "AGI parte 3: Agenda 2030 e os vetores de influência",
+  "resultado": "ok"
+ },
+ {
+  "quando": "2026-12-31T01:49:02.228428+00:00",
+  "acao": "playlist_item",
+  "alvo": "A fabricação de um inimigo comum #Shorts -> Mensagens curtas",
+  "resultado": "ok"
  }
 ]
