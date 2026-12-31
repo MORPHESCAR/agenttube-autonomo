@@ -906,11 +906,23 @@ def publicar_buffer(reg, pendentes):
             if item["tentativas"] >= 3:
                 item["estado"] = "falhou"
             aviso(f"{item['chave']}: envio ao Buffer falhou ({item['motivo']})")
-    # confirma o que já saiu: agendado há mais de 1 hora e que não está mais na fila foi enviado pelo Buffer
+    # confirma o que já saiu: agendado há mais de 1 hora e que não está mais na fila foi enviado pelo Buffer,
+    # menos o que o próprio Buffer marcou com erro. Sem essa lista, o post fica "agendado" e é conferido na próxima vez.
     ids_na_fila = {p["id"] for p in fila}
-    for i in reg["itens"]:
-        if i["estado"] == "agendado" and i.get("id") not in ids_na_fila and \
-                agora() - datetime.fromisoformat(i["quando"]) > timedelta(hours=1):
+    vencidos = [i for i in reg["itens"] if i["estado"] == "agendado" and i.get("id") not in ids_na_fila
+                and agora() - datetime.fromisoformat(i["quando"]) > timedelta(hours=1)]
+    if not vencidos:
+        return
+    try:
+        com_erro = {p["id"] for p in buffer_posts(org, canal, "error")}
+    except Exception as e:
+        aviso(f"Não consegui ver se algum post falhou dentro do Buffer ({str(e)[:120]}); confiro de novo na próxima rodada.")
+        return
+    for i in vencidos:
+        if i.get("id") in com_erro:
+            i.update(estado="falhou", motivo="o Buffer aceitou, mas não conseguiu publicar no Instagram; abra o Buffer e toque em tentar de novo")
+            aviso(f"{i['chave']}: {i['motivo']}")
+        else:
             i["estado"] = "enviado"
 
 
