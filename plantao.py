@@ -60,6 +60,8 @@ def quando(s):
 def gh(*args, texto=False):
     """gh api. O gh segue o endereço dos registros sem mandar a chave para fora do GitHub."""
     r = subprocess.run(["gh", "api", *args], capture_output=True, timeout=120)
+    if r.returncode and b"allow-escape-sequences" in r.stderr:       # versões novas do gh pedem isso para mostrar registro com cores
+        r = subprocess.run(["gh", "api", "--allow-escape-sequences", *args], capture_output=True, timeout=120)
     if r.returncode:
         raise RuntimeError(r.stderr.decode(errors="replace")[:160])
     s = r.stdout.decode("utf-8", errors="replace")
