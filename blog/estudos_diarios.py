@@ -157,6 +157,8 @@ def main():
            f"ordem: {ordem}", f"tags: {livro} {cap} · {r.get('tema', '')}".rstrip(" ·"), f"resumo: {resumo}"]
     if img:
         cab.append(f"imagem: {img}")
+    elif r.get("cena"):          # sem cota agora: a descrição fica guardada e o fluxo "Fotos do blog" tenta de madrugada
+        cab.append("cena: " + re.sub(r"\s+", " ", str(r["cena"])).strip()[:400])
     ordem_arq = f"{i:02d}-{cap:03d}"
     (PASTA / f"{ordem_arq}-{nome}.md").write_text("\n".join(cab) + "\n---\n" + corpo + "\n", encoding="utf-8")
     print(f"ok: {titulo} ({palavras} palavras)")

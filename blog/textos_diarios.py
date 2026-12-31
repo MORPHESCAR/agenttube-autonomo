@@ -86,6 +86,8 @@ def main():
     cab = [f"titulo: {titulo}", f"slug: {nome}", f"data: {hoje}", f"serie: {serie}", f"tags: {tags}", f"resumo: {resumo}"]
     if img:
         cab.append(f"imagem: {img}")
+    elif r.get("cena"):          # sem cota agora: a descrição fica guardada e o fluxo "Fotos do blog" tenta de madrugada
+        cab.append("cena: " + re.sub(r"\s+", " ", str(r["cena"])).strip()[:400])
     (PASTA / f"{n:02d}-{nome}.md").write_text("\n".join(cab) + "\n---\n" + corpo + "\n", encoding="utf-8")
     print(f"ok: {titulo} ({len(corpo.split())} palavras)")
 

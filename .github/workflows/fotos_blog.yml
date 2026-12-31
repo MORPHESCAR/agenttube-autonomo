@@ -1,6 +1,8 @@
 name: Fotos do blog
 
 on:
+  schedule:
+    - cron: '20 5 * * *'   # 02h20 de Brasília: a cota diária de imagens zera às 21h; só gera o que falta
   workflow_dispatch:
   push:
     branches: [main]      # as chaves só trabalham com código já conferido
