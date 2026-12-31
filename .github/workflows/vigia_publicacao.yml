@@ -1,9 +1,14 @@
 name: Vigia de publicação
 
-# Confere, 80 minutos depois das 10h e das 22h de Brasília, se o vídeo diário foi disparado. Se não foi, abre uma Issue e dispara uma vez.
+# Confere se os vídeos das 10h e das 22h de Brasília rodaram. Se não rodaram, abre uma Issue marcando o dono e, se der tempo, dispara uma vez.
 on:
   schedule:
     - cron: '20 2,14 * * *'
+  # quando uma rodada termina, confere o horário anterior: chega na hora, porque o disparo externo é pontual. Aqui só avisa.
+  workflow_run:
+    workflows: ["Publicar Video Diario"]
+    types: [completed]
+    branches: [main]
   workflow_dispatch:
 
 permissions:
@@ -24,6 +29,8 @@ jobs:
       GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
     steps:
       - uses: actions/checkout@v5
+        with:
+          ref: ${{ github.event.repository.default_branch }}
       - uses: actions/setup-python@v6
         with:
           python-version: '3.11'

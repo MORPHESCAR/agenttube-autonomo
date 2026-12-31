@@ -152,3 +152,9 @@ Registro das decisões fechadas na Issue "Mesa Muse–Claude — conversa e deci
 - Aprovado pelo Muse: Reel igual ao Short do canal; carrossel e story com pessoas reais e humanizadas; buscas de imagem só de pessoas.
 - Publicação pelo Buffer (plano gratuito); token da Meta fica só como reserva.
 - Fluxo de 24/12: carrossel e story depois do vídeo das 10h; Reel depois do das 22h. Rascunhos antigos de ensaio apagados.
+
+## 31/12/2026 · Conselho de segurança
+
+- Arquivos de regras em `estrategia/notas/` (decisões, estrutura, pacote de episódio e perfil do Muse) não entram mais por mescla automática: ficam com o rótulo `revisar-claude` até a leitura do Claude. As outras entregas do Muse (calendário, roteiros, episódios) seguem automáticas, como antes.
+- Assunto do Cena & Level é tratado só na Mesa do Cena, no repositório dele.
+- Um conselho de seis agentes (Orion Scan, Corvo, Vex, Sombra, Luz Patch e Byte Santos) procura falhas e melhorias nos dois projetos, discute, vota e aplica depois de testar. As atas públicas ficam em `relatorios/conselho/atas.json`. O conselho não decide mensagem, doutrina, roteiro nem voz.

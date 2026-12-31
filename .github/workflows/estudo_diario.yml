@@ -5,6 +5,7 @@ on:
     - cron: '0 9 * * *'   # 06h no horario de Brasilia
   workflow_dispatch:
   push:
+    branches: [main]      # as chaves só trabalham com código já conferido
     paths:
       - 'blog/estudos_diarios.py'
       - 'blog/narrar_blog.py'
@@ -23,6 +24,8 @@ jobs:
     timeout-minutes: 45
     steps:
       - uses: actions/checkout@v5
+        with:
+          ref: main
       - uses: actions/setup-python@v6
         with:
           python-version: '3.11'

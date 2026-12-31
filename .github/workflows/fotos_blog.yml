@@ -3,6 +3,7 @@ name: Fotos do blog
 on:
   workflow_dispatch:
   push:
+    branches: [main]      # as chaves só trabalham com código já conferido
     paths:
       - 'blog/fotos.json'
 
@@ -19,6 +20,8 @@ jobs:
     timeout-minutes: 20
     steps:
       - uses: actions/checkout@v5
+        with:
+          ref: main
       - uses: actions/setup-python@v6
         with:
           python-version: '3.11'
