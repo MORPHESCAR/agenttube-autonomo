@@ -1,0 +1,581 @@
+{
+ "versao": 1,
+ "reunioes": [
+  {
+   "data": "2026-12-31",
+   "resumo": "Primeira reunião: todas as propostas passaram, quase todas com condição, e dois pacotes voltaram para correção na conferência. O que mexe na publicação da igreja entra aos poucos, a partir de 01/01, e imagem e som só depois do teste dos Shorts, em 09/01.",
+   "pauta": [
+    {
+     "titulo": "Tarefas do blog só rodam código já conferido",
+     "autor": "Vex",
+     "projeto": "igreja",
+     "resultado": "aplicada",
+     "votos": {
+      "Orion Scan": {
+       "sim": true,
+       "motivo": "Só código revisado deve rodar nas tarefas do blog. Apoio, com um reforço que passei a quem aplica."
+      },
+      "Corvo": {
+       "sim": true,
+       "motivo": "Fluxo com chave só deve rodar o código já conferido. Mudança pequena e bem provada."
+      },
+      "Vex": {
+       "sim": true,
+       "motivo": "Fecha um desvio que pulava a conferência, com poucas linhas e sem mexer na publicação."
+      },
+      "Sombra": {
+       "sim": true,
+       "motivo": "Fecha uma porta que ninguém vigiava, sem mexer no horário dos vídeos."
+      },
+      "Luz Patch": {
+       "sim": true,
+       "motivo": "Fecha uma folga no processo do blog com mudança pequena, sem mexer nos vídeos."
+      },
+      "Byte Santos": {
+       "sim": true,
+       "motivo": "Conserto pequeno e sem efeito na publicação. Fecha uma folga antes que vire problema."
+      }
+     }
+    },
+    {
+     "titulo": "Regras que os robôs seguem não mudam sem leitura",
+     "autor": "Vex",
+     "projeto": "igreja",
+     "resultado": "aplicada",
+     "votos": {
+      "Orion Scan": {
+       "sim": true,
+       "motivo": "Regra só deve mudar com revisão. O resto das entregas continua andando sozinho."
+      },
+      "Corvo": {
+       "sim": true,
+       "motivo": "Regra que orienta os robôs precisa de revisão. O resto continua entrando sozinho."
+      },
+      "Vex": {
+       "sim": true,
+       "motivo": "Regra que orienta os robôs só deve mudar com revisão. O resto da entrega segue automático."
+      },
+      "Sombra": {
+       "sim": true,
+       "motivo": "Regra só muda com revisão. O custo é esperar um pouco."
+      },
+      "Luz Patch": {
+       "sim": true,
+       "motivo": "Regra de trabalho só deve mudar com revisão. O resto continua andando sozinho."
+      },
+      "Byte Santos": {
+       "sim": true,
+       "motivo": "Regra é coisa séria: precisa de leitura antes de valer. As outras notas seguem no ritmo de sempre."
+      }
+     }
+    },
+    {
+     "titulo": "Link estranho em texto que vai ao ar é recusado",
+     "autor": "Vex",
+     "projeto": "ambos",
+     "resultado": "aplicada",
+     "votos": {
+      "Orion Scan": {
+       "sim": true,
+       "motivo": "Texto que vai ao ar precisa ser conferido. Hoje a conferência está incompleta."
+      },
+      "Corvo": {
+       "sim": true,
+       "motivo": "Texto que vai ao ar em nome dos canais merece conferência. Nos testes, nenhum alarme falso."
+      },
+      "Vex": {
+       "sim": true,
+       "motivo": "Protege quem assiste de link estranho em nome dos canais, sem alarme falso no que já existe."
+      },
+      "Sombra": {
+       "sim": true,
+       "motivo": "O que vai ao ar precisa ser só o que foi combinado. Vale para os dois canais."
+      },
+      "Luz Patch": {
+       "sim": true,
+       "motivo": "Texto que vai ao ar em nome do canal merece conferência. Nos textos atuais não deu alarme falso."
+      },
+      "Byte Santos": {
+       "sim": true,
+       "motivo": "Texto que vai ao ar merece conferência. Só não pode barrar nome legítimo de jogo ou site."
+      }
+     }
+    },
+    {
+     "titulo": "Vigia que confere todos os horários e avisa na hora",
+     "autor": "Sombra",
+     "projeto": "igreja",
+     "resultado": "aplicada",
+     "votos": {
+      "Orion Scan": {
+       "sim": true,
+       "motivo": "Vigia que não vê metade dos horários dá falsa segurança. Conserto necessário."
+      },
+      "Corvo": {
+       "sim": true,
+       "motivo": "O vigia deixou de conferir metade dos horários. É o conserto mais urgente da igreja."
+      },
+      "Vex": {
+       "sim": true,
+       "motivo": "O vigia precisa enxergar todos os horários, e o aviso precisa chegar ao Kleber."
+      },
+      "Sombra": {
+       "sim": true,
+       "motivo": "O vigia perdia metade dos horários e deu um alarme falso. Aviso que não chega não serve."
+      },
+      "Luz Patch": {
+       "sim": true,
+       "motivo": "Aviso rápido e com destinatário certo evita dia sem vídeo. Reenvio atrasado precisa de limite curto."
+      },
+      "Byte Santos": {
+       "sim": true,
+       "motivo": "Vigia que não vigia é enfeite. Assim ele olha todos os horários e o aviso chega em quem precisa."
+      }
+     }
+    },
+    {
+     "titulo": "Aviso se o vídeo das 19h do Cena não sair ou faltar áudio",
+     "autor": "Sombra",
+     "projeto": "ambos",
+     "resultado": "aplicada",
+     "votos": {
+      "Orion Scan": {
+       "sim": true,
+       "motivo": "Falha descoberta no mesmo dia e áudio cobrado com antecedência. Só avisa, não publica."
+      },
+      "Corvo": {
+       "sim": true,
+       "motivo": "Hoje ninguém avisa se o vídeo não sair. O aviso é só leitura e evita surpresa."
+      },
+      "Vex": {
+       "sim": true,
+       "motivo": "Hoje uma falha no vídeo das 19h pode passar sem ninguém saber. É só leitura e aviso."
+      },
+      "Sombra": {
+       "sim": true,
+       "motivo": "Hoje ninguém percebe se o vídeo do Cena não sair. O aviso com 3 dias dá tempo de gravar."
+      },
+      "Luz Patch": {
+       "sim": true,
+       "motivo": "Hoje a falta de um vídeo depende de alguém lembrar de olhar. É só leitura e aviso."
+      },
+      "Byte Santos": {
+       "sim": true,
+       "motivo": "Hoje o Cena depende de alguém lembrar de olhar. Avisar cedo sobre áudio faltando evita dia vazio."
+      }
+     }
+    },
+    {
+     "titulo": "Na dúvida, não repetir: sem conferir, o vídeo espera",
+     "autor": "Sombra",
+     "projeto": "igreja",
+     "resultado": "agendada",
+     "votos": {
+      "Orion Scan": {
+       "sim": true,
+       "motivo": "Repetir vídeo é pior do que atrasar. Sem conseguir conferir, o certo é tentar de novo e parar com aviso."
+      },
+      "Corvo": {
+       "sim": true,
+       "motivo": "Sem conseguir conferir, o certo é parar e avisar. Isso aperta a trava contra repetição."
+      },
+      "Vex": {
+       "sim": true,
+       "motivo": "Sem conseguir conferir, o certo é não publicar. Aperta a proteção contra repetição."
+      },
+      "Sombra": {
+       "sim": true,
+       "motivo": "Na dúvida, é melhor atrasar um vídeo do que repetir. Deixa a proteção mais firme."
+      },
+      "Luz Patch": {
+       "sim": true,
+       "motivo": "Na dúvida, melhor atrasar um vídeo do que repetir. A trava fica mais firme, não mais frouxa."
+      },
+      "Byte Santos": {
+       "sim": true,
+       "motivo": "Na dúvida, melhor atrasar um vídeo do que repetir. E o aviso conta o que houve."
+      }
+     }
+    },
+    {
+     "titulo": "Short que falha ou zera passa a gerar alerta",
+     "autor": "Sombra",
+     "projeto": "igreja",
+     "resultado": "agendada",
+     "votos": {
+      "Orion Scan": {
+       "sim": true,
+       "motivo": "Queda de alcance e Short que falha precisam aparecer no relatório, não dez dias depois."
+      },
+      "Corvo": {
+       "sim": true,
+       "motivo": "Falha escondida em execução verde atrapalha as decisões. Só cria aviso e relatório."
+      },
+      "Vex": {
+       "sim": true,
+       "motivo": "Falha e queda de público precisam aparecer. Não muda nada no vídeo."
+      },
+      "Sombra": {
+       "sim": true,
+       "motivo": "Dez dias de Shorts quase sem público passaram sem alerta. Número parado tem que gritar."
+      },
+      "Luz Patch": {
+       "sim": true,
+       "motivo": "Falha escondida atrás de resultado verde é o pior tipo. Só acrescenta aviso."
+      },
+      "Byte Santos": {
+       "sim": true,
+       "motivo": "Falha calada é a pior falha. Aviso e alerta não mexem em nada do vídeo."
+      }
+     }
+    },
+    {
+     "titulo": "Bibliotecas com versão conferida e travada",
+     "autor": "Luz Patch",
+     "projeto": "igreja",
+     "resultado": "agendada",
+     "votos": {
+      "Orion Scan": {
+       "sim": true,
+       "motivo": "Versão fixa evita que uma atualização ruim chegue sozinha à publicação."
+      },
+      "Corvo": {
+       "sim": true,
+       "motivo": "Biblioteca com versão conferida evita surpresa na publicação. O outro projeto já faz assim."
+      },
+      "Vex": {
+       "sim": true,
+       "motivo": "Evita que uma versão nova e não testada entre sozinha na publicação."
+      },
+      "Sombra": {
+       "sim": true,
+       "motivo": "Versão testada hoje é a mesma de amanhã. Evita quebra sem aviso."
+      },
+      "Luz Patch": {
+       "sim": true,
+       "motivo": "Todos usam as mesmas versões testadas, e novidade só entra depois de um prazo de espera."
+      },
+      "Byte Santos": {
+       "sim": true,
+       "motivo": "O que funciona hoje deve ser o que roda amanhã. Atualização entra testada, não de surpresa."
+      }
+     }
+    },
+    {
+     "titulo": "Peças das automações presas à versão exata",
+     "autor": "Luz Patch",
+     "projeto": "ambos",
+     "resultado": "aplicada",
+     "votos": {
+      "Orion Scan": {
+       "sim": true,
+       "motivo": "Conferi os códigos propostos na fonte oficial e os seis batem. Traz segurança e evita quebra futura."
+      },
+      "Corvo": {
+       "sim": true,
+       "motivo": "Fixar as peças usadas nos fluxos reduz risco. Deve entrar por partes e com ensaio."
+      },
+      "Vex": {
+       "sim": true,
+       "motivo": "Conferi os códigos propostos na fonte oficial e todos batem."
+      },
+      "Sombra": {
+       "sim": true,
+       "motivo": "Peça travada não muda sozinha. Mas a troca é grande e pede calma."
+      },
+      "Luz Patch": {
+       "sim": true,
+       "motivo": "Deixa as automações previsíveis e atuais. É manutenção, não emergência."
+      },
+      "Byte Santos": {
+       "sim": true,
+       "motivo": "Mesma ideia das bibliotecas: usar a peça conferida, não a que mudar no meio do caminho."
+      }
+     }
+    },
+    {
+     "titulo": "Aviso se o modelo que escreve o texto for trocado",
+     "autor": "Luz Patch",
+     "projeto": "igreja",
+     "resultado": "agendada",
+     "votos": {
+      "Orion Scan": {
+       "sim": true,
+       "motivo": "Se o modelo que escreve de reserva mudar, o dono precisa saber. Só avisa, não troca nada."
+      },
+      "Corvo": {
+       "sim": true,
+       "motivo": "Saber que o modelo mudou é importante, porque muda o texto. O aviso não bloqueia nada."
+      },
+      "Vex": {
+       "sim": true,
+       "motivo": "Troca de modelo não pode acontecer calada. Só avisa, não bloqueia."
+      },
+      "Sombra": {
+       "sim": true,
+       "motivo": "O texto podia mudar de autor sem ninguém saber. Agora avisa."
+      },
+      "Luz Patch": {
+       "sim": true,
+       "motivo": "O Kleber precisa saber se o modelo que escreve as mensagens mudar. Só avisa, não troca nada."
+      },
+      "Byte Santos": {
+       "sim": true,
+       "motivo": "O texto da mensagem não pode mudar de autor sem ninguém saber. Só avisa, não bloqueia."
+      }
+     }
+    },
+    {
+     "titulo": "Ler números sem dividir a máquina com programa de fora",
+     "autor": "Corvo",
+     "projeto": "igreja",
+     "resultado": "aplicada",
+     "votos": {
+      "Orion Scan": {
+       "sim": true,
+       "motivo": "Tarefa que só lê números não precisa de tanta coisa instalada. Mudança pequena e sem risco para o canal."
+      },
+      "Corvo": {
+       "sim": true,
+       "motivo": "Leitura simples não precisa de biblioteca de fora. Reduz risco e não publica nada. Proposta minha."
+      },
+      "Vex": {
+       "sim": true,
+       "motivo": "Quem só lê número público não precisa dividir espaço com programa de fora."
+      },
+      "Sombra": {
+       "sim": true,
+       "motivo": "Para ler número público não precisa de tanta coisa. Mais simples e mais seguro."
+      },
+      "Luz Patch": {
+       "sim": true,
+       "motivo": "Leitura simples não precisa de biblioteca de fora. Fica mais rápido e com menos peças."
+      },
+      "Byte Santos": {
+       "sim": true,
+       "motivo": "Ler um número público não precisa de tanta coisa instalada. Fica mais leve e mais seguro."
+      }
+     }
+    },
+    {
+     "titulo": "Crédito da música nas descrições novas",
+     "autor": "Corvo",
+     "projeto": "igreja",
+     "resultado": "agendada",
+     "votos": {
+      "Orion Scan": {
+       "sim": true,
+       "motivo": "A licença da música pede crédito ao autor. É justo, simples e não muda o vídeo."
+      },
+      "Corvo": {
+       "sim": true,
+       "motivo": "Dar crédito a quem fez a música é obrigação da licença. É só uma linha de texto. Proposta minha."
+      },
+      "Vex": {
+       "sim": true,
+       "motivo": "Dar crédito é obrigação da licença e custa uma linha."
+      },
+      "Sombra": {
+       "sim": true,
+       "motivo": "Dar crédito a quem fez a música é o certo, e protege o canal."
+      },
+      "Luz Patch": {
+       "sim": true,
+       "motivo": "Dar crédito ao autor da música é obrigação da licença e custa uma linha."
+      },
+      "Byte Santos": {
+       "sim": true,
+       "motivo": "Dar crédito a quem fez a música é justo e custa uma linha."
+      }
+     }
+    },
+    {
+     "titulo": "Capa do Reel escolhida, e não um quadro vazio",
+     "autor": "Orion Scan",
+     "projeto": "ambos",
+     "resultado": "agendada",
+     "votos": {
+      "Orion Scan": {
+       "sim": true,
+       "motivo": "Proposta minha. A capa passa a mostrar o assunto do vídeo, e não o primeiro quadro, que é vazio ou escuro."
+      },
+      "Corvo": {
+       "sim": true,
+       "motivo": "Capa clara ajuda quem visita o perfil. Precisa de rascunho aprovado antes de valer."
+      },
+      "Vex": {
+       "sim": true,
+       "motivo": "Ganho visível no perfil, com pouca mudança. Ensaio em rascunho vem antes."
+      },
+      "Sombra": {
+       "sim": true,
+       "motivo": "A capa é a vitrine. Hoje pode estar aparecendo uma tela vazia."
+      },
+      "Luz Patch": {
+       "sim": true,
+       "motivo": "Capa escolhida ajuda quem visita o perfil. Precisa de ensaio antes de valer."
+      },
+      "Byte Santos": {
+       "sim": true,
+       "motivo": "Capa é a vitrine do vídeo, e hoje ninguém escolhe. Ganho bom para uma mudança pequena."
+      }
+     }
+    },
+    {
+     "titulo": "Vídeo abre já com o assunto na tela",
+     "autor": "Orion Scan",
+     "projeto": "ambos",
+     "resultado": "aplicada",
+     "votos": {
+      "Orion Scan": {
+       "sim": true,
+       "motivo": "Proposta minha. O assunto aparece no primeiro instante, quando a pessoa decide se fica ou passa."
+      },
+      "Corvo": {
+       "sim": true,
+       "motivo": "O começo do vídeo é onde a pessoa decide ficar. Vale testar, com data certa na igreja."
+      },
+      "Vex": {
+       "sim": true,
+       "motivo": "O gancho aparece logo no começo. No outro canal, só depois do teste em andamento."
+      },
+      "Sombra": {
+       "sim": true,
+       "motivo": "Vídeo que abre vazio perde gente no primeiro segundo."
+      },
+      "Luz Patch": {
+       "sim": true,
+       "motivo": "Mostrar o assunto já no primeiro instante ajuda quem está passando pelo feed."
+      },
+      "Byte Santos": {
+       "sim": true,
+       "motivo": "O começo decide se a pessoa fica. Abrir com a tela pronta ajuda; quero ver o resultado antes."
+      }
+     }
+    },
+    {
+     "titulo": "Som mais alto e cor fiel nos vídeos da igreja",
+     "autor": "Byte Santos",
+     "projeto": "igreja",
+     "resultado": "agendada",
+     "votos": {
+      "Orion Scan": {
+       "sim": true,
+       "motivo": "Medi e confirmei o som baixo. Fica no volume do outro canal, sem mexer na voz nem na mensagem."
+      },
+      "Corvo": {
+       "sim": true,
+       "motivo": "Voz no volume certo e cor fiel melhoram o vídeo sem mudar a mensagem. Só em janeiro."
+      },
+      "Vex": {
+       "sim": true,
+       "motivo": "Voz mais clara no celular, sem mexer na mensagem. Entra depois do teste."
+      },
+      "Sombra": {
+       "sim": true,
+       "motivo": "O som sai mais baixo que o dos vizinhos. Esperar o teste acabar é o certo."
+      },
+      "Luz Patch": {
+       "sim": true,
+       "motivo": "Voz no mesmo volume dos outros vídeos. Entra só depois do teste em andamento."
+      },
+      "Byte Santos": {
+       "sim": true,
+       "motivo": "Medi e testei: o som sobe para o nível dos outros vídeos sem mexer na imagem. Só depois do teste."
+      }
+     }
+    },
+    {
+     "titulo": "Uma rede fora do ar não derruba a outra",
+     "autor": "Byte Santos",
+     "projeto": "cena",
+     "resultado": "aplicada",
+     "votos": {
+      "Orion Scan": {
+       "sim": true,
+       "motivo": "Gasta menos consultas e uma falha de um serviço deixa de parar o outro. A trava continua igual."
+      },
+      "Corvo": {
+       "sim": true,
+       "motivo": "Menos consultas e um serviço fora do ar não derruba o outro. A trava continua igual."
+      },
+      "Vex": {
+       "sim": true,
+       "motivo": "Evita parar tudo quando o serviço de agendamento falhar. A trava contra repetição continua igual."
+      },
+      "Sombra": {
+       "sim": true,
+       "motivo": "Um serviço fora do ar não pode derrubar o outro canal."
+      },
+      "Luz Patch": {
+       "sim": true,
+       "motivo": "Uma rede fora do ar não pode parar a outra, e o projeto gasta menos consultas."
+      },
+      "Byte Santos": {
+       "sim": true,
+       "motivo": "É minha e é a mais urgente: evita que uma rede parada leve a outra junto."
+      }
+     }
+    },
+    {
+     "titulo": "Narração com frase faltando não vira vídeo",
+     "autor": "Byte Santos",
+     "projeto": "cena",
+     "resultado": "aplicada",
+     "votos": {
+      "Orion Scan": {
+       "sim": true,
+       "motivo": "Narração incompleta não pode ir ao ar, e leitura certa não pode ser barrada por causa de número."
+      },
+      "Corvo": {
+       "sim": true,
+       "motivo": "Áudio incompleto não pode ir ao ar, e número lido certo não pode derrubar o dia."
+      },
+      "Vex": {
+       "sim": true,
+       "motivo": "Impede que um vídeo vá ao ar com frase faltando."
+      },
+      "Sombra": {
+       "sim": true,
+       "motivo": "Pega narração incompleta antes de ir ao ar e para de reprovar áudio certo."
+      },
+      "Luz Patch": {
+       "sim": true,
+       "motivo": "Evita vídeo com fala cortada e para de recusar narração certa por causa de número."
+      },
+      "Byte Santos": {
+       "sim": true,
+       "motivo": "É minha: narração com frase faltando para antes de ir ao ar, e preço quebrado deixa de atrapalhar."
+      }
+     }
+    }
+   ],
+   "opinioes": [
+    {
+     "quem": "Orion Scan",
+     "txt": "Eu vejo dois projetos bem cuidados na produção, mas que ainda avisam pouco quando algo falha. Primeiro eu arrumaria os avisos; depois, a abertura dos vídeos, que é o que o público vê."
+    },
+    {
+     "quem": "Corvo",
+     "txt": "Eu vejo dois projetos bem cuidados. O que mais me preocupa é falha silenciosa. Prefiro corrigir avisos e segurança agora e mexer em imagem e som com calma."
+    },
+    {
+     "quem": "Vex",
+     "txt": "Eu acho os dois projetos bem cuidados. O que mais me preocupa não é invasão, é falha silenciosa: prefiro um robô que para e avisa a um que segue sem conferir."
+    },
+    {
+     "quem": "Sombra",
+     "txt": "Os dois projetos produzem bem, mas confiavam demais no sinal verde. Meu foco é este: se um vídeo não sair ou um número parar, alguém tem que saber no mesmo dia."
+    },
+    {
+     "quem": "Luz Patch",
+     "txt": "Eu vejo dois projetos cuidadosos. O Cena já nasceu mais travado; na igreja falta pôr o mesmo cuidado nas peças de fora. Prefiro mudança pequena, testada e uma de cada vez."
+    },
+    {
+     "quem": "Byte Santos",
+     "txt": "Os dois projetos estão bem montados. O que falta é menos novidade e mais aviso na hora certa. Prefiro dez consertos pequenos e testados a uma reforma bonita que ninguém confere."
+    }
+   ]
+  }
+ ]
+}
