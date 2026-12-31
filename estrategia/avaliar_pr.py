@@ -28,6 +28,8 @@ PERMITIDOS = [
     re.compile(r"^estrategia/notas/[A-Za-z0-9_\-]+\.md$"),
     re.compile(r"^estrategia/instagram/[A-Za-z0-9_\-]+\.md$"),
 ]
+# Regras que o Claude segue: nunca entram por mescla automática, sempre passam por leitura.
+REGRAS = re.compile(r"estrategia/notas/(?:(?:decisoes|estrutura)[A-Za-z0-9_\-]*|pacote-de-episodio|perfil-muse)\.md", re.I)
 MAX_LINHAS = 800
 RAMOS = ("muse/", "episodio/")
 EPISODIO = re.compile(r"^episodios/([a-z0-9\-]+)/(?:cenas/)?[A-Za-z0-9_\-]+\."
@@ -113,9 +115,11 @@ def avaliar(pr, sha, ramo, repo_origem, rascunho):
             linhas += f.get("additions", 0) + f.get("deletions", 0)
         if f["status"] not in ("added", "modified"):
             motivos.append(f"`{nome}`: {f['status']} (só criar ou alterar é permitido)")
-        if EPISODIO.match(nome):
-            episodios.add(EPISODIO.match(nome).group(1))
-        elif not any(p.match(nome) for p in PERMITIDOS):
+        if EPISODIO.fullmatch(nome):
+            episodios.add(EPISODIO.fullmatch(nome).group(1))
+        elif REGRAS.fullmatch(nome):
+            motivos.append(f"`{nome}` é arquivo de regras: precisa da leitura do Claude antes de valer")
+        elif not any(p.fullmatch(nome) for p in PERMITIDOS):
             motivos.append(f"`{nome}` não está na lista de arquivos de dados permitidos (calendário, roteiros, notas e episodios/)")
     limite = MAX_LINHAS_EPISODIO if episodios else MAX_LINHAS
     if linhas > limite:

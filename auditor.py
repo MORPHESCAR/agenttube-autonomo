@@ -159,6 +159,20 @@ def conferir_modelo_de_ia():
               "e o custo podem mudar sem aprovação. Fixe um modelo estável. Fluxos sem a variável: " + ", ".join(sem))
 
 
+def conferir_ramos_com_chave():
+    """Fluxo que recebe segredo e roda em push precisa estar preso à main."""
+    soltos = []
+    for f in fluxos():
+        t = texto(f)
+        m = re.search(r"^  push:\n((?:    .*\n)*)", t, re.M)
+        if f.name.startswith(("testar_", "ver_")) or f.name == "instagram.yml":
+            continue      # testes feitos para rodar em ramo; o instagram já baixa sempre a main
+        if m and "secrets." in t.replace("secrets.GITHUB_TOKEN", "") and "branches:" not in m.group(1):
+            soltos.append(f.name)
+    if soltos:
+        achar("médio", "Fluxo com chave que roda em qualquer ramo", "Prenda o gatilho push à main (branches: [main]): " + ", ".join(sorted(soltos)))
+
+
 def conferir_trava_de_duplicacao():
     t = texto(BASE / "agente_autonomo.py")
     if "def envios_recentes" not in t or "envios_recentes(youtube)" not in t:
@@ -273,7 +287,7 @@ def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--saida")
     a = ap.parse_args()
-    for verificacao in (conferir_segredos, conferir_trava_de_duplicacao, conferir_regras_inegociaveis, conferir_calendario, conferir_validacao_do_diretor, conferir_modelo_de_ia,
+    for verificacao in (conferir_segredos, conferir_ramos_com_chave, conferir_trava_de_duplicacao, conferir_regras_inegociaveis, conferir_calendario, conferir_validacao_do_diretor, conferir_modelo_de_ia,
                         conferir_permissoes, conferir_versoes, conferir_saude_das_execucoes, conferir_higiene):
         try:
             verificacao()

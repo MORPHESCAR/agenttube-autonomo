@@ -8,6 +8,8 @@ import re
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
 
+import youtube_leitura
+
 CANAL = "UCFPKlqmYy9Al7j0Sbe53x8Q"
 PASTA = Path(__file__).parent / "relatorios" / "cena"
 BRASILIA = timezone(timedelta(hours=-3))
@@ -21,16 +23,14 @@ def local(iso):
     return datetime.fromisoformat(iso.replace("Z", "+00:00")).astimezone(BRASILIA)
 
 
-def ler(youtube):
-    c = youtube.channels().list(part="snippet,statistics", id=CANAL).execute()["items"][0]
+def ler(yt):
+    c = yt("channels", part="snippet,statistics", id=CANAL)["items"][0]
     try:
-        itens = youtube.playlistItems().list(part="contentDetails", playlistId="UU" + CANAL[2:], maxResults=50).execute().get("items", [])
-    except Exception as e:  # canal ainda sem vídeo público: a lista não existe
-        if "404" not in str(e) and "playlistNotFound" not in str(e):
-            raise
+        itens = yt("playlistItems", part="contentDetails", playlistId="UU" + CANAL[2:], maxResults=50).get("items", [])
+    except youtube_leitura.NaoAchou:  # canal ainda sem vídeo público: a lista não existe
         itens = []
     ids = [i["contentDetails"]["videoId"] for i in itens]
-    vs = youtube.videos().list(part="snippet,statistics,status", id=",".join(ids)).execute().get("items", []) if ids else []
+    vs = yt("videos", part="snippet,statistics,status", id=",".join(ids)).get("items", []) if ids else []
     vs = [v for v in vs if v["status"]["privacyStatus"] == "public"]
     videos = [{"id": v["id"], "titulo": v["snippet"]["title"], "tipo": "game" if v["snippet"].get("categoryId") == "20" else "filme",
                "data": local(v["snippet"]["publishedAt"]).date().isoformat(), "publicado": v["snippet"]["publishedAt"],
@@ -65,9 +65,19 @@ def gravar(d, agora, pasta=PASTA):
     arq.write_text(json.dumps(ind, ensure_ascii=False, indent=1) + "\n", encoding="utf-8")
 
 
-if __name__ == "__main__":
-    import agente_autonomo as agente
+def faltou(d, agora):
+    """Frase do aviso quando o vídeo das 19h não aparece. Só fato público: a Issue e o registro são abertos."""
+    dia = (agora - timedelta(hours=6)).date()
+    if not (agora.hour * 60 + agora.minute >= 19 * 60 + 40 or agora.hour < 6) or dia.isoformat() < "2026-12-31":
+        return ""
+    return "" if any(v["data"] == dia.isoformat() for v in d["videos"]) else f"O vídeo de {dia:%d/%m} do Cena & Level não apareceu no YouTube"
 
-    dados = ler(agente.conectar_youtube())
-    gravar(dados, datetime.now(BRASILIA))
+
+if __name__ == "__main__":
+    dados, agora = ler(youtube_leitura.conectar()), datetime.now(BRASILIA)
+    gravar(dados, agora)
+    aviso = faltou(dados, agora)
+    if aviso:
+        (Path(__file__).parent / "aviso_cena.txt").write_text(aviso, encoding="utf-8")
+        print("::warning title=Cena & Level::" + aviso)
     print(f"{dados['canal']}: {dados['inscritos']} inscritos, {dados['views']} visualizações, {len(dados['videos'])} vídeos públicos")
