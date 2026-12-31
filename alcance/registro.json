@@ -610,5 +610,23 @@
   "acao": "playlist_item",
   "alvo": "A fabricação de um inimigo comum #Shorts -> Mensagens curtas",
   "resultado": "ok"
+ },
+ {
+  "quando": "2026-12-31T13:33:53.265160+00:00",
+  "acao": "playlist_item",
+  "alvo": "AGI parte 4: a ligação com a Bíblia, Babel, Apocal -> Salvação e seguir a Cristo",
+  "resultado": "ok"
+ },
+ {
+  "quando": "2026-12-31T13:33:54.087261+00:00",
+  "acao": "descricao",
+  "alvo": "AGI parte 4: a ligação com a Bíblia, Babel, Apocalipse e o C",
+  "resultado": "ok"
+ },
+ {
+  "quando": "2026-12-31T13:33:54.772286+00:00",
+  "acao": "playlist_item",
+  "alvo": "A busca por salvação na tecnologia e o eco de Babe -> Mensagens curtas",
+  "resultado": "ok"
  }
 ]
