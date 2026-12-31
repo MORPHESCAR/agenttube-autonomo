@@ -13,6 +13,7 @@ Uso no agente_autonomo.py (as chamadas atuais continuam funcionando):
 Se algo falhar, devolve False e o video segue sem musica (nunca derruba a publicacao).
 """
 import json
+import os
 import random
 import subprocess
 import unicodedata
@@ -72,7 +73,7 @@ def _registro():
 
 def _liberadas(hoje=None):
     """Faixas com licenca registrada e dentro do periodo de uso (datas de Brasilia)."""
-    hoje = hoje or datetime.now(timezone(timedelta(hours=-3))).date().isoformat()
+    hoje = hoje or os.getenv("DATA_EDITORIAL") or datetime.now(timezone(timedelta(hours=-3))).date().isoformat()
     reg = _registro()
     return [f for f in _faixas(PLAYLIST) if f.name in reg
             and str(reg[f.name].get("de") or "") <= hoje and hoje < str(reg[f.name].get("ate") or "9999")]
@@ -87,7 +88,7 @@ def credito_do_video(video):
     Fica gravada ao lado do video por misturar_musica, entao so existe se a musica entrou mesmo."""
     try:
         return _marca_credito(video).read_text(encoding="utf-8").strip()
-    except OSError:
+    except (OSError, ValueError):
         return ""
 
 
@@ -151,8 +152,13 @@ def misturar_musica(video_entrada, musica, video_saida, volume=VOLUME):
         saida = Path(video_saida)
         if not (saida.exists() and saida.stat().st_size > 0):
             return False
-        _marca_credito(video_saida).write_text(
-            str(_registro().get(Path(musica).name, {}).get("credito") or ""), encoding="utf-8")
+        try:
+            _marca_credito(video_saida).write_text(
+                str(_registro().get(Path(musica).name, {}).get("credito") or ""), encoding="utf-8")
+        except OSError as e:           # sem o credito guardado, o video com musica nao pode ser usado por ninguem
+            print("Falha ao guardar o credito da musica:", e)
+            saida.unlink(missing_ok=True)
+            return False
         return True
     except Exception as e:
         print("Falha ao misturar musica:", e)

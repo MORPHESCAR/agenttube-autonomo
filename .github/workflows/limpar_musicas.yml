@@ -27,7 +27,7 @@ jobs:
 
       - name: Apagar as faixas antigas
         run: |
-          find musicas -mindepth 1 -maxdepth 1 ! -name Worship -exec git rm -r -q --ignore-unmatch {} +
+          find musicas -mindepth 1 -maxdepth 1 ! -name Worship ! -name creditos.json ! -name origem -exec git rm -r -q --ignore-unmatch {} +
           git status --short
 
       - name: Salvar no repositorio
