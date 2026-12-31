@@ -330,7 +330,7 @@ def publicar(youtube, video, titulo, descricao):
         "snippet": {"title": titulo[:100],
                     "description": descricao[:4900],
                     "tags": TAGS,
-                    "categoryId": "22", "defaultLanguage": "pt-BR"},
+                    "categoryId": "22", "defaultLanguage": "pt-BR", "defaultAudioLanguage": "pt-BR"},
         # containsSyntheticMedia: o YouTube exige declarar cenas realistas geradas por IA.
         "status": {"privacyStatus": PRIVACIDADE, "selfDeclaredMadeForKids": False,
                    "containsSyntheticMedia": True},
@@ -865,8 +865,14 @@ def criar_tela_short(texto, rodape, destino):
     d.multiline_text((540, 1220), textwrap.fill(texto, width=24), font=fonte(58),
                      fill=(255, 255, 255, 255), anchor="mm", align="center", spacing=26,
                      stroke_width=3, stroke_fill=(0, 0, 0, 255))
-    d.text((540, 1580), rodape, font=fonte(40), fill=(255, 215, 120, 255), anchor="mm",
-           stroke_width=2, stroke_fill=(0, 0, 0, 255))
+    letra = 40                      # passagem comprida diminui até caber, em vez de sair cortada nas bordas
+    while letra > 26 and d.textlength(rodape, font=fonte(letra)) > 940:
+        letra -= 2
+    if d.textlength(rodape, font=fonte(letra)) > 940:
+        rodape = "\n".join(p.strip() for p in rodape.split(";"))
+        letra = 34
+    d.multiline_text((540, 1580), rodape, font=fonte(letra), fill=(255, 215, 120, 255), anchor="mm", align="center",
+                     spacing=10, stroke_width=2, stroke_fill=(0, 0, 0, 255))
     img.save(destino)
 
 
@@ -945,9 +951,28 @@ HASHTAGS = "#fé #Jesus #Bíblia #MentesInspiradoras"
 CHAMADA = "👉 Inscreva-se no canal Mentes Inspiradoras e compartilhe esta mensagem com quem precisa."
 
 
+SITE = "📖 Textos e estudos bíblicos para ler ou ouvir: https://mentesinspiradoras.com.br"
+AVISO_VOZ = "Narração em voz sintética."
+
+
+def _abertura(m, limite=220):
+    """Primeiras frases da mensagem, inteiras, para abrir a descrição do Short."""
+    saida, p0 = "", next((p for p in m.get("paragrafos") or [] if not p.lstrip().startswith("[")), "")
+    for frase in re.split(r"(?<=[.!?])\s+", " ".join(re.sub(r"\[[^\]]*\]", " ", p0).split())):
+        if saida and len(saida) + len(frase) + 1 > limite:
+            break
+        saida = f"{saida} {frase}".strip()
+    return saida if len(saida) <= limite * 2 else ""
+
+
 def montar_descricao(m, corpo, link_completo=None):
-    """Primeiras linhas (as únicas visíveis antes do 'mais'): título, referência e convite."""
-    topo = f"{m['titulo']}\n{m['referencia']}\n\n{CHAMADA}"
+    """As primeiras linhas são as que aparecem na busca e antes do 'mais': dizem do que trata a mensagem, com a passagem.
+    O título não se repete, porque já aparece logo acima."""
+    if corpo.startswith(AVISO_VOZ):
+        abertura = _abertura(m) or m["titulo"]
+    else:
+        abertura, _, corpo = corpo.partition("\n\n")
+    topo = f"{abertura}\n\n{m['referencia']}\n\n{CHAMADA}\n{SITE}"
     if link_completo:
         topo += f"\n\nMensagem completa: {link_completo}"
     return f"{topo}\n\n{corpo}\n\n{LINHA_ORIGINAL}\n\n{HASHTAGS}"
@@ -1182,10 +1207,10 @@ def ligar_short_ao_completo(youtube, short, link_completo):
     id_short, titulo, descricao = short
     titulo, descricao = titulos.limpar_titulo(titulo), titulos.limpar_texto(descricao)
     try:
-        nova = descricao.replace(CHAMADA, f"{CHAMADA}\n\nMensagem completa: {link_completo}", 1)
+        nova = descricao.replace(CHAMADA, f"Mensagem completa: {link_completo}\n{CHAMADA}", 1)
         youtube.videos().update(part="snippet", body={"id": id_short, "snippet": {
             "title": titulo[:100], "description": nova[:4900], "tags": TAGS,
-            "categoryId": "22", "defaultLanguage": "pt-BR"}}).execute()
+            "categoryId": "22", "defaultLanguage": "pt-BR", "defaultAudioLanguage": "pt-BR"}}).execute()
     except Exception as e:
         print(f"::warning::Não consegui ligar o Short ao vídeo completo: {str(e)[:300]}", flush=True)
 

@@ -3,7 +3,7 @@
 Em cada execução faz, nesta ordem de prioridade (do envio mais novo para o mais antigo):
   1. playlists por série (Salvação e seguir a Cristo, Fé e emoções) e de Shorts: cria as que faltam e
      coloca cada envio na sua;
-  2. descrição: o vídeo completo ganha no topo o link da versão curta, e o Short ganha o link do completo
+  2. descrição: o vídeo completo ganha, depois da abertura, o link da versão curta, e o Short ganha o link do completo
      se ele ainda não tiver;
   3. comentário do canal em cada envio recente, convidando a se inscrever e levando ao par (vídeo e Short).
      Só funciona se o token tiver permissão de comentar; se não tiver, registra o motivo e segue sem ele.
@@ -236,7 +236,9 @@ def nova_descricao(envio, par_id):
         return None
     linha = (f"Versão curta: {link_curto(par_id)}" if envio["tipo"] == "video"
              else f"Mensagem completa: {link_completo(par_id)}")
-    return f"{linha}\n\n{envio['descricao']}"[:4900]
+    # depois da primeira frase: a abertura é o que aparece na busca e não pode virar um endereço
+    abertura, sep, resto = envio["descricao"].partition("\n\n")
+    return (f"{abertura}\n\n{linha}\n\n{resto}" if sep else f"{abertura}\n\n{linha}".strip())[:4900]
 
 
 def atualizar_descricao(youtube, envio, nova):

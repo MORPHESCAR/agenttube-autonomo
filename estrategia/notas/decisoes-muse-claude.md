@@ -2,6 +2,15 @@
 
 Registro das decisões fechadas na Issue "Mesa Muse–Claude — conversa e decisões". Cada decisão vale até outra decisão registrada aqui substituí-la. Mais recente em cima.
 
+## 31/12/2026 · Shorts zerados desde 22/12: falha do YouTube, não do conteúdo
+
+- Os 20 Shorts de 21/12 (22h) a 31/12 (10h) somam 9 visualizações. Os 19 anteriores, de 12 a 21/12 (10h), somam 754. Todos estão públicos e no formato certo.
+- O YouTube confirmou em 21/12 uma falha geral ("Shorts show 0 views or sudden drop in views") e deu como resolvida no mesmo dia. Em 31/12 muitos canais ainda relatam zero no feed: https://support.google.com/youtube/thread/482113939
+- Enquanto a entrega estiver em zero, não dá para julgar tema, duração, legenda ou imagem pelos números dos Shorts. A leitura de 08/01 só vale se eles voltarem a ser exibidos no feed. Se não voltarem, a data do teste anda junto.
+- Não apagar, não reenviar e não aumentar a quantidade por causa do zero. O aviso de IA continua ligado: é obrigatório, e o YouTube diz que ele não limita o público.
+- Descrições (pedido do proprietário em 31/12, mais alcance): abrem com a mensagem e a passagem, sem repetir o título, e trazem o endereço do blog. A primeira frase da descrição do Muse é a que aparece na busca: comece pela dor ou pela pergunta, com a passagem por perto.
+- Passagem comprida no rodapé do Short agora diminui até caber. No Short de Babel (31/12) ela saiu cortada nas bordas.
+
 ## 30/12/2026 · Foco nos Shorts e um longo por dia já em 01/01/2027
 
 - Decisão do proprietário (30/12): a rotina normal volta depois da série AGI, com um vídeo longo por dia e foco nos Shorts. O começo passou de 04/01 para 01/01/2027.
