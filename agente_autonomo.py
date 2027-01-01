@@ -592,22 +592,27 @@ def gerar_mensagem(ja_usados):
 # Vídeos de fundo (Pixabay e, opcionalmente, Pexels)
 # --------------------------------------------------------------------------
 
-# A busca do Pixabay é frouxa: "woman praying" trazia louva-a-deus (praying mantis). O que tem estas etiquetas só entra se foi pedido.
-FORA_DO_TEMA = {"mantis", "insect", "insects", "bug", "spider", "frog", "toad", "amphibian", "reptile", "snake", "lizard", "elephant",
-                "elephants", "cow", "cows", "cattle", "goat", "pig", "monkey", "wildlife", "zoo", "animal", "animals", "chess", "poker",
-                "casino", "christmas", "santa", "halloween", "buddha", "buddhist", "buddhism", "hindu", "hinduism", "mosque", "islam",
-                "green screen", "greenscreen", "chroma key"}
-BICHO_DA_BIBLIA = {"sheep", "lamb", "shepherd", "flock", "dove", "bird", "birds", "sparrow", "eagle", "lion", "donkey", "horse", "camel"}
+# A busca do Pixabay é frouxa: "woman praying" trazia louva-a-deus (praying mantis). Vídeo com estas etiquetas, sem ter sido pedido,
+# vai para o fim da fila. Não é descartado: a busca nunca fica vazia por causa disto, e o revisor ainda confere a cena.
+FORA_DO_TEMA = {"manti", "insect", "bug", "spider", "frog", "toad", "amphibian", "reptile", "snake", "lizard", "elephant", "cow", "cattle",
+                "goat", "pig", "monkey", "wildlife", "zoo", "animal", "chess", "poker", "casino", "christma", "santa", "halloween",
+                "buddha", "buddhist", "buddhism", "hindu", "hinduism", "mosque", "islam", "greenscreen", "chroma"}     # sem o "s" final, como _palavras devolve
+
+
+def _palavras(texto):
+    """Palavras em minúsculas, sem o "s" do plural."""
+    return {p[:-1] if p.endswith("s") and not p.endswith("ss") else p for p in re.findall(r"[a-z]+", str(texto or "").lower())}
 
 
 def _combina(termo, etiquetas):
-    """Quantas palavras da busca aparecem nas etiquetas do vídeo; None se ele é de outro assunto."""
-    marcas = {e.strip().lower() for e in str(etiquetas or "").split(",") if e.strip()}
-    palavras = set(re.findall(r"[a-z]+", " ".join(marcas)))
-    pedido = set(re.findall(r"[a-z]+", termo.lower()))
-    livres = pedido | ({"animal", "animals", "wildlife"} if pedido & BICHO_DA_BIBLIA else set())     # pastor e ovelhas podem
-    if ((marcas | palavras) & FORA_DO_TEMA) - livres:
-        return None
+    """Quantas palavras da busca aparecem nas etiquetas do vídeo; -1 se ele é de outro assunto."""
+    palavras = _palavras(str(etiquetas or "").lower().replace("green screen", "greenscreen"))
+    pedido = _palavras(termo)
+    estranhas = palavras & FORA_DO_TEMA
+    if pedido & palavras:                 # ovelha, pomba ou leão pedidos pelo nome: a etiqueta "animals" não atrapalha
+        estranhas = estranhas - {"animal", "wildlife"}
+    if estranhas and not pedido & estranhas:
+        return -1
     return sum(any(q.startswith(p[:4]) for q in palavras) for p in pedido if len(p) > 2)
 
 
@@ -621,10 +626,9 @@ def _pixabay_candidatos(termo, chave, vertical=False):
     candidatos = []
     pontos = {}
     for hit in dados.get("hits", []):
-        combina = _combina(termo, hit.get("tags"))
-        if hit.get("duration", 0) < 4 or combina is None:
+        if hit.get("duration", 0) < 4:
             continue
-        pontos[f"pixabay:{hit['id']}"] = combina
+        pontos[f"pixabay:{hit['id']}"] = _combina(termo, hit.get("tags"))
         # Para o Short, o corte vertical usa a versão maior para não perder nitidez.
         # medium costuma ser 1920x1080; small, 1280x720
         for nome in (("large", "medium", "small") if vertical else ("medium", "small")):

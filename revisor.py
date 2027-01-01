@@ -40,7 +40,7 @@ CRITERIOS = (
     "brand logos or app icons. "
     "Also give 5 or less to images that are dark, gloomy, stormy or ominous, to eerie silhouettes or lone "
     "figures against a dramatic sky, to people who look artificial or unsettling, and to animals, insects, "
-    "close-ups of food, games or products that the line does not mention. "
+    "close-ups of food, games or products that the line neither mentions nor suggests. "
     "Natural, warm, calm photographs of ordinary people in real places are good. Bright, calm places, nature and "
     "meaningful objects with nobody in them are equally good: never lower the score because there are no people. "
     "One person alone, or seen from behind, is fine when the light is clear and the mood is calm, and so are natural "
