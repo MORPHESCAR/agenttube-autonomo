@@ -33,10 +33,7 @@ jobs:
         env:
           PIXABAY_API_KEY: ${{ secrets.PIXABAY_API_KEY }}
         run: |
-          python blog/foto_real.py folhas/g1 "sunrise ocean clouds; earth sunrise; sky clouds light sea"
-          python blog/foto_real.py folhas/g7 "wooden ship sea; rain sea horizon; ark noah; pair birds water"
-          python blog/foto_real.py folhas/g9 "rainbow mountains; rainbow sky clouds; rainbow rural"
-          python blog/foto_real.py folhas/peso "hands sand; open hand sky; birds flying sky; backpack path; balloon sky release"
+          python escolhidas.py
           git config user.name "agenttube"
           git config user.email "agenttube@users.noreply.github.com"
-          git add folhas && git commit -qm "folhas" && git push
+          git add blog && git commit -qm "folhas" && git push
