@@ -95,8 +95,12 @@ def conferir_versoes():
             continue
         for linha in t.splitlines():
             if "pip install" in linha:
-                pacotes = [p for p in linha.split("pip install", 1)[1].split() if not p.startswith("-")]
-                livres = [p for p in pacotes if "==" not in p]
+                partes = linha.split("pip install", 1)[1].split()
+                travas = [partes[i + 1] for i, p in enumerate(partes[:-1]) if p == "-c"]      # arquivo com as versões fixas
+                fixas = {l.split("==")[0].strip().lower() for t_ in travas if (BASE / t_).is_file()
+                         for l in texto(BASE / t_).splitlines() if "==" in l and not l.startswith("#")}
+                livres = [p for p in partes if not p.startswith("-") and p not in travas and "==" not in p
+                          and re.split(r"[<>=!~\[]", p.strip("\"'"))[0].lower() not in fixas]
                 if livres:
                     sem_versao.append(f"{f.name}: {', '.join(livres)}")
     if sem_versao:
