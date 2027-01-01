@@ -3,10 +3,7 @@ name: Testar roteiro do Muse (sem publicar)
 # Ensaio do piloto de Natal: gera o vídeo completo e o Short com o roteiro do Muse e a voz Antonio, sem YouTube.
 # Resultado em anotações (::notice::), legíveis na página da execução. Nada é publicado.
 on:
-  workflow_dispatch:
-  push:
-    paths:
-      - '.github/workflows/testar_roteiro_muse.yml'
+  workflow_dispatch:      # só manual: cada rodada gasta a cota grátis do Gemini e de imagens, que é da publicação
 
 permissions:
   contents: read
