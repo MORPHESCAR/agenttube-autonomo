@@ -376,8 +376,7 @@ _espera_cota = {"resta": 600}   # soma das esperas longas por rodada; passado is
 def _recusa_por_cota(erro):
     """Lê por que o Gemini recusou (429). Devolve (cota_do_dia, segundos de espera ou None).
 
-    O Gemini não manda Retry-After: o prazo vem no corpo da resposta (conferido em 01/01/2027). Sem ler isso, o agente insistia
-    em 5 segundos, gastava os modelos todos em um minuto e o revisor desistia com cenas por conferir."""
+    O Gemini não manda Retry-After: o motivo e o prazo vêm no corpo da resposta (conferido em 01/01/2027)."""
     try:
         detalhes = json.loads(erro.read().decode("utf-8", "replace"))["error"].get("details") or []
         do_dia = any("PerDay" in str(v.get("quotaId")) for d in detalhes for v in d.get("violations") or [])
@@ -409,13 +408,12 @@ def _http_json(url, chave, corpo=None, timeout=120, tentativas=3):
                 espera = min(60.0, max(espera, float(retry_after)))
             if e.code == 429:
                 do_dia, prazo = _recusa_por_cota(e)
-                if do_dia:                       # insistir não adianta: quem chamou passa ao próximo modelo
-                    log("  -> sem cota neste modelo agora; seguindo para o próximo.")
-                    raise
-                if prazo and prazo + 1 > espera and _espera_cota["resta"] > 0:
+                if do_dia:                       # a cota do dia acabou, mas o Gemini às vezes ainda atende na repetição: tentar já, sem esperar
+                    espera = 2.0
+                elif prazo and prazo + 1 > espera and _espera_cota["resta"] > 0:
                     espera = min(ESPERA_MAXIMA_COTA, prazo + 1)
                     _espera_cota["resta"] -= espera
-            log(f"  -> API retornou HTTP {e.code}; tentando novamente em {espera:.0f}s...")
+            log(f"  -> API retornou HTTP {e.code}{' (cota do dia deste modelo)' if e.code == 429 and do_dia else ''}; tentando novamente em {espera:.0f}s...")
             time.sleep(espera)
         except (urllib.error.URLError, TimeoutError, ConnectionError) as e:
             if tentativa == tentativas - 1:
@@ -447,26 +445,27 @@ def modelos_de_texto(chave):
 
 
 def _modelos_automaticos(chave):
-    """Lista os modelos de texto disponíveis para a chave, priorizando Flash e mantendo Pro como reserva."""
-    reserva = ["gemini-2.5-flash", "gemini-flash-latest", "gemini-2.0-flash", "gemini-2.5-pro"]
+    """Lista os modelos de texto disponíveis para a chave: os Flash primeiro e os Flash Lite como reserva.
+
+    No plano grátis cada Flash atende 20 pedidos por dia, somando vídeo, blog e ensaios, e zera às 5h de Brasília; os Pro não têm
+    cota grátis nenhuma, e por isso saíram da lista. Os Lite têm cota própria (conferido em 01/01/2027)."""
+    reserva = ["gemini-flash-latest", "gemini-3.6-flash", "gemini-3.5-flash", "gemini-flash-lite-latest"]
     try:
         dados = _http_json("https://generativelanguage.googleapis.com/v1beta/models?pageSize=200", chave)
     except Exception as e:
         log(f"Aviso: não consegui listar os modelos ({str(e)[:120]}); tentando nomes padrão.")
         return reserva
     evitar = ("image", "tts", "live", "audio", "embedding", "robotics", "computer", "vision", "learnlm")
-    flash, pro = [], []
+    flash, lite = [], []
     for m in dados.get("models", []):
         n = m["name"].replace("models/", "")
         if ("generateContent" in m.get("supportedGenerationMethods", [])
                 and n.startswith("gemini") and not any(x in n for x in evitar)):
             if "flash" in n:
-                flash.append(n)
-            elif "pro" in n:
-                pro.append(n)
-    flash.sort(key=lambda n: (("lite" in n), tuple(-x for x in _versao(n))))
-    pro.sort(key=lambda n: (("lite" in n), tuple(-x for x in _versao(n))))
-    selecionados = flash[:4] + pro[:2]
+                (lite if "lite" in n else flash).append(n)
+    flash.sort(key=lambda n: tuple(-x for x in _versao(n)))
+    lite.sort(key=lambda n: ("preview" in n, tuple(-x for x in _versao(n))))
+    selecionados = flash[:5] + lite[:2]
     if not selecionados:
         log("Aviso: a lista de modelos não trouxe nenhum Gemini de texto; tentando nomes padrão.")
         return reserva
