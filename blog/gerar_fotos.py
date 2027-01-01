@@ -29,13 +29,7 @@ def pendentes(fotos):
     return {k: v for k, v in fila.items() if not (AQUI / "img" / f"{k}.jpg").is_file()}
 
 def termos_de(slug):
-    """Buscas de foto real do texto: as de buscas.json ou a linha "busca:" do próprio texto, separadas por ponto e vírgula."""
-    try:
-        prontas = json.loads((AQUI / "buscas.json").read_text(encoding="utf-8")).get(slug)
-    except (OSError, ValueError):
-        prontas = None
-    if prontas:
-        return prontas
+    """Buscas de foto real do texto: a linha "busca:" do cabeçalho, separadas por ponto e vírgula."""
     for pasta, pre in (("posts", ""), ("estudos", "estudo-")):
         for f in (AQUI / pasta).glob("*.md"):
             cab = f.read_text(encoding="utf-8").partition("\n---\n")[0]

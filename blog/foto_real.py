@@ -4,7 +4,7 @@
 Existe para nenhum texto do blog entrar sem foto. A foto é copiada para blog/img (o Pixabay não permite usar o link direto),
 e a origem de cada uma fica em blog/fotos_reais.json, que também impede repetir a mesma foto em outro texto.
 Precisa do secret PIXABAY_API_KEY. Qualquer falha devolve False e a página usa a passagem em letra grande, como antes."""
-import json, os, sys, urllib.parse, urllib.request
+import json, os, re, sys, urllib.parse, urllib.request
 from io import BytesIO
 from pathlib import Path
 from PIL import Image
@@ -16,6 +16,9 @@ REGISTRO = AQUI / "fotos_reais.json"
 GERAIS = ["open bible table", "sunrise field", "path forest sunlight", "window sunlight book", "wheat field sunrise", "lake mountains morning",
           "olive tree", "country road morning", "family walking park", "hills morning light"]
 AGENTE = {"User-Agent": "Mozilla/5.0"}
+# Etiquetas que não servem ao blog: texto escrito na foto, montagem, preto e branco, imagem de escultura e trajes de outra fé.
+FORA = {"birthday", "greeting", "card", "quote", "typography", "lettering", "text", "composing", "photomontage", "manipulation", "fantasy", "surreal",
+        "monochrome", "statue", "sculpture", "figurine", "jesus", "angel", "rosary", "temple", "monk", "hijab", "muslim", "model", "fashion", "kiss"}
 
 
 def registro():
@@ -40,6 +43,8 @@ def candidatas(termo, usadas=()):
         etiquetas = str(h.get("tags", "")).lower()
         if h.get("isAiGenerated") or "ai generated" in etiquetas or str(h.get("id")) in usadas:
             continue
+        if set(re.findall(r"[a-z]+", etiquetas)) & FORA or "black and white" in etiquetas:
+            continue
         combina = _combina(termo, etiquetas)
         if combina > 0:
             boas.append((combina, h))
@@ -50,6 +55,13 @@ def baixar(foto):
     url = foto.get("largeImageURL") or foto["webformatURL"]
     with urllib.request.urlopen(urllib.request.Request(url, headers=AGENTE), timeout=60) as r:
         return Image.open(BytesIO(r.read())).convert("RGB")
+
+
+def serve(im):
+    """Foto com cor e luz. Preto e branco, névoa cinza ou escura demais não entra sozinha."""
+    from PIL import ImageStat
+    _, cor, luz = ImageStat.Stat(im.resize((64, 64)).convert("HSV")).mean
+    return cor > 45 and luz > 85
 
 
 def enquadrar(im, largura=1200, altura=630):
@@ -77,13 +89,16 @@ def garantir(nome, termos, numero=None):
                 continue
             if numero:
                 fotos = [f for f in fotos if str(f["id"]) == str(numero)]
-            for f in fotos[:3]:
+            for f in fotos[:6]:
                 try:
                     im = baixar(f)
                 except Exception as e:
                     print("Foto real: não baixou:", type(e).__name__)
                     continue
-                enquadrar(im).save(AQUI / "img" / f"{nome}.jpg", quality=88)
+                im = enquadrar(im)
+                if not numero and not serve(im):
+                    continue
+                im.save(AQUI / "img" / f"{nome}.jpg", quality=88)
                 feitas[nome] = {"id": f["id"], "pagina": f.get("pageURL", ""), "autor": f.get("user", ""), "busca": termo, "fonte": "Pixabay"}
                 REGISTRO.write_text(json.dumps(feitas, ensure_ascii=False, indent=1, sort_keys=True) + "\n", encoding="utf-8")
                 print(f"ok (foto real): {nome} <- {termo}")
@@ -114,5 +129,5 @@ def folhas(pasta, pedidos):
         print(nome, len(quadros))
 
 
-if __name__ == "__main__":
-    folhas(Path(sys.argv[1]), json.loads((AQUI / "buscas.json").read_text(encoding="utf-8")))
+if __name__ == "__main__":      # python blog/foto_real.py pasta "termo um; termo dois" -> folha de contato para escolher
+    folhas(Path(sys.argv[1]), {"folha": [t.strip() for t in sys.argv[2].split(";")]})
