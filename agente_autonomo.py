@@ -23,6 +23,7 @@ import asyncio
 import cenas as arte
 import episodio
 import legendas
+import modelo_curto
 import leitura_biblica
 import revisor
 import titulos
@@ -1186,7 +1187,9 @@ def escolher_curto(m):
     minimo, maximo = LETRAS_CURTO
     prompt = (f"{INSTRUCAO_CURTO}\n\nA soma das frases escolhidas deve ter de {minimo} a {maximo} caracteres; o tamanho de cada uma está entre "
               "parênteses. Crie também um título de até 60 caracteres, sem prometer o que o trecho não entrega. "
-              'Responda só com JSON: {"inicio": 0, "fim": 2, "titulo": "..."}\n\n'
+              "Em \"fortes\", copie do trecho escolhido, sem contar a primeira frase, 2 ou 3 palavras soltas que carregam o sentido da mensagem "
+              "(substantivos ou verbos com peso, de frases diferentes). "
+              'Responda só com JSON: {"inicio": 0, "fim": 2, "titulo": "...", "fortes": ["...", "..."]}\n\n'
               f"Título do vídeo: {m['titulo']}\nFrases numeradas:\n" + "\n".join(f"{i} ({len(t)}): {t}" for i, (_, t) in enumerate(frases)))
     try:
         chave = _chave_gemini()
@@ -1207,6 +1210,7 @@ def escolher_curto(m):
                 if not minimo * 0.7 <= _tamanho(frases, i, f) <= maximo:
                     raise ValueError(f"trecho com {_tamanho(frases, i, f)} caracteres")
                 escolha, titulo = (i, f), _limpar(r.get("titulo", "")) or m["titulo"]
+                m["fortes"] = r["fortes"] if isinstance(r.get("fortes"), list) else []
                 break
             except Exception as e:
                 log(f"  -> escolha do trecho curto falhou com {modelo} ({str(e)[:100]})")
@@ -1217,6 +1221,19 @@ def escolher_curto(m):
     for pi, t in frases[i:f + 1]:
         por_paragrafo[pi] = f"{por_paragrafo.get(pi, '')} {t}".strip()
     return [(pi, parte) for pi, texto in por_paragrafo.items() for parte in dividir(texto, 90)], titulo
+
+
+def _fundos_extras(itens, buscas, usados, cache):
+    """Uma segunda imagem para cada fala comprida do Short, só de vídeo real: a cota de imagens de IA fica para as falas."""
+    extras = []
+    for i, item in enumerate(itens):
+        try:
+            clipe = SAIDA / f"short_clipe{50 + i:03}.mp4"
+            if duracao_audio(item["audio"]) >= 3.2 and baixar_clipe(buscas[(item["pi"] + 1) % len(buscas)], clipe, usados, cache, vertical=True):
+                extras.append({"trecho": item["trecho"], "fundo": ("video", clipe), "posicao": i})
+        except Exception as e:
+            log(f"  -> sem segunda imagem para a fala {i + 1} ({str(e)[:80]})")
+    return extras
 
 
 def gerar_short(m):
@@ -1257,17 +1274,27 @@ def gerar_short(m):
             fundo = ("arte", imagem)
         elif baixar_clipe(buscas[pi % len(buscas)], clipe, usados, cache, vertical=True):
             fundo = ("video", clipe)
-        itens.append({"trecho": trecho, "fundo": fundo, "overlay": overlay, "audio": audio})
-    revisor.revisar(sys.modules[__name__], itens, (1080, 1920), SAIDA, usados, cache, "short_")
-    for i, item in enumerate(itens):
-        parte = SAIDA / f"short_parte{i:03}.mp4"
-        renderizar_parte(item["fundo"], item["overlay"], item["audio"], parte, (1080, 1920))
-        partes.append(parte)
-
-    lista, video = SAIDA / "short_lista.txt", SAIDA / "short.mp4"
-    lista.write_text("".join(f"file '{p.name}'\n" for p in partes), encoding="utf-8")
-    subprocess.run(["ffmpeg", "-y", "-loglevel", "error", "-f", "concat", "-safe", "0",
-                    "-i", str(lista), "-c", "copy", str(video)], check=True)
+        itens.append({"trecho": trecho, "fundo": fundo, "overlay": overlay, "audio": audio, "pi": pi})
+    novo = _um_longo_por_dia() and os.getenv("MODELO_CURTO", "1") != "0" and all(legendas.tem(i["audio"]) for i in itens)
+    extras = _fundos_extras(itens, buscas, usados, cache) if novo else []
+    revisor.revisar(sys.modules[__name__], itens + extras, (1080, 1920), SAIDA, usados, cache, "short_")
+    video = SAIDA / "short.mp4"
+    if novo:
+        try:      # letra gigante, imagens deslizando e pergunta no fim (pedido do proprietário, 01/01/2027)
+            aprovados = {e["posicao"]: e["fundo"] for e in extras if e.get("nota", -1) >= revisor.NOTA_MINIMA}
+            modelo_curto.montar(sys.modules[__name__], m, itens, aprovados, SAIDA, video, m.get("fortes"))
+        except Exception as e:
+            novo = False
+            print(f"::warning::O modelo novo do Short falhou ({str(e)[:200]}); este saiu no modelo antigo.", flush=True)
+    if not novo:
+        for i, item in enumerate(itens):
+            parte = SAIDA / f"short_parte{i:03}.mp4"
+            renderizar_parte(item["fundo"], item["overlay"], item["audio"], parte, (1080, 1920))
+            partes.append(parte)
+        lista = SAIDA / "short_lista.txt"
+        lista.write_text("".join(f"file '{p.name}'\n" for p in partes), encoding="utf-8")
+        subprocess.run(["ffmpeg", "-y", "-loglevel", "error", "-f", "concat", "-safe", "0",
+                        "-i", str(lista), "-c", "copy", str(video)], check=True)
     duracao = duracao_audio(video)
     if duracao > 180:
         raise RuntimeError(f"Short ficou longo demais ({duracao:.0f}s)")
