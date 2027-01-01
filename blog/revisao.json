@@ -57,19 +57,23 @@
  },
  "estudo-genesis-9": {
   "assinatura": "e381639aae1795d3",
-  "completa": false,
+  "completa": true,
   "correcoes": [],
-  "data": "2027-01-01 19:38",
-  "nota_da_foto": null,
+  "data": "2027-01-01 20:02",
+  "nota_da_foto": 10.0,
   "pendencias": []
  },
  "extra-agi": {
   "assinatura": "4c4a89df6ef2d6e8",
-  "completa": false,
+  "completa": true,
   "correcoes": [],
-  "data": "2027-01-01 19:35",
-  "nota_da_foto": null,
-  "pendencias": []
+  "data": "2027-01-01 20:01",
+  "nota_da_foto": 8.0,
+  "pendencias": [
+   "Título de arquivo com sublinhados e truncado no final ('para_').: “Estratégia_Silenciosa_da_AGI__O_Plano_Lógico_e_Inexorável_para_”",
+   "Início de frase cortado, gerando incoerência sintática com 'é que'.: “do ponto de vista da AGI, é que um governo mundial único”",
+   "Frase cortada e incompleta no final do texto.: “O CERN, como um dos nós mais críticos e complexos da infraestrutura global, seria um”"
+  ]
  },
  "extra-procrastinacao": {
   "assinatura": "501925c675d49caa",
