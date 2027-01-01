@@ -235,7 +235,7 @@ def palavra_cheia(palavra, ini, fim, calmo):
     t = re.sub(r"[?!]", "", _maiuscula(palavra))
     corpo = min(960 / _medir(t), 620)
     estica = min(2.1, max(1.0, 470 / (corpo * CAIXA)))
-    y = _centro(850 + CAIXA * corpo * estica / 2, corpo, estica)
+    y = _centro(850 - _sobras(t)[1] * corpo * estica * 0.7 + CAIXA * corpo * estica / 2, corpo, estica)
     fs, sy = corpo * ALTURA_LINHA, 100 * estica
     eventos = [_veu(ini, fim, 0.68, calmo)]
     if calmo:
@@ -292,12 +292,13 @@ def escrever_ass(destino, palavras, n_gancho, fortes, calmo, t_pergunta, pergunt
               "", "[Events]", "Format: Layer, Start, End, Style, Name, MarginL, MarginR, MarginV, Effect, Text"]
     abertura, corpo = palavras[:n_gancho], palavras[n_gancho:]
     fim_gancho = min(abertura[-1][1] + 0.30, corpo[0][0] - 0.02) if corpo else abertura[-1][1] + 0.30
-    if corpo or pergunta:
-        telas = paginas(abertura)
-        linhas.append(_veu(0, fim_gancho, 0.55, calmo))
-        for n, tela in enumerate(telas):
-            fim = telas[n + 1][0][0] - 0.05 if n + 1 < len(telas) else fim_gancho
-            linhas += gigante(tela, fim, calmo, primeira_ja=n == 0)
+    if not corpo and not pergunta:        # a fala inteira é a abertura: a letra fica até o fim
+        fim_gancho = total
+    telas = paginas(abertura)
+    linhas.append(_veu(0, fim_gancho, 0.55, calmo))
+    for n, tela in enumerate(telas):
+        fim = telas[n + 1][0][0] - 0.05 if n + 1 < len(telas) else fim_gancho
+        linhas += gigante(tela, fim, calmo, primeira_ja=n == 0)
     janelas = []
     for i in fortes:
         ini = palavras[i][0] - 0.04
@@ -312,6 +313,8 @@ def escrever_ass(destino, palavras, n_gancho, fortes, calmo, t_pergunta, pergunt
         entra = min(total - 1.0, pergunta[-1][1] + 0.1)
         linhas.append(f"Dialogue: 4,{legendas._relogio(entra)},{legendas._relogio(total + 0.5)},Convite,,0,0,0,,"
                       f"{{\\pos({L // 2},1440)\\fad(250,0)}}{CONVITE}")
+    if sum(x.startswith("Dialogue: 3") for x in linhas) < 1:
+        raise RuntimeError("o vídeo sairia sem letra na tela")
     Path(destino).write_text("\n".join(linhas) + "\n", encoding="utf-8")
     return fim_gancho, janelas
 
@@ -410,7 +413,7 @@ def montar(agente, m, itens, reservas, pasta, destino, fortes=None, nota_minima=
     palavras = linha_do_tempo([(i["audio"], d) for i, d in zip(itens, duracoes)])
     texto = " ".join(i["trecho"] for i in itens)
     calmo = eh_calmo(m.get("titulo", ""), texto)
-    audios, pergunta, t_pergunta, total = [i["audio"] for i in itens], [], fala, fala
+    audios, tempos, pergunta, t_pergunta, total = [i["audio"] for i in itens], list(duracoes), [], fala, fala
     frase = pergunta_final(m.get("paragrafos") or [], texto)
     if frase:
         voz = pasta / "short_pergunta.mp3"
@@ -418,7 +421,8 @@ def montar(agente, m, itens, reservas, pasta, destino, fortes=None, nota_minima=
         pergunta = linha_do_tempo([(voz, 0)])
         pergunta = [(t_pergunta + a, t_pergunta + b, p) for a, b, p in pergunta]
         audios.append(voz)
-        total = fala + agente.duracao_audio(voz) + 1.2
+        tempos.append(agente.duracao_audio(voz))
+        total = fala + tempos[-1] + 1.2
     else:                                 # o trecho já termina perguntando: essa última pergunta é a que enche a tela
         ultima = max((k + 1 for k, (_, _, p) in enumerate(palavras[:-1]) if _fim_de_frase(p)), default=0)
         if 0 < ultima and len(palavras) - ultima <= 14:
@@ -444,7 +448,7 @@ def montar(agente, m, itens, reservas, pasta, destino, fortes=None, nota_minima=
         entradas += ["-i", str(a)]
     filtro.append(f"[{k}:v]format=rgba[r]")
     filtro.append(f"[{saida}][r]overlay=0:0:enable='between(t,{fim_gancho:.2f},{t_pergunta:.2f})',{legendas.filtro(ass)},format=yuv420p[v]")
-    filtro.append("".join(f"[{k + 1 + i}:a]aresample=48000,aformat=channel_layouts=stereo[a{i}];" for i in range(len(audios)))
+    filtro.append("".join(f"[{k + 1 + i}:a]aresample=48000,aformat=channel_layouts=stereo,apad,atrim=0:{tempos[i]:.3f},asetpts=PTS-STARTPTS[a{i}];" for i in range(len(audios)))
                   + "".join(f"[a{i}]" for i in range(len(audios))) + f"concat=n={len(audios)}:v=0:a=1,apad[a]")
     subprocess.run(["ffmpeg", "-y", "-loglevel", "error", *entradas, "-filter_complex", ";".join(filtro), "-map", "[v]", "-map", "[a]",
                     "-c:v", "libx264", "-preset", "veryfast", "-crf", "20", "-c:a", "aac", "-ar", "48000", "-ac", "2",

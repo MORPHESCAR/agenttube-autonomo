@@ -1230,12 +1230,14 @@ def _fundos_de_reserva(texto, buscas, usados, cache):
     """Vídeos reais claros e calmos para o Short não repetir imagem. Não gastam a cota de imagens de IA."""
     termos = [t for t in dict.fromkeys(list(buscas) + random.sample(BUSCAS_MUSE, len(BUSCAS_MUSE))) if t]
     termos = termos[:2] + [t for t in termos[2:] if t in BUSCAS_MUSE]
-    reservas = []
+    reservas, limite = [], time.monotonic() + 180
     for n, termo in enumerate(termos[:RESERVAS_CURTO]):
+        if time.monotonic() > limite:
+            break
         try:
-            clipe = SAIDA / f"short_clipe{50 + n:03}.mp4"
+            clipe = SAIDA / f"short_reserva{n:03}.mp4"
             if baixar_clipe(termo, clipe, usados, cache, vertical=True):
-                reservas.append({"trecho": texto, "fundo": ("video", clipe)})
+                reservas.append({"trecho": texto, "fundo": ("video", clipe), "reserva": True})
         except Exception as e:
             log(f"  -> sem fundo de reserva para '{termo}' ({str(e)[:80]})")
     return reservas
