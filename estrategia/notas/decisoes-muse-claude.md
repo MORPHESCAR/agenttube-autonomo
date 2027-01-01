@@ -202,3 +202,9 @@ O pedido de imagem falava em pessoa "de costas" e o revisor reprovava exatamente
 ## 01/01/2027 - Por que cena reprovada ainda ia ao ar, e o conserto
 
 No vídeo das 22h de 31/12, o revisor conferiu 60 cenas e 34 reprovadas ficaram no vídeo. Três causas, todas no código: a busca de vídeos tinha 8 termos para 70 trechos e raspava o fim da lista ("woman praying" trazia louva-a-deus; vinham também tornado, silhueta e noite); o revisor reprovava pessoa sozinha e, na mesma rodada, lugar sem ninguém; e cada fundo aprovado só podia se repetir 2 vezes. Agora: 24 termos claros, filtro de bicho, escuro e outro assunto pelas etiquetas do vídeo, critério sem contradição e repetição com limite de 8, sempre o mais longe possível. Os ensaios criam no máximo 3 imagens, para não gastar a cota da publicação.
+
+## 01/01/2027 - Blog, YouTube e Instagram com regras separadas (decisão do Kleber)
+
+O blog saiu da trava de horário: mudança que só toca em blog/, docs/ e nos fluxos dele (estudo_diario, fotos_blog, revisao_blog) entra a qualquer hora. O vídeo não lê nem grava nada do blog, e desde hoje o blog também não usa arquivo nenhum do vídeo (imagem_ia.py, voz_biblica.py e os filtros de busca são cópias próprias). A trava de 9h30 às 11h e de 21h30 às 23h continua para tudo que monta ou publica vídeo e Reel. Atenção: a cota do Gemini é da conta, então ensaio do blog que gaste muitas consultas não deve rodar perto da publicação.
+
+Nenhum texto entra sem foto: se a imagem de IA não sai, vem foto real do Pixabay. Depois de cada publicação, a Revisão do blog confere texto, foto, narração e página no ar e corrige; o que ela não consegue provar aparece no Plantão.

@@ -8,7 +8,7 @@ import json, re, sys
 from pathlib import Path
 from PIL import Image
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
-import cenas
+import imagem_ia
 import foto_real
 
 ESTILO = ("realistic documentary photograph, bright soft daylight, a meaningful object or place in sharp focus, or people together at medium distance, "
@@ -59,7 +59,7 @@ def main():
     ok = 0
     for slug, desc in fotos.items():
         tmp = AQUI / f"_{slug}.png"
-        r = cenas.criar(desc, ESTILO_PAISAGEM if slug == "hero" else ESTILO, tmp)
+        r = imagem_ia.criar(desc, ESTILO_PAISAGEM if slug == "hero" else ESTILO, tmp)
         if not r:            # sem imagem de IA: foto real. O topo do site e a página "Sobre" têm formato próprio e ficam como estão
             if slug not in ("hero", "sobre") and foto_real.garantir(slug, termos_de(slug)):
                 ok += 1

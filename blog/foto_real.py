@@ -20,6 +20,37 @@ AGENTE = {"User-Agent": "Mozilla/5.0"}
 FORA = {"birthday", "greeting", "card", "quote", "typography", "lettering", "text", "composing", "photomontage", "manipulation", "fantasy", "surreal",
         "monochrome", "statue", "sculpture", "figurine", "jesus", "angel", "rosary", "temple", "monk", "hijab", "muslim", "model", "fashion", "kiss"}
 
+# Cópia própria do blog dos filtros de busca do vídeo: etiquetas de outro assunto ou sombrias. Palavras sem o "s" do plural.
+FORA_DO_TEMA = set("""
+    manti insect bug spider arthropod frog toad amphibian reptile snake lizard elephant cow cattle goat pig monkey macaque baboon primate
+    kangaroo marsupial rhinocero rhino mammal predator wildlife zoo animal pet dog puppy cat kitten
+    silhouette night dark darkness storm stormy thunderstorm tornado twister lightning horror creepy gloomy depression depressed lonely
+    loneliness abandoned ruin rubble debri decay cemetery cigarette smoking gun weapon war soldier
+    bikini swimwear swimsuit lingerie sexy erotic workout cardio hiit fitnes fitness gym yoga skateboard skateboarding
+    bean espresso cocktail wine beer alcohol party nightclub
+    mask pandemic epidemic covid lipstick makeup salon smartphone programmer bacon meat frying pancake banana soccer football stadium amusement rollercoaster fairground pool
+    chess poker casino christma santa halloween buddha buddhist buddhism hindu hinduism mosque islam greenscreen chroma
+""".split())
+BICHO_DA_BIBLIA = {"sheep", "lamb", "dove", "bird", "sparrow", "eagle", "lion", "donkey", "horse", "camel", "deer", "fish", "fishing", "rooster",
+                   "shepherd", "flock"}
+
+
+def _palavras(texto):
+    """Palavras em minúsculas, sem o "s" do plural."""
+    return {p[:-1] if p.endswith("s") and not p.endswith("ss") else p for p in re.findall(r"[a-z]+", str(texto or "").lower())}
+
+
+def _combina(termo, etiquetas):
+    """Quantas palavras da busca aparecem nas etiquetas do vídeo; -1 se ele é de outro assunto."""
+    palavras = _palavras(str(etiquetas or "").lower().replace("green screen", "greenscreen"))
+    pedido = _palavras(termo)
+    estranhas = palavras & FORA_DO_TEMA
+    if pedido & palavras & BICHO_DA_BIBLIA:      # ovelha, pomba ou leão pedidos pelo nome: a etiqueta "animals" não atrapalha
+        estranhas = estranhas - {"animal", "wildlife", "mammal", "predator"}
+    if estranhas and not pedido & estranhas:
+        return -1
+    return sum(any(q.startswith(p[:4]) for q in palavras) for p in pedido if len(p) > 2)
+
 
 def registro():
     try:
@@ -30,7 +61,6 @@ def registro():
 
 def candidatas(termo, usadas=()):
     """Fotos deitadas e grandes que combinam com o termo, as mais parecidas primeiro. Fora: ilustração, IA e assunto estranho."""
-    from agente_autonomo import _combina
     chave = "".join(os.getenv("PIXABAY_API_KEY", "").split())
     if not chave:
         return []

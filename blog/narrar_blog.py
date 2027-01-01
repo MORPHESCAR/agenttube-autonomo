@@ -17,7 +17,7 @@ AQUI = Path(__file__).resolve().parent
 sys.path.insert(0, str(AQUI.parent))
 sys.path.insert(0, str(AQUI))
 import edge_tts
-import leitura_biblica
+import voz_biblica
 from build import ler_post
 
 VOZ = os.environ.get("BLOG_VOZ", "pt-BR-AntonioNeural")
@@ -39,7 +39,7 @@ def texto_falado(p):
     corpo = re.sub(r"[ \t]+", " ", corpo)
     corpo = re.sub(r"\n{2,}", "\n\n", corpo).strip()
     texto = f"{p['titulo']}.\n\n{corpo}"
-    return leitura_biblica.para_a_voz(texto)
+    return voz_biblica.para_a_voz(texto)
 
 
 def assinatura(texto):

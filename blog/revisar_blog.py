@@ -155,7 +155,7 @@ def valida(p, erro):
         return False
     antes, depois = str(erro.get("trecho") or ""), ed.limpar(str(erro.get("correcao") or ""))
     return (antes and depois and antes != depois and 3 <= len(antes) <= 400 and "\n" not in antes + depois
-            and p["corpo"].count(antes) == 1 and not antes.startswith("Texto base")
+            and (p["corpo"] + "\n" + p["resumo"]).count(antes) == 1 and not antes.startswith("Texto base")
             and abs(len(depois) - len(antes)) <= max(40, len(antes) // 2))
 
 
@@ -170,18 +170,20 @@ def corrigir_texto(p, erros):
             [{"original": e["trecho"], "correcao": e["correcao"], "motivo": e.get("problema", "")} for e in certos], ensure_ascii=False))
         if not isinstance(votos, list) or len(votos) != len(certos):
             return [], pendentes, True
-        corpo, mudou = p["corpo"], 0
+        corpo, resumo, mudou = p["corpo"], p["resumo"], 0
         for e, v in zip(certos, votos):
             depois = ed.limpar(str(e["correcao"]))
             mudou += len(e["trecho"])
-            if str(v).strip().lower() == "sim" and corpo.count(e["trecho"]) == 1 and mudou <= 0.15 * len(p["corpo"]):
-                corpo = corpo.replace(e["trecho"], depois)
+            if str(v).strip().lower() == "sim" and (corpo + "\n" + resumo).count(e["trecho"]) == 1 and mudou <= 0.15 * len(p["corpo"]):
+                corpo, resumo = corpo.replace(e["trecho"], depois), resumo.replace(e["trecho"], depois)
                 feitas.append({"antes": e["trecho"], "depois": depois, "motivo": str(e.get("problema", ""))[:200]})
             else:
                 pendentes.append(e)
         if feitas:
+            if resumo != p["resumo"]:
+                p["cab"] = re.sub(r"^resumo:.*$", lambda _: f"resumo: {resumo}", p["cab"], count=1, flags=re.M)
             p["arquivo"].write_text(p["cab"] + "\n---\n" + corpo + "\n", encoding="utf-8")
-            p["corpo"] = corpo
+            p["corpo"], p["resumo"] = corpo, resumo
     return feitas, [f"{str(e.get('problema', ''))[:160]}: “{str(e.get('trecho', ''))[:120]}”" for e in pendentes], False
 
 

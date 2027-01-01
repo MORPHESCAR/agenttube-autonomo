@@ -8,7 +8,7 @@ from zoneinfo import ZoneInfo
 
 RAIZ = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(RAIZ))
-import cenas
+import imagem_ia
 import foto_real
 
 PASTA = RAIZ / "blog" / "estudos"
@@ -148,7 +148,7 @@ def main():
     destino = RAIZ / "blog" / "img" / f"estudo-{nome}.jpg"
     from PIL import Image
     tmp = destino.with_suffix(".png")
-    if cenas.criar(r.get("cena", ""), "realistic documentary photograph, natural light, ordinary people, natural anatomy and hands, faces turned away or distant, fully clothed, soft film grain, no text, no letters, no watermark", tmp):
+    if imagem_ia.criar(r.get("cena", ""), "realistic documentary photograph, natural light, ordinary people, natural anatomy and hands, faces turned away or distant, fully clothed, soft film grain, no text, no letters, no watermark", tmp):
         im = Image.open(tmp).convert("RGB"); w, h = im.size
         alvo = int(w * 630 / 1200); topo = int((h - alvo) * 0.45)
         im.crop((0, topo, w, topo + alvo)).resize((1200, 630), Image.LANCZOS).save(destino, quality=88)
