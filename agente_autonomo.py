@@ -59,10 +59,10 @@ VOZ_MUSE_TOM = os.getenv("VOZ_MUSE_TOM", "-4%")
 # Pessoas reais, luz natural, clima de casa (perfil do Muse), com lugares claros no meio; o roteiro não traz termos de busca.
 # São muitos termos de propósito: com só 8, um vídeo de 70 trechos raspava o fim da lista e vinha tornado, bicho e silhueta.
 BUSCAS_MUSE = [
-    "man thinking", "woman praying", "mother daughter", "family living room", "sunrise field", "friends talking", "reading bible",
-    "couple walking park", "elderly couple", "river forest", "family breakfast", "woman smiling", "father son", "open book", "green field",
-    "grandparents family", "people walking", "woman reading book", "flowers garden", "friends laughing", "man smiling", "forest path",
-    "family outdoor", "mountain lake"]
+    "man thinking", "woman nature", "mother daughter", "family living room", "sunrise field", "friends talking", "reading bible",
+    "couple walking park", "elderly couple", "river forest", "family breakfast", "woman smiling", "wheat field", "open book", "green field",
+    "grandparents family", "people walking", "woman reading book", "flowers garden", "friends park", "man smiling", "forest path",
+    "window sunlight", "mountain lake"]
 VOZ_EDGE_RESERVA = ("pt-BR-AntonioNeural", "pt-BR-ThalitaMultilingualNeural", "pt-BR-FranciscaNeural")
 # Locução reserva (edge-tts). Para o estilo "rádio" no Edge use VOZ_VELOCIDADE=-14%, VOZ_TOM=-6Hz, VOZ_TRATAR=1.
 VOZ_VELOCIDADE = os.getenv("VOZ_VELOCIDADE", "-5%")
@@ -605,6 +605,7 @@ FORA_DO_TEMA = set("""
     loneliness abandoned ruin rubble debri decay cemetery fire smoke cigarette smoking gun weapon war soldier
     bikini swimwear swimsuit lingerie sexy erotic workout cardio hiit fitnes fitness gym yoga skateboard skateboarding
     bean espresso cocktail wine beer alcohol party nightclub
+    mask pandemic epidemic covid lipstick makeup salon smartphone programmer bacon meat amusement rollercoaster fairground pool
     chess poker casino christma santa halloween buddha buddhist buddhism hindu hinduism mosque islam meditation greenscreen chroma
 """.split())
 BICHO_DA_BIBLIA = {"sheep", "lamb", "dove", "bird", "sparrow", "eagle", "lion", "donkey", "horse", "camel", "deer", "fish", "rooster"}
