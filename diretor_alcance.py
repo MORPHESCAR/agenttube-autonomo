@@ -273,6 +273,11 @@ def texto_do_comentario(envio, par_id):
     return texto
 
 
+def sem_permissao(motivo):
+    motivo = motivo.lower()
+    return "insufficient" in motivo and ("scope" in motivo or "permission" in motivo)
+
+
 def comentar(youtube, video_id, texto):
     youtube.commentThreads().insert(part="snippet", body={"snippet": {
         "videoId": video_id, "topLevelComment": {"snippet": {"textOriginal": texto}}}}).execute()
@@ -318,14 +323,17 @@ def rodar():
                     if not ENSAIO and ja_comentou(youtube, e["id"], canal_id):
                         continue
                 except Exception as erro:
-                    log(f"Não consegui ver os comentários de {e['id']} ({str(erro)[:100]}); pulando.")
+                    if sem_permissao(str(erro)):     # vale para todos os vídeos: insistir só gastaria um pedido recusado por vídeo
+                        estado["comentarios_bloqueados_com_escopos"] = escopos
+                        comentarios = False
+                        log("Sem permissão para ler e escrever comentários com este token; desligados até reautorizar.")
+                        continue
+                    log(f"Não consegui ver os comentários de {e['id']} ({str(erro)[-160:]}); pulando.")
                     continue
                 texto = texto_do_comentario(e, pares.get(e["id"]))
                 orc.agir("comentario", e["titulo"][:60], lambda e=e, texto=texto: comentar(youtube, e["id"], texto))
                 ultimo = registro[-1] if registro else {}
-                motivo = ultimo.get("resultado", "").lower()
-                if (not ENSAIO and ultimo.get("acao") == "comentario" and "insufficient" in motivo
-                        and ("scope" in motivo or "permission" in motivo)):
+                if not ENSAIO and ultimo.get("acao") == "comentario" and sem_permissao(ultimo.get("resultado", "")):
                     estado["comentarios_bloqueados_com_escopos"] = escopos
                     comentarios = False
                     log("Sem permissão para comentar com este token; comentários desligados até reautorizar.")
