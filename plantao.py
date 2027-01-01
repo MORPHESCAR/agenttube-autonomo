@@ -179,9 +179,14 @@ def conferir_blog(estado):
         fichas = json.loads((BASE / "blog" / "revisao.json").read_text(encoding="utf-8"))
     except (OSError, ValueError):
         fichas = {}
-    duvidas = [f"{nome}: {d}" for nome, f in fichas.items() for d in f.get("pendencias", [])]
-    if duvidas:
-        achar("blog:revisao", ATENCAO, f"Revisão do blog: {len(duvidas)} ponto(s) que o robô não corrige sozinho", " | ".join(duvidas)[:900], "Claude")
+    # os dez primeiros textos e os "extra" são do dono: o Claude só aponta, não corrige (a mesma regra de revisar_blog.py)
+    do_dono = {c.get("slug", "").strip() for f in (BASE / "blog" / "posts").glob("*.md") for c in [cabecalho(f)]
+               if not (f.name[:2].isdigit() and int(f.name[:2]) > 10)}
+    for chave, quem, grupo in (("blog:revisao", "Claude", [n for n in fichas if n not in do_dono]), ("blog:revisao-dono", "Kleber", [n for n in fichas if n in do_dono])):
+        duvidas = [f"{nome}: {d}" for nome in grupo for d in fichas[nome].get("pendencias", [])]
+        if duvidas:
+            achar(chave, ATENCAO, f"Revisão do blog: {len(duvidas)} ponto(s) que o robô não corrige sozinho"
+                  + (" em texto do Kleber" if quem == "Kleber" else ""), " | ".join(duvidas)[:900], quem)
     # O relógio do GitHub atrasa o blog das 6h para o começo da tarde, e uma rodada verde pode sair só com o estudo (em 25/12 o texto
     # do dia não saiu e ninguém viu). Por isso a primeira conferência da manhã já dispara a rodada. O que já existe não é repetido.
     hoje = local.date().isoformat()
