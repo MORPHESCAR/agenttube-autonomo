@@ -214,3 +214,7 @@ A cota grátis de imagens também foi entendida: o uso só volta 24 horas depois
 O blog saiu da trava de horário: mudança que só toca em blog/, docs/ e nos fluxos dele (estudo_diario, fotos_blog, revisao_blog) entra a qualquer hora. O vídeo não lê nem grava nada do blog, e desde hoje o blog também não usa arquivo nenhum do vídeo (imagem_ia.py, voz_biblica.py e os filtros de busca são cópias próprias). A trava de 9h30 às 11h e de 21h30 às 23h continua para tudo que monta ou publica vídeo e Reel. Atenção: a cota do Gemini é da conta, então ensaio do blog que gaste muitas consultas não deve rodar perto da publicação.
 
 Nenhum texto entra sem foto: se a imagem de IA não sai, vem foto real do Pixabay. Depois de cada publicação, a Revisão do blog confere texto, foto, narração e página no ar e corrige; o que ela não consegue provar aparece no Plantão.
+
+## 01/01/2027 - Apresentador no vídeo longo (decisão do proprietário)
+
+O avatar do Kleber aparece só no vídeo longo: abertura falada depois do logo ("Meus amigos! Hoje eu quero propor uma reflexão") e, em silêncio, no canto direito de cerca de um a cada quatro trechos. A narração continua com a voz do canal e a tela final é a de sempre. Shorts e Reels ficam sem ele. Os clipes estão em `avatar/` por autorização dele; não usar em nenhum outro lugar. Se um clipe faltar ou falhar, o vídeo sai como antes.

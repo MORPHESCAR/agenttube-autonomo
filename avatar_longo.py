@@ -13,8 +13,8 @@ LARGURA, ALTURA, X, Y = 640, 480, 1275, 600
 RESERVA_DIREITA = 620          # espaço que a legenda deixa livre quando ele está na tela
 EM_SILENCIO = ("sereno", "sorriso", "compassivo")
 FALAS = {
-    "abertura": [(.32, .6, "Bom"), (.64, .9, "dia,"), (.96, 1.25, "meus"), (1.28, 2.0, "amigos!"), (2.24, 2.45, "Hoje"), (2.48, 2.6, "eu"),
-                 (2.64, 2.93, "quero"), (2.96, 3.33, "propor"), (3.36, 3.57, "uma"), (3.6, 4.2, "reflexão.")],
+    "abertura": [(.25, .44, "Meus"), (.45, 1.37, "amigos!"), (1.57, 1.78, "Hoje"), (1.81, 1.93, "eu"), (1.97, 2.26, "quero"),
+                 (2.29, 2.66, "propor"), (2.69, 2.90, "uma"), (2.93, 3.51, "reflexão.")],
 }
 DOR = re.compile(r"\b(dor|dores|medo|luto|culpa|vergonha|chor\w+|lágrimas?|solid\w+|sozinh\w+|ansied\w+|cans\w+|sofr\w+|ferid\w+|angústia|"
                  r"trist\w+|perd\w+|fracass\w+|abandon\w+)\b", re.I)
