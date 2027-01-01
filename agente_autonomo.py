@@ -1542,9 +1542,6 @@ def gerar_completo(teste):
         partes.append(parte)
     if apresentador:
         log(f"Apresentador em {len(aparicoes)} de {len(itens)} trechos.")
-        despedida = avatar_longo.parte_falada("despedida", SAIDA / "avatar_despedida.mp4")
-        if despedida:
-            partes.append(despedida)
     final = preparar_intro(SAIDA / "final_pronto.mp4", "final.mp4", TEXTO_FINAL)
     if final:
         partes.append(final)

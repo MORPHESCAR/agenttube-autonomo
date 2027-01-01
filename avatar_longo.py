@@ -1,6 +1,6 @@
 """Apresentador do vídeo longo (decisão do proprietário, 01/01/2027: só no longo, nunca no Short nem no Reel).
 
-Abertura falada em tela cheia, aparições em silêncio no canto direito em alguns trechos e uma despedida curta antes da tela final.
+Abertura falada em tela cheia e aparições em silêncio no canto direito em alguns trechos. O final é o de sempre, sem ele.
 Os clipes ficam na pasta AVATAR_PASTA. Sem eles, ou se algo falhar, o vídeo sai como sempre saiu."""
 import os
 import re
@@ -15,7 +15,6 @@ EM_SILENCIO = ("sereno", "sorriso", "compassivo")
 FALAS = {
     "abertura": [(.32, .6, "Bom"), (.64, .9, "dia,"), (.96, 1.25, "meus"), (1.28, 2.0, "amigos!"), (2.24, 2.45, "Hoje"), (2.48, 2.6, "eu"),
                  (2.64, 2.93, "quero"), (2.96, 3.33, "propor"), (3.36, 3.57, "uma"), (3.6, 4.2, "reflexão.")],
-    "despedida": [(.08, .22, "Um"), (.24, .9, "abençoado"), (.94, 1.2, "dia!")],
 }
 DOR = re.compile(r"\b(dor|dores|medo|luto|culpa|vergonha|chor\w+|lágrimas?|solid\w+|sozinh\w+|ansied\w+|cans\w+|sofr\w+|ferid\w+|angústia|"
                  r"trist\w+|perd\w+|fracass\w+|abandon\w+)\b", re.I)
@@ -58,7 +57,7 @@ def filtro(entrada, dur):
 
 
 def parte_falada(nome, destino):
-    """Abertura ou despedida em tela cheia, com a legenda do canal e o volume da narração. Devolve o arquivo, ou None."""
+    """Abertura em tela cheia, com a legenda do canal e o volume da narração. Devolve o arquivo, ou None."""
     try:
         origem = pasta() / f"{nome}.mp4"
         chave = str(destino) + ".fala"
