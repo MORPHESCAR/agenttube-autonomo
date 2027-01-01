@@ -1223,17 +1223,22 @@ def escolher_curto(m):
     return [(pi, parte) for pi, texto in por_paragrafo.items() for parte in dividir(texto, 90)], titulo
 
 
-def _fundos_extras(itens, buscas, usados, cache):
-    """Uma segunda imagem para cada fala comprida do Short, só de vídeo real: a cota de imagens de IA fica para as falas."""
-    extras = []
-    for i, item in enumerate(itens):
+RESERVAS_CURTO = 7      # fundos a mais que o Short pede ao revisor: o que passar evita imagem repetida
+
+
+def _fundos_de_reserva(texto, buscas, usados, cache):
+    """Vídeos reais claros e calmos para o Short não repetir imagem. Não gastam a cota de imagens de IA."""
+    termos = [t for t in dict.fromkeys(list(buscas) + random.sample(BUSCAS_MUSE, len(BUSCAS_MUSE))) if t]
+    termos = termos[:2] + [t for t in termos[2:] if t in BUSCAS_MUSE]
+    reservas = []
+    for n, termo in enumerate(termos[:RESERVAS_CURTO]):
         try:
-            clipe = SAIDA / f"short_clipe{50 + i:03}.mp4"
-            if duracao_audio(item["audio"]) >= 3.2 and baixar_clipe(buscas[(item["pi"] + 1) % len(buscas)], clipe, usados, cache, vertical=True):
-                extras.append({"trecho": item["trecho"], "fundo": ("video", clipe), "posicao": i})
+            clipe = SAIDA / f"short_clipe{50 + n:03}.mp4"
+            if baixar_clipe(termo, clipe, usados, cache, vertical=True):
+                reservas.append({"trecho": texto, "fundo": ("video", clipe)})
         except Exception as e:
-            log(f"  -> sem segunda imagem para a fala {i + 1} ({str(e)[:80]})")
-    return extras
+            log(f"  -> sem fundo de reserva para '{termo}' ({str(e)[:80]})")
+    return reservas
 
 
 def gerar_short(m):
@@ -1274,15 +1279,14 @@ def gerar_short(m):
             fundo = ("arte", imagem)
         elif baixar_clipe(buscas[pi % len(buscas)], clipe, usados, cache, vertical=True):
             fundo = ("video", clipe)
-        itens.append({"trecho": trecho, "fundo": fundo, "overlay": overlay, "audio": audio, "pi": pi})
+        itens.append({"trecho": trecho, "fundo": fundo, "overlay": overlay, "audio": audio})
     novo = _um_longo_por_dia() and os.getenv("MODELO_CURTO", "1") != "0" and all(legendas.tem(i["audio"]) for i in itens)
-    extras = _fundos_extras(itens, buscas, usados, cache) if novo else []
-    revisor.revisar(sys.modules[__name__], itens + extras, (1080, 1920), SAIDA, usados, cache, "short_")
+    reservas = _fundos_de_reserva(" ".join(i["trecho"] for i in itens), buscas, usados, cache) if novo else []
+    revisor.revisar(sys.modules[__name__], itens + reservas, (1080, 1920), SAIDA, usados, cache, "short_")
     video = SAIDA / "short.mp4"
     if novo:
         try:      # letra gigante, imagens deslizando e pergunta no fim (pedido do proprietário, 01/01/2027)
-            aprovados = {e["posicao"]: e["fundo"] for e in extras if e.get("nota", -1) >= revisor.NOTA_MINIMA}
-            modelo_curto.montar(sys.modules[__name__], m, itens, aprovados, SAIDA, video, m.get("fortes"))
+            modelo_curto.montar(sys.modules[__name__], m, itens, reservas, SAIDA, video, m.get("fortes"), revisor.NOTA_MINIMA)
         except Exception as e:
             novo = False
             print(f"::warning::O modelo novo do Short falhou ({str(e)[:200]}); este saiu no modelo antigo.", flush=True)
@@ -1546,6 +1550,8 @@ def main():
     verificar_ambiente(teste)
     if teste:
         arte.limitar(int(os.getenv("IMAGENS_NO_ENSAIO") or 3))     # a cota do dia é da publicação
+    else:      # a cota grátis (umas 170 imagens) volta 24 horas depois do uso, não à meia-noite: gastar tudo às 10h zerava as 10h do dia seguinte
+        arte.limitar(int(os.getenv("IMAGENS_POR_RODADA") or 80))
     SAIDA.mkdir(exist_ok=True)
     if so_short():
         gerar_so_short(teste)
