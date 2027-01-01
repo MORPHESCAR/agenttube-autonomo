@@ -9,6 +9,7 @@ from zoneinfo import ZoneInfo
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import estudos_diarios as ed
 import cenas
+import foto_real
 from PIL import Image
 
 RAIZ = ed.RAIZ
@@ -32,6 +33,7 @@ Responda SOMENTE com um JSON com as chaves:
 "tags": no formato "Livro capítulo · Tema" (ex.: "Mateus 6 · Ansiedade");
 "resumo": uma frase de até 200 caracteres;
 "cena": descrição em inglês, até 35 palavras, de uma fotografia realista e humanizada que ilustre o tema do título: pessoas reais em situação concreta, luz natural, rostos de costas, de perfil ou distantes, nunca Deus nem Jesus, sem texto escrito;
+"busca": lista com 4 buscas em inglês, de 2 ou 3 palavras comuns cada, para achar num banco de fotos uma foto real, clara e bonita ligada ao tema (ex.: "fishing boat lake", "wheat field sunrise"), sem nada sombrio;
 "corpo": o texto."""
 
 REVISAO = """Você é revisor de um blog bíblico evangélico brasileiro. Abaixo está uma reflexão. Corrija erros de português (ortografia brasileira, concordância, pontuação), qualquer afirmação bíblica, histórica ou psicológica imprecisa ou inventada (corrija ou remova) e marcas de texto de máquina. Troque palavras rebuscadas por simples. Garanta que o último parágrafo termine com uma pergunta ao leitor. Mantenha a voz de pastor, os parágrafos corridos, a primeira linha "Texto base: ..." e o tamanho. Sem marcadores, negrito, títulos nem travessão. Responda SOMENTE com um JSON {{"corpo": "..."}}.
@@ -73,6 +75,8 @@ def main():
         sys.exit("Titulo repetido. Nada publicado.")
     n = max([int(m.group(1)) for p in posts if (m := re.match(r"(\d+)-", p["arq"].name))] + [0]) + 1
     img = ""
+    buscas = r.get("busca") if isinstance(r.get("busca"), list) else str(r.get("busca") or "").split(";")
+    buscas = [re.sub(r"[^A-Za-z ]", " ", str(b)).strip()[:60] for b in buscas][:5]
     destino = RAIZ / "blog" / "img" / f"{nome}.jpg"
     tmp = destino.with_suffix(".png")
     estilo = "realistic documentary photograph, natural light, ordinary people, natural anatomy and hands, faces turned away or distant, fully clothed, soft film grain, no text, no letters, no watermark"
@@ -81,6 +85,8 @@ def main():
         alvo = int(w * 630 / 1200); topo = int((h - alvo) * 0.45)
         im.crop((0, topo, w, topo + alvo)).resize((1200, 630), Image.LANCZOS).save(destino, quality=88)
         tmp.unlink(); img = f"/img/{nome}.jpg"
+    elif foto_real.garantir(nome, buscas):      # sem imagem de IA: o texto já entra com uma foto real
+        img = f"/img/{nome}.jpg"
     resumo = re.sub(r"\s+", " ", str(r.get("resumo", ""))).strip()[:220]
     tags = re.sub(r"\s+", " ", str(r.get("tags", ""))).strip()
     cab = [f"titulo: {titulo}", f"slug: {nome}", f"data: {hoje}", f"serie: {serie}", f"tags: {tags}", f"resumo: {resumo}"]
@@ -88,6 +94,8 @@ def main():
         cab.append(f"imagem: {img}")
     elif r.get("cena"):          # sem cota agora: a descrição fica guardada e o fluxo "Fotos do blog" tenta de madrugada
         cab.append("cena: " + re.sub(r"\s+", " ", str(r["cena"])).strip()[:400])
+        if any(buscas):
+            cab.append("busca: " + "; ".join(b for b in buscas if b))
     (PASTA / f"{n:02d}-{nome}.md").write_text("\n".join(cab) + "\n---\n" + corpo + "\n", encoding="utf-8")
     print(f"ok: {titulo} ({len(corpo.split())} palavras)")
 

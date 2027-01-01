@@ -9,6 +9,7 @@ from zoneinfo import ZoneInfo
 RAIZ = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(RAIZ))
 import cenas
+import foto_real
 
 PASTA = RAIZ / "blog" / "estudos"
 LIVROS = [("Gênesis",50),("Êxodo",40),("Levítico",27),("Números",36),("Deuteronômio",34),("Josué",24),("Juízes",21),("Rute",4),
@@ -56,6 +57,7 @@ Responda SOMENTE com um JSON com estas chaves:
 "tema": o tema curto, em 2 a 4 palavras;
 "resumo": uma frase de até 200 caracteres;
 "cena": descrição em inglês, até 35 palavras, de uma fotografia realista e humanizada que ilustre o tema do título: pessoas reais em uma situação concreta ligada ao capítulo (roupas simples da época bíblica nas cenas históricas, ou pessoas de hoje quando o tema for de aplicação), em um cenário natural ou cotidiano, luz natural. Rostos de costas, de perfil ou distantes. Nunca represente Deus nem Jesus, sem texto escrito;
+"busca": lista com 4 buscas em inglês, de 2 ou 3 palavras comuns cada, para achar num banco de fotos uma foto real, clara e bonita ligada ao tema (ex.: "fishing boat lake", "wheat field sunrise"), sem nada sombrio;
 "corpo": o texto do estudo."""
 
 REVISAO = """Você é revisor de um blog bíblico evangélico brasileiro. Abaixo está um estudo de {livro} {cap}. Corrija: erros de português (ortografia brasileira, concordância, pontuação), qualquer afirmação histórica, bíblica ou teológica imprecisa ou inventada (remova ou corrija), e trechos com marcas de texto de máquina. Troque palavras rebuscadas por simples e deixe a voz de pastor falando ao leitor. Garanta que o último parágrafo termine com uma pergunta ao leitor. Mantenha a estrutura em parágrafos corridos e o tamanho. Não use marcadores, negrito, títulos nem travessão. Responda SOMENTE com um JSON {{"corpo": "..."}}.
@@ -141,6 +143,8 @@ def main():
         sys.exit(f"Estudo reprovado na checagem ({palavras} palavras). Nada publicado.")
     nome = f"{slug(livro)}-{cap}"
     img = ""
+    buscas = r.get("busca") if isinstance(r.get("busca"), list) else str(r.get("busca") or "").split(";")
+    buscas = [re.sub(r"[^A-Za-z ]", " ", str(b)).strip()[:60] for b in buscas][:5]
     destino = RAIZ / "blog" / "img" / f"estudo-{nome}.jpg"
     from PIL import Image
     tmp = destino.with_suffix(".png")
@@ -149,6 +153,8 @@ def main():
         alvo = int(w * 630 / 1200); topo = int((h - alvo) * 0.45)
         im.crop((0, topo, w, topo + alvo)).resize((1200, 630), Image.LANCZOS).save(destino, quality=88)
         tmp.unlink(); img = f"/img/estudo-{nome}.jpg"
+    elif foto_real.garantir(f"estudo-{nome}", buscas):      # sem imagem de IA: o texto já entra com uma foto real
+        img = f"/img/estudo-{nome}.jpg"
     titulo = re.sub(r"\s+", " ", str(r["titulo"])).strip()
     if not titulo.startswith(f"{livro} {cap}"):
         titulo = f"{livro} {cap}: {r.get('tema', 'estudo')}"
@@ -159,6 +165,8 @@ def main():
         cab.append(f"imagem: {img}")
     elif r.get("cena"):          # sem cota agora: a descrição fica guardada e o fluxo "Fotos do blog" tenta de madrugada
         cab.append("cena: " + re.sub(r"\s+", " ", str(r["cena"])).strip()[:400])
+        if any(buscas):
+            cab.append("busca: " + "; ".join(b for b in buscas if b))
     ordem_arq = f"{i:02d}-{cap:03d}"
     (PASTA / f"{ordem_arq}-{nome}.md").write_text("\n".join(cab) + "\n---\n" + corpo + "\n", encoding="utf-8")
     print(f"ok: {titulo} ({palavras} palavras)")
