@@ -120,8 +120,8 @@ def defeitos_do_texto(p):
 
 
 # ---------------------------------------------------------------- Gemini
-def perguntar(pedido, foto=None):
-    """Uma consulta, com ou sem foto. Devolve o JSON, ou None se o Gemini não atender."""
+def perguntar(pedido, foto=None, com_leves=True):
+    """Uma consulta, com ou sem foto. Devolve o JSON, ou None se o Gemini não atender. Os modelos leves só entram como reserva."""
     chave = os.getenv("GEMINI_API_KEY")
     if not chave:
         return None
@@ -130,7 +130,7 @@ def perguntar(pedido, foto=None):
         im = Image.open(foto).convert("RGB"); im.thumbnail((900, 900))
         b = BytesIO(); im.save(b, "JPEG", quality=82)
         partes.append({"inline_data": {"mime_type": "image/jpeg", "data": base64.b64encode(b.getvalue()).decode()}})
-    for modelo in ed.lista_modelos(chave):
+    for modelo in ed.lista_modelos(chave, com_leves=com_leves):
         try:
             r = ed._post(f"https://generativelanguage.googleapis.com/v1beta/models/{modelo}:generateContent", chave,
                          {"contents": [{"parts": partes}], "generationConfig": {"responseMimeType": "application/json", "temperature": 0.1}}, tentativas=2)
@@ -168,7 +168,8 @@ def corrigir_texto(p, erros):
     feitas = []
     if certos:
         votos = perguntar(CONFIRMAR + f"Texto: {p['titulo']} ({p['tags']})\n" + json.dumps(
-            [{"original": e["trecho"], "correcao": e["correcao"], "motivo": e.get("problema", "")} for e in certos], ensure_ascii=False))
+            [{"original": e["trecho"], "correcao": e["correcao"], "motivo": e.get("problema", "")} for e in certos], ensure_ascii=False),
+            com_leves=False)                    # mudar texto publicado exige um modelo principal; sem ele, fica para a próxima rodada
         if not isinstance(votos, list) or len(votos) != len(certos):
             return [], pendentes, True
         corpo, resumo, mudou = p["corpo"], p["resumo"], 0
