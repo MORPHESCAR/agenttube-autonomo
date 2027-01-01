@@ -1,4 +1,28 @@
 {
+ "estudo-genesis-10": {
+  "assinatura": "bd3e94639b5ba389",
+  "completa": false,
+  "correcoes": [],
+  "data": "2027-01-01 14:01",
+  "nota_da_foto": null,
+  "pendencias": []
+ },
+ "estudo-genesis-11": {
+  "assinatura": "1a4128c4dee046b6",
+  "completa": false,
+  "correcoes": [],
+  "data": "2027-01-01 14:01",
+  "nota_da_foto": null,
+  "pendencias": []
+ },
+ "estudo-genesis-12": {
+  "assinatura": "7447875bfe17b1ff",
+  "completa": true,
+  "correcoes": [],
+  "data": "2027-01-01 13:59",
+  "nota_da_foto": 8.0,
+  "pendencias": []
+ },
  "estudo-genesis-13": {
   "assinatura": "064288c6c99b4001",
   "completa": true,
@@ -45,6 +69,14 @@
   "nota_da_foto": 8.0,
   "pendencias": []
  },
+ "extra-sonhos": {
+  "assinatura": "cfb659346f81e1ff",
+  "completa": false,
+  "correcoes": [],
+  "data": "2027-01-01 14:00",
+  "nota_da_foto": null,
+  "pendencias": []
+ },
  "o-peso-de-prometer-o-que-nao-calculamos": {
   "assinatura": "524f0e4e272a6dd7",
   "completa": true,
@@ -67,6 +99,22 @@
   "correcoes": [],
   "data": "2027-01-01 12:22",
   "nota_da_foto": 10.0,
+  "pendencias": []
+ },
+ "quando-a-nossa-inadequacao-quer-nos-afastar-de-jesus": {
+  "assinatura": "836c2c0ffaee4fed",
+  "completa": true,
+  "correcoes": [],
+  "data": "2027-01-01 13:58",
+  "nota_da_foto": 9.0,
+  "pendencias": []
+ },
+ "quando-o-sofrimento-nos-faz-querer-passar-invisiveis": {
+  "assinatura": "a3597e1f8e92d84f",
+  "completa": false,
+  "correcoes": [],
+  "data": "2027-01-01 14:02",
+  "nota_da_foto": null,
   "pendencias": []
  }
 }
