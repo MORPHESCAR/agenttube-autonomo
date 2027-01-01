@@ -31,7 +31,7 @@ ESTILO_REAL = ("realistic documentary photograph, ordinary people in a real ever
                "natural anatomy, hands out of frame, one clear subject, no surgical masks, no text, no letters, "
                "no watermark")
 
-_COTA = {"acabou": False, "espera": 0}    # por execução: para de pedir quando a cota do dia acaba
+_COTA = {"acabou": False, "espera": 0, "feitas": 0}    # por execução: para de pedir quando a cota do dia acaba
 ESPERA_MAXIMA = 60                        # segundos somados de novas tentativas numa execução inteira
 
 _PRONTAS = {}      # trecho -> imagem (o Short reaproveita as do vídeo completo)
@@ -157,14 +157,32 @@ def criar(descricao, estilo, destino):
                 time.sleep(espera)
         imagem = (dados.get("result") or dados)["image"]
         Image.open(BytesIO(base64.b64decode(imagem))).convert("RGB").save(destino)
+        _COTA["feitas"] += 1
     except Exception as e:
         print(f"Cenas: imagem não criada ({str(e)[:150]})")
         return None
     return Path(destino)
 
 
-def movimento(indice, duracao, largura, altura):
-    """Filtro do ffmpeg: a câmera se move devagar sobre a imagem, alternando a direção a cada cena."""
+def _degrau(duracao, corte, quadro):
+    """Expressão do ffmpeg: 0 ou 1, trocando a cada 'corte' segundos. Cena curta não troca, para não piscar."""
+    if not corte or duracao < corte * 1.6:
+        return "0"
+    vezes = max(2, round(duracao / corte))
+    return f"mod(floor({quadro}/{max(1, int(duracao * 30 / vezes) + 1)}),2)"
+
+
+def reenquadrar(duracao, largura, altura, corte):
+    """Filtro do ffmpeg para vídeo real: aproxima e volta a cada poucos segundos, como troca de câmera."""
+    degrau = _degrau(duracao, corte, "on")
+    if degrau == "0":
+        return "null"
+    return (f"zoompan=z='1+0.16*{degrau}':x='iw/2-(iw/zoom/2)':y='(ih-ih/zoom)*0.38':d=1:s={largura}x{altura}:fps=30,setsar=1")
+
+
+def movimento(indice, duracao, largura, altura, corte=0):
+    """Filtro do ffmpeg: a câmera se move devagar sobre a imagem, alternando a direção a cada cena.
+    Com 'corte', o enquadramento também muda a cada tantos segundos, para a cena longa não ficar parada."""
     quadros = max(2, int(duracao * 30) + 1)
     p = f"(on/{quadros})"
     meio_x, meio_y = "iw/2-(iw/zoom/2)", "ih/2-(ih/zoom/2)"
@@ -174,6 +192,9 @@ def movimento(indice, duracao, largura, altura):
         (f"1.14-0.14*{p}", meio_x, meio_y),                       # afasta
         ("1.14", meio_x, f"(ih-ih/zoom)*(1-{p})"),                # sobe
     )[indice % 4]
+    degrau = _degrau(duracao, corte, "on")
+    if degrau != "0":
+        z = f"{z}+0.16*{degrau}"
     # amplia antes do zoompan para o movimento não tremer
     return (f"scale={largura * 2}:{altura * 2}:force_original_aspect_ratio=increase:flags=lanczos,"
             f"crop={largura * 2}:{altura * 2},"

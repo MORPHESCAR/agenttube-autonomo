@@ -168,6 +168,9 @@ def textos_dos_slides(m, override=None, maximo=10):
 # --------------------------------------------------------------------------
 
 def fonte(tamanho, negrito=True):
+    nossa = Path(__file__).resolve().parent / "fontes" / "texto" / "Montserrat-Bold.ttf"      # a mesma família da legenda falada
+    if nossa.exists():
+        return ImageFont.truetype(str(nossa), tamanho)
     nomes = (["DejaVuSerif-Bold.ttf", "georgiab.ttf"] if negrito else ["DejaVuSerif.ttf", "georgia.ttf"])
     for pasta in ("/usr/share/fonts/truetype/dejavu/", "C:/Windows/Fonts/", ""):
         for n in nomes:
@@ -339,7 +342,9 @@ def desenhar(fundo, texto, destino, rodape="Mentes Inspiradoras", maximo_fonte=6
     img = fundo.convert("RGBA")
     sombra = Image.new("RGBA", img.size, (0, 0, 0, 0))
     d = ImageDraw.Draw(sombra)
-    d.rectangle((0, 0, w, h), fill=(0, 0, 0, 105))
+    for y in range(h):      # sombra mais forte atrás do texto, no meio, e leve nas pontas: a foto não fica lavada
+        d.line((0, y, w, y), fill=(0, 0, 0, int(45 + 95 * max(0.0, 1 - (abs(y / h - 0.48) / 0.42) ** 2))))
+    d.rectangle((0, int(h * 0.9), w, h), fill=(0, 0, 0, 90))
     img = Image.alpha_composite(img, sombra)
     d = ImageDraw.Draw(img)
     caixa_l, caixa_a = int(w * 0.84), int(h * 0.62)
@@ -428,32 +433,35 @@ def montar_story(m, pasta, override):
 
 
 def _tela_gancho(titulo, destino):
-    """Camada transparente 1080x1920 com o tema do dia, no alto (a legenda falada fica embaixo)."""
+    """Camada transparente 1080x1920 com o tema do dia, no alto (a legenda falada fica embaixo).
+    Letra grande com contorno, sem faixa por trás; a última linha sai em dourado."""
     img = Image.new("RGBA", (1080, 1920), (0, 0, 0, 0))
     d = ImageDraw.Draw(img)
-    for i in range(40):
-        d.rectangle((0, 120 + i * 10, 1080, 129 + i * 10), fill=(0, 0, 0, int(150 * (1 - i / 40))))
-    f = fonte(76)
-    linhas, atual = [], ""
-    for palavra in limpar(titulo).split():
-        teste = f"{atual} {palavra}".strip()
-        if atual and f.getlength(teste) > 900:
+    for tam in range(104, 59, -4):
+        f, linhas, atual = fonte(tam), [], ""
+        for palavra in limpar(titulo).split():
+            teste = f"{atual} {palavra}".strip()
+            if atual and f.getlength(teste) > 920:
+                linhas.append(atual)
+                atual = palavra
+            else:
+                atual = teste
+        if atual:
             linhas.append(atual)
-            atual = palavra
-        else:
-            atual = teste
-    if atual:
-        linhas.append(atual)
-    for i, linha in enumerate(linhas[:4]):
-        d.text((540, 340 + i * 100), linha, font=f, fill=(255, 255, 255, 255), anchor="mt",
-               stroke_width=4, stroke_fill=(0, 0, 0, 255))
+        if len(linhas) <= 3:
+            break
+    linhas = linhas[:4]
+    for i, linha in enumerate(linhas):
+        ultima = len(linhas) > 1 and i == len(linhas) - 1
+        d.text((540, 330 + i * int(tam * 1.22)), linha, font=f, fill=(255, 215, 120, 255) if ultima else (255, 255, 255, 255),
+               anchor="mt", stroke_width=max(6, tam // 11), stroke_fill=(0, 0, 0, 255))
     img.save(destino)
 
 
 def _tela_fechamento(destino, so_short=False):
     fundo = imagem_de_fundo((1080, 1920), 5, False)
     desenhar(fundo, "Veja mais mensagens no YouTube" if so_short else "Assista à mensagem completa no YouTube", destino,
-             rodape="Mentes Inspiradoras", maximo_fonte=74)
+             rodape="Mentes Inspiradoras", maximo_fonte=100)
 
 
 def montar_reel(m, pasta, origem_video, override):

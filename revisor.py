@@ -34,6 +34,8 @@ CRITERIOS = (
     "meaning of the line; it takes a figurative word literally (e.g. surgical masks for a 'mask' of "
     "appearances); it has deformed bodies, hands or faces, impossible or artificial looking objects, or "
     "garbled text or watermarks; the main subject is unclear; or it could embarrass or offend. "
+    "Also give 5 or less when the frame is blurred or out of focus as a whole, nearly black, washed out, or shows "
+    "brand logos or app icons. "
     "Also give 5 or less to images that are dark, gloomy, stormy or ominous, to eerie silhouettes or lone "
     "figures against a dramatic sky, and to people who look artificial or unsettling. "
     "Natural, warm, calm photographs of ordinary people in real places are good. "
@@ -110,6 +112,8 @@ def revisar(agente, itens, tamanho, pasta, usados, cache, prefixo=""):
             cenas._PRONTAS.pop(item["trecho"], None)
     print(f"Revisor: {len(conferidos)} cenas conferidas, {aprovadas + trocadas} aprovadas no resultado final"
           f" ({trocadas} com fundo aprovado de outra cena).")
+    print(f"Cenas: {cenas._COTA['feitas']} imagens criadas até aqui nesta rodada"
+          f"{'; a cota do dia acabou' if cenas._COTA['acabou'] else ''}.")
 
 
 def _cobrir_reprovadas(itens):
