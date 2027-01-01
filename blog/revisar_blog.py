@@ -3,7 +3,7 @@
 
 Ordem: textos novos ou alterados primeiro; depois, alguns antigos por rodada, até a coleção inteira ter passado.
 Correção de texto é cirúrgica: troca só o trecho errado, e só quando uma segunda consulta confirma o erro. Estilo, opinião,
-aplicação e linha doutrinária não são tocados. Texto que não foi escrito pelo robô nunca é alterado: o achado vira pendência.
+aplicação e linha doutrinária não são tocados. Texto que não foi escrito pelo robô nunca é alterado, nem a foto dele: o achado vira pendência.
 Imagem faltando, estragada, repetida ou que não combina é trocada por foto real, e a nova passa pela mesma conferência.
 Tudo fica em blog/revisao.json. Sem o Gemini, as conferências que não dependem dele são feitas e o resto fica para a próxima rodada.
 
@@ -154,7 +154,8 @@ def valida(p, erro):
     if not isinstance(erro, dict):
         return False
     antes, depois = str(erro.get("trecho") or ""), ed.limpar(str(erro.get("correcao") or ""))
-    return (antes and depois and antes != depois and 3 <= len(antes) <= 400 and "\n" not in antes + depois
+    # espaço na ponta do trecho: a correção vem aparada e colaria as palavras vizinhas
+    return (antes and depois and antes != depois and antes == antes.strip() and 3 <= len(antes) <= 400 and "\n" not in antes + depois
             and (p["corpo"] + "\n" + p["resumo"]).count(antes) == 1 and not antes.startswith("Texto base")
             and abs(len(depois) - len(antes)) <= max(40, len(antes) // 2))
 
@@ -246,7 +247,7 @@ def revisar(p, colecao):
     n = nota(foto)
     if quebrada or (n is not None and n < NOTA_MINIMA):
         motivo = f"imagem {quebrada}" if quebrada else f"não combina: {str(foto.get('motivo', ''))[:160]}"
-        nova, trocou = trocar_foto(p, foto.get("buscas"), "quebrada" if quebrada else "nota")
+        nova, trocou = trocar_foto(p, foto.get("buscas"), "quebrada" if quebrada else "nota") if p["robo"] else (None, False)
         if trocou:
             ficha["correcoes"].append({"imagem": {"motivo": motivo, "nota_antes": n, "nota_depois": nova}})
             n = nova
@@ -263,7 +264,15 @@ def revisar(p, colecao):
     return ficha
 
 
+def perto_do_video(agora):
+    """A cota grátis do Gemini é a mesma do vídeo das 10h e das 22h: a revisão não começa logo antes nem durante a montagem."""
+    minuto = agora.hour * 60 + agora.minute
+    return 8 * 60 + 50 <= minuto < 10 * 60 + 30 or 20 * 60 + 50 <= minuto < 22 * 60 + 50
+
+
 def main():
+    if perto_do_video(datetime.now(ZoneInfo("America/Sao_Paulo"))):
+        print("Hora do vídeo: a revisão fica para a próxima rodada."); return
     estado, colecao = ler_estado(), todos()
     def falta(p):
         f = estado.get(p["nome"])
@@ -299,11 +308,12 @@ def no_ar():
             fim = re.sub(r"[*_`]", "", p["corpo"].split("\n\n")[-1])[-60:]
             if fim not in re.sub(r"<[^>]+>", "", pagina):
                 return "a página está com uma versão antiga ou cortada do texto"
-            if f"/img/{p['foto'].name}" not in pagina:
-                return "a página está sem a foto"
-            with abrir(f"https://{dominio}/img/{p['foto'].name}") as r:
-                if len(r.read()) != p["foto"].stat().st_size:
-                    return "a foto publicada é outra"
+            if p["foto"].is_file():                # texto sem foto é avisado pelo Plantão: repetir esta rodada não resolveria
+                if f"/img/{p['foto'].name}" not in pagina:
+                    return "a página está sem a foto"
+                with abrir(f"https://{dominio}/img/{p['foto'].name}") as r:
+                    if len(r.read()) != p["foto"].stat().st_size:
+                        return "a foto publicada é outra"
             som = re.search(r'src="(/audio/[^"]+\.mp3[^"]*)"', pagina)
             if som:
                 with abrir(f"https://{dominio}{som[1]}") as r:

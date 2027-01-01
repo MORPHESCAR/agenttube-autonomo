@@ -14,13 +14,12 @@ on:
 permissions:
   contents: write
 
-concurrency:
-  group: blog-publicar
-  cancel-in-progress: false
-
 jobs:
   revisar:
     if: github.event_name != 'workflow_run' || github.event.workflow_run.conclusion != 'cancelled'
+    concurrency:            # no trabalho, e não no fluxo: a rodada pulada pelo "if" não entra na fila nem derruba o estudo que espera
+      group: blog-publicar
+      cancel-in-progress: false
     runs-on: ubuntu-latest
     timeout-minutes: 40
     steps:
