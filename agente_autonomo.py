@@ -369,6 +369,24 @@ def _chave_gemini():
     return chave
 
 
+ESPERA_MAXIMA_COTA = 65      # segundos: o limite por minuto do Gemini sempre volta dentro disso
+
+
+def _recusa_por_cota(erro):
+    """Lê por que o Gemini recusou (429). Devolve (cota_do_dia, segundos de espera ou None).
+
+    O Gemini não manda Retry-After: o prazo vem no corpo da resposta (conferido em 01/01/2027). Sem ler isso, o agente insistia
+    em 5 segundos, gastava os modelos todos em um minuto e o revisor desistia com cenas por conferir."""
+    try:
+        detalhes = json.loads(erro.read().decode("utf-8", "replace"))["error"].get("details") or []
+        do_dia = any("PerDay" in str(v.get("quotaId")) for d in detalhes for v in d.get("violations") or [])
+        prazos = [float(str(d["retryDelay"]).rstrip("s")) for d in detalhes if d.get("retryDelay")]
+        espera = max(prazos) if prazos else None
+        return do_dia or (espera or 0) > ESPERA_MAXIMA_COTA, espera
+    except Exception:
+        return False, None
+
+
 def _http_json(url, chave, corpo=None, timeout=120, tentativas=3):
     """Faz requisição JSON com retentativas e backoff para erros transitórios (429/5xx/rede)."""
     payload = None if corpo is None else json.dumps(corpo).encode("utf-8")
@@ -388,6 +406,13 @@ def _http_json(url, chave, corpo=None, timeout=120, tentativas=3):
             espera = 5 * (2 ** tentativa) + random.uniform(0, 2)
             if retry_after and retry_after.isdigit():
                 espera = min(60.0, max(espera, float(retry_after)))
+            if e.code == 429:
+                do_dia, prazo = _recusa_por_cota(e)
+                if do_dia:                       # insistir não adianta: quem chamou passa ao próximo modelo
+                    log("  -> sem cota neste modelo por hoje; seguindo para o próximo.")
+                    raise
+                if prazo:
+                    espera = min(ESPERA_MAXIMA_COTA, max(espera, prazo + 1))
             log(f"  -> API retornou HTTP {e.code}; tentando novamente em {espera:.0f}s...")
             time.sleep(espera)
         except (urllib.error.URLError, TimeoutError, ConnectionError) as e:
