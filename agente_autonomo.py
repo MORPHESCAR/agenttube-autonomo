@@ -605,7 +605,7 @@ FORA_DO_TEMA = set("""
     loneliness abandoned ruin rubble debri decay cemetery cigarette smoking gun weapon war soldier
     bikini swimwear swimsuit lingerie sexy erotic workout cardio hiit fitnes fitness gym yoga skateboard skateboarding
     bean espresso cocktail wine beer alcohol party nightclub
-    mask pandemic epidemic covid lipstick makeup salon smartphone programmer bacon meat amusement rollercoaster fairground pool
+    mask pandemic epidemic covid lipstick makeup salon smartphone programmer bacon meat frying pancake banana soccer football stadium amusement rollercoaster fairground pool
     chess poker casino christma santa halloween buddha buddhist buddhism hindu hinduism mosque islam greenscreen chroma
 """.split())
 BICHO_DA_BIBLIA = {"sheep", "lamb", "dove", "bird", "sparrow", "eagle", "lion", "donkey", "horse", "camel", "deer", "fish", "fishing", "rooster",
