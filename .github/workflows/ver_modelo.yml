@@ -19,7 +19,7 @@ jobs:
       - uses: actions/setup-python@v6
         with:
           python-version: '3.11'
-      - run: pip install edge-tts gTTS pillow google-api-python-client google-auth-oauthlib
+      - run: pip install -c requisitos.trava.txt edge-tts gTTS pillow google-api-python-client google-auth-oauthlib
       - name: Listar modelos
         env:
           GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}

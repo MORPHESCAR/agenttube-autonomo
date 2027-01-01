@@ -37,7 +37,7 @@ jobs:
       - uses: actions/setup-python@v6
         with:
           python-version: '3.11'
-      - run: pip install -q pillow
+      - run: pip install -c requisitos.trava.txt -q pillow
       - name: Avaliar e mesclar o que for só dados válidos
         env:
           GH_TOKEN: ${{ github.token }}

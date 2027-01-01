@@ -37,7 +37,7 @@ jobs:
       - name: Instalar FFmpeg e bibliotecas
         run: |
           sudo apt-get update -qq && sudo apt-get install -y -qq ffmpeg fonts-dejavu-core
-          pip install -q edge-tts gTTS pillow google-api-python-client google-auth-oauthlib azure-cognitiveservices-speech==1.53.1
+          pip install -c requisitos.trava.txt -q edge-tts gTTS pillow google-api-python-client google-auth-oauthlib azure-cognitiveservices-speech==1.53.1
       - name: Conferir e montar
         env:
           RAMO: ${{ startsWith(github.ref_name, 'ensaio/') && github.ref_name || inputs.imagens && '--imagens' || '' }}

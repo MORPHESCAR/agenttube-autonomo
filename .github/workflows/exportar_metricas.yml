@@ -26,7 +26,7 @@ jobs:
           python-version: '3.11'
 
       - name: Instalar bibliotecas
-        run: pip install edge-tts pillow google-api-python-client google-auth-oauthlib
+        run: pip install -c requisitos.trava.txt edge-tts pillow google-api-python-client google-auth-oauthlib
 
       - name: Exportar (só lê os números)
         shell: bash

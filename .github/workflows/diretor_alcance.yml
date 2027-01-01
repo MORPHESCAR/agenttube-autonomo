@@ -44,7 +44,7 @@ jobs:
           python-version: '3.11'
 
       - name: Instalar bibliotecas
-        run: pip install google-api-python-client google-auth-oauthlib
+        run: pip install -c requisitos.trava.txt google-api-python-client google-auth-oauthlib
 
       - name: Cuidar do alcance (playlists, links e comentários; não toca no código)
         env:
