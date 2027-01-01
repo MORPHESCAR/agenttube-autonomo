@@ -48,6 +48,18 @@ def eh_calmo(*textos):
     return len(CALMO.findall(" ".join(textos))) >= 2
 
 
+CITADOS = {"Deus", "Jesus", "Cristo", "Senhor", "Pai", "Espírito", "Santo", "Bíblia", "Ele", "Dele", "Nele", "Lhe", "Te", "Teu", "Tua"}
+
+
+def _depende_do_resto(f, falado):
+    """A pergunta só faz sentido para quem ouviu a mensagem inteira? ("Vamos orar juntos?", "Como viver isso?", "a história da Camila?")"""
+    nomes = set(re.findall(r"(?<=\s)[A-ZÀ-Ú]\w+", f)) - CITADOS
+    return bool(re.match(r"(?i)vamos\b", f) or ":" in f
+                or re.search(r"(?i)\b(n?isso|disso|n?isto|disto|aquilo|[nd]?ess[ae]s?|[nd]?est[ae]s? (?:promessa|palavra|texto|história|passagem|versículo)s?|"
+                             r"[nd]?aquel[ae]s?|texto|versículo|passagem)\b", f)
+                or any(n not in falado for n in nomes))
+
+
 def pergunta_final(paragrafos, falado):
     """Pergunta do próprio texto que ainda não foi dita neste Short; sem nenhuma, a pergunta de sempre do canal.
     Vazio quando o trecho já termina perguntando."""
@@ -55,7 +67,7 @@ def pergunta_final(paragrafos, falado):
         return ""
     frases = [f.strip() for p in paragrafos for f in re.split(r"(?<=[.!?])\s+", p.strip())]
     boas = [f for f in frases if f.endswith("?") and 12 <= len(f) <= 75 and f not in falado
-            and not re.match(r"(?i)(mas|e|então|por isso|ele|ela|isso|porque|ou)\b", f)]
+            and not re.match(r"(?i)(mas|e|então|por isso|ele|ela|eles|elas|isso|porque|ou)\b", f) and not _depende_do_resto(f, falado)]
     return boas[-1] if boas else PERGUNTA_PADRAO
 
 
