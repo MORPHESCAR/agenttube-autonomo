@@ -137,7 +137,7 @@ def ler_publicacao(log, inicio):
     sem_nota = [(int(a), int(b)) for a, b in re.findall(r"Revisor: (\d+) de (\d+) cenas foram ao vídeo sem conferência", log)]
     if sem_nota:
         r.append(("semrevisao", ATENCAO, "Cenas foram ao vídeo sem conferência", " e ".join(f"{a} de {b}" for a, b in sem_nota)
-                  + " cenas: o Gemini não atendeu no prazo.", "Claude"))
+                  + " cenas: o Gemini não deu nota a elas, ou o vídeo passou do limite de cenas por revisão.", "Claude"))
     return r
 
 

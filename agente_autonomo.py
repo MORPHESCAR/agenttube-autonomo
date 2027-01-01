@@ -370,6 +370,7 @@ def _chave_gemini():
 
 
 ESPERA_MAXIMA_COTA = 65      # segundos: o limite por minuto do Gemini sempre volta dentro disso
+_espera_cota = {"resta": 600}   # soma das esperas longas por rodada; passado isso, volta a espera curta e a publicação não atrasa mais
 
 
 def _recusa_por_cota(erro):
@@ -409,10 +410,11 @@ def _http_json(url, chave, corpo=None, timeout=120, tentativas=3):
             if e.code == 429:
                 do_dia, prazo = _recusa_por_cota(e)
                 if do_dia:                       # insistir não adianta: quem chamou passa ao próximo modelo
-                    log("  -> sem cota neste modelo por hoje; seguindo para o próximo.")
+                    log("  -> sem cota neste modelo agora; seguindo para o próximo.")
                     raise
-                if prazo:
-                    espera = min(ESPERA_MAXIMA_COTA, max(espera, prazo + 1))
+                if prazo and prazo + 1 > espera and _espera_cota["resta"] > 0:
+                    espera = min(ESPERA_MAXIMA_COTA, prazo + 1)
+                    _espera_cota["resta"] -= espera
             log(f"  -> API retornou HTTP {e.code}; tentando novamente em {espera:.0f}s...")
             time.sleep(espera)
         except (urllib.error.URLError, TimeoutError, ConnectionError) as e:

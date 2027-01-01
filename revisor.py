@@ -105,7 +105,7 @@ def revisar(agente, itens, tamanho, pasta, usados, cache, prefixo=""):
             if fila and not _acabou_o_tempo():
                 _revisar_lote(agente, fila, tamanho, pasta, usados, cache,
                               prefixo + (f"l{lote // MAXIMO_POR_CONSULTA}_" if lote else "") + ("v2_" if volta == 2 else ""))
-        faltam = sum("nota" not in i for i in todos)
+        faltam = sum("nota" not in i for i in todos if not i.get("reserva"))
         if volta == 2 or not faltam or time.monotonic() + PAUSA_ENTRE_VOLTAS >= _limite["fim"]:
             break
         print(f"Revisor: {faltam} cenas ainda sem conferência; nova volta em {PAUSA_ENTRE_VOLTAS}s.")
@@ -163,7 +163,7 @@ def _cobrir_reprovadas(itens):
 
 
 def _revisar_lote(agente, fila, tamanho, pasta, usados, cache, prefixo):
-    """Devolve False quando não vale a pena tentar o lote seguinte."""
+    """Avalia e troca os fundos de um lote. Devolve False se parou no meio (Gemini sem resposta ou prazo no fim)."""
     for item in fila:
         item["original"] = item["fundo"][0]
     for rodada in (1, 2, 3):
