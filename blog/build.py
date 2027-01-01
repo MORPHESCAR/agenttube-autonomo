@@ -209,9 +209,21 @@ def cuidado(p):
 def link_whats(*linhas):
     return "https://wa.me/?text=" + quote("\n\n".join(linhas), safe="")
 
+DESENHOS = {
+    "whats": ("6 6 12 12", "M12.031 6.172c-3.181 0-5.767 2.586-5.768 5.766-.001 1.298.38 2.27 1.019 3.287l-.582 2.128 2.182-.573c.978.58 1.911.928 3.145.929 3.178 0 5.767-2.587 5.768-5.766.001-3.187-2.575-5.77-5.764-5.771zm3.392 8.244c-.144.405-.837.774-1.17.824-.299.045-.677.063-1.092-.069-.252-.08-.575-.187-.988-.365-1.739-.751-2.874-2.502-2.961-2.617-.087-.116-.708-.94-.708-1.793s.448-1.273.607-1.446c.159-.173.346-.217.462-.217l.332.006c.106.005.249-.04.39.298.144.347.491 1.2.534 1.287.043.087.072.188.014.304-.058.116-.087.188-.173.289l-.26.304c-.087.086-.177.18-.076.354.101.174.449.741.964 1.201.662.591 1.221.774 1.394.86s.274.072.376-.043c.101-.116.433-.506.549-.68.116-.173.231-.145.39-.087s1.011.477 1.184.564.289.13.332.202c.045.072.045.419-.1.824z"),
+    "audio": ("0 0 24 24", "M12 14c1.66 0 3-1.34 3-3V5c0-1.66-1.34-3-3-3S9 3.34 9 5v6c0 1.66 1.34 3 3 3zm5.91-3c-.49 0-.9.36-.98.85C16.52 14.2 14.47 16 12 16s-4.52-1.8-4.93-4.15c-.08-.49-.49-.85-.98-.85-.61 0-1.09.54-1 1.14.49 3 2.89 5.35 5.91 5.78V20c0 .55.45 1 1 1s1-.45 1-1v-2.08c3.02-.43 5.42-2.78 5.91-5.78.1-.6-.39-1.14-1-1.14z"),
+    "mais": ("0 0 24 24", "M18 16.08c-.76 0-1.44.3-1.96.77L8.91 12.7c.05-.23.09-.46.09-.7s-.04-.47-.09-.7l7.05-4.11c.54.5 1.25.81 2.04.81 1.66 0 3-1.34 3-3s-1.34-3-3-3-3 1.34-3 3c0 .24.04.47.09.7L8.04 9.81C7.5 9.31 6.79 9 6 9c-1.66 0-3 1.34-3 3s1.34 3 3 3c.79 0 1.5-.31 2.04-.81l7.12 4.16c-.05.21-.08.43-.08.65 0 1.61 1.31 2.92 2.92 2.92s2.92-1.31 2.92-2.92c0-1.61-1.31-2.92-2.92-2.92z"),
+    "x": ("0 0 24 24", "M18.244 2.25h3.308l-7.227 8.26 8.502 11.24H16.17l-5.214-6.817L4.99 21.75H1.68l7.73-8.835L1.254 2.25H8.08l4.713 6.231zm-1.161 17.52h1.833L7.084 4.126H5.117z"),
+    "copiar": ("0 0 24 24", "M16 1H4c-1.1 0-2 .9-2 2v14h2V3h12V1zm3 4H8c-1.1 0-2 .9-2 2v14c0 1.1.9 2 2 2h11c1.1 0 2-.9 2-2V7c0-1.1-.9-2-2-2zm0 16H8V7h11v14z"),
+}
+
+def desenho(nome):
+    caixa, traco = DESENHOS[nome]
+    return f'<svg viewBox="{caixa}" aria-hidden="true"><path d="{traco}"/></svg>'
+
 def botao(acao, nome):
     """Nasce escondido: o compartilhar.js só mostra o que o aparelho consegue fazer."""
-    return f'<button type="button" data-acao="{acao}" hidden><b aria-live="polite">{nome}</b></button>'
+    return f'<button type="button" data-acao="{acao}" hidden>{desenho(acao)}<b aria-live="polite">{nome}</b></button>'
 
 def dados_compartilhar(cfg, p, mp3):
     """O que o compartilhar.js precisa saber do texto, em atributos do <article>."""
@@ -226,10 +238,11 @@ def compartilhar(cfg, p, mp3):
     link = f"https://{cfg['dominio']}{p['url']}"
     whats = link_whats(f"*{p['titulo']}*", p["resumo"], link)
     x = f"https://x.com/intent/post?text={quote(p['titulo'], safe='')}&url={quote(link, safe='')}"
-    return ('<section class="compartilhar" aria-labelledby="enviar"><h2 id="enviar">Conhece alguém que precisa desta mensagem?</h2><div class="botoes">'
-            f'<a class="forte" href="{esc(whats)}" target="_blank" rel="noopener">Enviar no WhatsApp</a>'
+    return ('<section class="compartilhar" aria-labelledby="enviar"><h2 id="enviar">Conhece alguém que precisa desta mensagem?</h2>'
+            '<p class="sub">Espalhe fé e inspiração enviando este conteúdo para quem você ama.</p><div class="botoes">'
+            f'<a class="forte" href="{esc(whats)}" target="_blank" rel="noopener">{desenho("whats")}<b>Enviar no WhatsApp</b></a>'
             f'{botao("audio", "Enviar o áudio") if mp3 else ""}{botao("mais", "Instagram e outros")}'
-            f'<a href="{esc(x)}" target="_blank" rel="noopener">Postar no X</a>{botao("copiar", "Copiar link")}</div></section>')
+            f'<a href="{esc(x)}" target="_blank" rel="noopener">{desenho("x")}<b>Postar no X</b></a>{botao("copiar", "Copiar link")}</div></section>')
 
 def continuar(p, posts, estudos):
     """Fim da página: capítulo anterior e próximo nos estudos; textos da mesma série nas reflexões."""
