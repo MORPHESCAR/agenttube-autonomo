@@ -35,13 +35,25 @@ jobs:
               except Exception: return "corpo sem detalhe"
               v = [(x.get("quotaId"), x.get("quotaValue")) for i in d for x in i.get("violations", [])]
               return v, [i["retryDelay"] for i in d if "retryDelay" in i]
-          for n in m:
-              req = urllib.request.Request(f"https://generativelanguage.googleapis.com/v1beta/models/{n}:generateContent",
-                  data=json.dumps({"contents": [{"parts": [{"text": "Responda só: ok"}]}]}).encode(),
-                  headers={"x-goog-api-key": a._chave_gemini(), "Content-Type": "application/json"})
-              try:
-                  with urllib.request.urlopen(req, timeout=60) as r: print(n, r.status, "atendeu")
-              except urllib.error.HTTPError as e:
-                  print(n, e.code, "Retry-After:", e.headers.get("Retry-After"), motivo(e.read().decode("utf-8", "replace")))
-              except Exception as e: print(n, type(e).__name__)
+          import time
+          def limpo(t):      # o registro é público: nada de identificação do projeto nem da chave
+              return re.sub(r"projects?/[^\s\",]+|\b\d{9,}\b|AIza[\w-]+", "(oculto)", t)
+          ordem = [x for x in m if "flash" in x and "preview" not in x] * 1
+          for n in ordem + ["gemini-3-flash-preview"]:
+              for k in range(7 if "preview" not in n else 3):
+                  t0 = time.time()
+                  req = urllib.request.Request(f"https://generativelanguage.googleapis.com/v1beta/models/{n}:generateContent",
+                      data=json.dumps({"contents": [{"parts": [{"text": "Responda só: ok"}]}]}).encode(),
+                      headers={"x-goog-api-key": a._chave_gemini(), "Content-Type": "application/json"})
+                  try:
+                      with urllib.request.urlopen(req, timeout=40) as r: res = "200"
+                  except urllib.error.HTTPError as e:
+                      res = str(e.code)
+                      if e.code == 429:
+                          corpo = e.read().decode("utf-8", "replace")
+                          d = json.loads(corpo)["error"]
+                          res += " " + limpo(d.get("message", "")).replace("\n", " / ")[:700] + " || " + limpo(json.dumps(d.get("details")))[:900]
+                  except Exception as e: res = type(e).__name__
+                  print("DIAG", time.strftime("%H:%M:%S"), n, k, f"{time.time()-t0:.1f}s", res, flush=True)
+                  if res.startswith("429") and k >= 3: break
           PY
