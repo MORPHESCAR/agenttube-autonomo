@@ -14,12 +14,12 @@ on:
         default: ''
 
 permissions:
-  contents: read
+  contents: write
 
 jobs:
   testar:
     runs-on: ubuntu-latest
-    timeout-minutes: 30
+    timeout-minutes: 60
 
     steps:
       - name: Baixar código
@@ -58,3 +58,10 @@ jobs:
             saida/short.mp4
             saida/short_final.mp4
             saida/*cena*.png
+
+      - name: Entregar o ensaio num ramo
+        run: |
+          mkdir /tmp/e && ffmpeg -loglevel error -i saida/completo.mp4 -vf scale=854:-2 -c:v libx264 -preset veryfast -crf 27 -c:a aac -b:a 96k /tmp/e/longo.mp4
+          cp saida/mensagem.json /tmp/e/
+          cd /tmp/e && git init -q -b ensaio/resultado-longo && git config user.name ensaio && git config user.email noreply@anthropic.com
+          git add -A && git commit -qm "ensaio [skip ci]" && git push -qf "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}" ensaio/resultado-longo
