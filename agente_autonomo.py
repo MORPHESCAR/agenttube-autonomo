@@ -23,6 +23,7 @@ import asyncio
 import cenas as arte
 import episodio
 import legendas
+import modelo_curto
 import leitura_biblica
 import revisor
 import titulos
@@ -1186,7 +1187,9 @@ def escolher_curto(m):
     minimo, maximo = LETRAS_CURTO
     prompt = (f"{INSTRUCAO_CURTO}\n\nA soma das frases escolhidas deve ter de {minimo} a {maximo} caracteres; o tamanho de cada uma está entre "
               "parênteses. Crie também um título de até 60 caracteres, sem prometer o que o trecho não entrega. "
-              'Responda só com JSON: {"inicio": 0, "fim": 2, "titulo": "..."}\n\n'
+              "Em \"fortes\", copie do trecho escolhido, sem contar a primeira frase, 2 ou 3 palavras soltas que carregam o sentido da mensagem "
+              "(substantivos ou verbos com peso, de frases diferentes). "
+              'Responda só com JSON: {"inicio": 0, "fim": 2, "titulo": "...", "fortes": ["...", "..."]}\n\n'
               f"Título do vídeo: {m['titulo']}\nFrases numeradas:\n" + "\n".join(f"{i} ({len(t)}): {t}" for i, (_, t) in enumerate(frases)))
     try:
         chave = _chave_gemini()
@@ -1207,6 +1210,7 @@ def escolher_curto(m):
                 if not minimo * 0.7 <= _tamanho(frases, i, f) <= maximo:
                     raise ValueError(f"trecho com {_tamanho(frases, i, f)} caracteres")
                 escolha, titulo = (i, f), _limpar(r.get("titulo", "")) or m["titulo"]
+                m["fortes"] = r["fortes"] if isinstance(r.get("fortes"), list) else []
                 break
             except Exception as e:
                 log(f"  -> escolha do trecho curto falhou com {modelo} ({str(e)[:100]})")
@@ -1217,6 +1221,26 @@ def escolher_curto(m):
     for pi, t in frases[i:f + 1]:
         por_paragrafo[pi] = f"{por_paragrafo.get(pi, '')} {t}".strip()
     return [(pi, parte) for pi, texto in por_paragrafo.items() for parte in dividir(texto, 90)], titulo
+
+
+RESERVAS_CURTO = 7      # fundos a mais que o Short pede ao revisor: o que passar evita imagem repetida
+
+
+def _fundos_de_reserva(texto, buscas, usados, cache):
+    """Vídeos reais claros e calmos para o Short não repetir imagem. Não gastam a cota de imagens de IA."""
+    termos = [t for t in dict.fromkeys(list(buscas) + random.sample(BUSCAS_MUSE, len(BUSCAS_MUSE))) if t]
+    termos = termos[:2] + [t for t in termos[2:] if t in BUSCAS_MUSE]
+    reservas, limite = [], time.monotonic() + 180
+    for n, termo in enumerate(termos[:RESERVAS_CURTO]):
+        if time.monotonic() > limite:
+            break
+        try:
+            clipe = SAIDA / f"short_reserva{n:03}.mp4"
+            if baixar_clipe(termo, clipe, usados, cache, vertical=True):
+                reservas.append({"trecho": texto, "fundo": ("video", clipe), "reserva": True})
+        except Exception as e:
+            log(f"  -> sem fundo de reserva para '{termo}' ({str(e)[:80]})")
+    return reservas
 
 
 def gerar_short(m):
@@ -1258,16 +1282,25 @@ def gerar_short(m):
         elif baixar_clipe(buscas[pi % len(buscas)], clipe, usados, cache, vertical=True):
             fundo = ("video", clipe)
         itens.append({"trecho": trecho, "fundo": fundo, "overlay": overlay, "audio": audio})
-    revisor.revisar(sys.modules[__name__], itens, (1080, 1920), SAIDA, usados, cache, "short_")
-    for i, item in enumerate(itens):
-        parte = SAIDA / f"short_parte{i:03}.mp4"
-        renderizar_parte(item["fundo"], item["overlay"], item["audio"], parte, (1080, 1920))
-        partes.append(parte)
-
-    lista, video = SAIDA / "short_lista.txt", SAIDA / "short.mp4"
-    lista.write_text("".join(f"file '{p.name}'\n" for p in partes), encoding="utf-8")
-    subprocess.run(["ffmpeg", "-y", "-loglevel", "error", "-f", "concat", "-safe", "0",
-                    "-i", str(lista), "-c", "copy", str(video)], check=True)
+    novo = _um_longo_por_dia() and os.getenv("MODELO_CURTO", "1") != "0" and all(legendas.tem(i["audio"]) for i in itens)
+    reservas = _fundos_de_reserva(" ".join(i["trecho"] for i in itens), buscas, usados, cache) if novo else []
+    revisor.revisar(sys.modules[__name__], itens + reservas, (1080, 1920), SAIDA, usados, cache, "short_")
+    video = SAIDA / "short.mp4"
+    if novo:
+        try:      # letra gigante, imagens deslizando e pergunta no fim (pedido do proprietário, 01/01/2027)
+            modelo_curto.montar(sys.modules[__name__], m, itens, reservas, SAIDA, video, m.get("fortes"), revisor.NOTA_MINIMA)
+        except Exception as e:
+            novo = False
+            print(f"::warning::O modelo novo do Short falhou ({str(e)[:200]}); este saiu no modelo antigo.", flush=True)
+    if not novo:
+        for i, item in enumerate(itens):
+            parte = SAIDA / f"short_parte{i:03}.mp4"
+            renderizar_parte(item["fundo"], item["overlay"], item["audio"], parte, (1080, 1920))
+            partes.append(parte)
+        lista = SAIDA / "short_lista.txt"
+        lista.write_text("".join(f"file '{p.name}'\n" for p in partes), encoding="utf-8")
+        subprocess.run(["ffmpeg", "-y", "-loglevel", "error", "-f", "concat", "-safe", "0",
+                        "-i", str(lista), "-c", "copy", str(video)], check=True)
     duracao = duracao_audio(video)
     if duracao > 180:
         raise RuntimeError(f"Short ficou longo demais ({duracao:.0f}s)")
@@ -1519,6 +1552,8 @@ def main():
     verificar_ambiente(teste)
     if teste:
         arte.limitar(int(os.getenv("IMAGENS_NO_ENSAIO") or 3))     # a cota do dia é da publicação
+    else:      # a cota grátis (umas 170 imagens) volta 24 horas depois do uso, não à meia-noite: gastar tudo às 10h zerava as 10h do dia seguinte
+        arte.limitar(int(os.getenv("IMAGENS_POR_RODADA") or 80))
     SAIDA.mkdir(exist_ok=True)
     if so_short():
         gerar_so_short(teste)

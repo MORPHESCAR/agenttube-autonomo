@@ -104,7 +104,7 @@ def revisar(agente, itens, tamanho, pasta, usados, cache, prefixo=""):
     for item in itens:
         if "melhor" in item:
             item["fundo"] = item["melhor"]
-    conferidos = [i["nota"] for i in itens if "nota" in i]
+    conferidos = [i["nota"] for i in itens if "nota" in i and not i.get("reserva")]
     if not conferidos:
         return
     aprovadas = sum(n >= NOTA_MINIMA for n in conferidos)
@@ -114,6 +114,8 @@ def revisar(agente, itens, tamanho, pasta, usados, cache, prefixo=""):
         print(f"Revisor: não consegui cobrir as reprovadas ({str(e)[:100]})")
         trocadas = 0
     for item in itens:
+        if item.get("reserva"):
+            continue
         if "melhor" in item and item["fundo"][0] == "arte":        # o Short reaproveita a imagem aprovada
             cenas._PRONTAS[item["trecho"]] = Path(item["fundo"][1])
         elif "melhor" in item and item["original"] == "arte":      # a imagem foi reprovada e virou vídeo: o longo não a herda
@@ -130,7 +132,7 @@ def _cobrir_reprovadas(itens):
     for n, item in enumerate(itens):
         usos.setdefault(str(item["fundo"][1]), []).append(n)
     aprovados = {str(i["fundo"][1]): (i["fundo"], i["nota"]) for i in itens if i.get("nota", -1) >= NOTA_MINIMA}
-    faltam = [n for n, i in enumerate(itens) if 0 <= i.get("nota", -1) < NOTA_MINIMA]
+    faltam = [n for n, i in enumerate(itens) if 0 <= i.get("nota", -1) < NOTA_MINIMA and not i.get("reserva")]
     total = len(faltam)
     for maximo, distancia in FAIXAS:
         restam = []
@@ -177,7 +179,7 @@ def _revisar_lote(agente, fila, tamanho, pasta, usados, cache, prefixo):
         if rodada == 3:
             break
         fila = []
-        for n, item in enumerate(reprovados):
+        for n, item in enumerate(i for i in reprovados if not i.get("reserva")):      # reserva reprovada só sai da lista
             if _acabou_o_tempo():
                 return False
             novo = _trocar(agente, item, rodada, tamanho, Path(pasta) / f"{prefixo}troca{rodada}_{n:03}",

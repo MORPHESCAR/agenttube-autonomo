@@ -33,6 +33,8 @@ from pathlib import Path
 
 from PIL import Image, ImageDraw, ImageFont
 
+import modelo_curto
+
 BASE = Path(__file__).resolve().parent
 BRASILIA = timezone(timedelta(hours=-3))
 CONTA = "mentesinspiradoras72026"
@@ -472,6 +474,15 @@ def montar_reel(m, pasta, origem_video, override):
         raise RuntimeError(f"o Short não serve como Reel (duração {dur:.0f}s, {v['width']}x{v['height']}, áudio {bool(a)})")
     if dur > 84:
         raise RuntimeError(f"o Short tem {dur:.0f}s, mais do que cabe no Reel com o fechamento")
+    if modelo_curto.eh_deste_modelo(origem_video):      # já abre com a letra gigante e termina com a pergunta: vai inteiro, sem repetir
+        saida = pasta / "reel.mp4"
+        subprocess.run(["ffmpeg", "-y", "-loglevel", "error", "-i", str(origem_video), "-map", "0:v", "-map", "0:a", "-c:v", "libx264",
+                        "-preset", "veryfast", "-crf", "21", "-maxrate", "8M", "-bufsize", "16M", "-pix_fmt", "yuv420p", "-c:a", "aac",
+                        "-b:a", "128k", "-ar", "44100", "-movflags", "+faststart", str(saida)], check=True)
+        dur2, v2, a2 = duracao_e_codecs(saida)
+        if abs(dur2 - dur) > 0.6 or v2["height"] <= v2["width"] or not a2:
+            raise RuntimeError(f"o Reel montado não serve (duração {dur2:.0f}s, {v2['width']}x{v2['height']}, áudio {bool(a2)})")
+        return ["reel.mp4"], legenda_de(m, override, m.get("credito_musica") or "")
     gancho, fecho = pasta / "_gancho.png", pasta / "_fecho.jpg"
     _tela_gancho(m["titulo"], gancho)
     _tela_fechamento(fecho, bool(m.get("so_short")))
