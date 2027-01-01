@@ -646,5 +646,23 @@
   "acao": "playlist_item",
   "alvo": "Oração de Ano Novo: entregar o ano a Deus com o Sa -> Mensagens curtas",
   "resultado": "ok"
+ },
+ {
+  "quando": "2027-01-01T13:15:46.743230+00:00",
+  "acao": "playlist_item",
+  "alvo": "Ano novo, caminho novo: a promessa de Isaías 43 pa -> Salvação e seguir a Cristo",
+  "resultado": "ok"
+ },
+ {
+  "quando": "2027-01-01T13:15:47.123944+00:00",
+  "acao": "descricao",
+  "alvo": "Ano novo, caminho novo: a promessa de Isaías 43 para recomeç",
+  "resultado": "ok"
+ },
+ {
+  "quando": "2027-01-01T13:15:47.541795+00:00",
+  "acao": "playlist_item",
+  "alvo": "Deus faz caminho onde só havia areia #Shorts -> Mensagens curtas",
+  "resultado": "ok"
  }
 ]
