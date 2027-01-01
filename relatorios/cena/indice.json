@@ -1,4 +1,10 @@
 {
  "versao": 1,
- "relatorios": []
+ "relatorios": [
+  {
+   "data": "2026-12-31",
+   "arquivo": "2026-12-31.md",
+   "gerado": "22:40"
+  }
+ ]
 }
