@@ -18,6 +18,7 @@ import argparse, html, json, re, shutil
 from datetime import date, datetime
 from email.utils import format_datetime
 from pathlib import Path
+from urllib.parse import quote
 import markdown
 
 AQUI = Path(__file__).resolve().parent
@@ -205,6 +206,31 @@ def cuidado(p):
     return ('<p class="cuidado">Se a dor está pesada demais, você não precisa passar por isso sem companhia. O CVV atende de graça, 24 horas, '
             'pelo telefone <a href="tel:188">188</a>. Procurar um psicólogo ou um médico também é cuidado, e não falta de fé.</p>')
 
+def link_whats(*linhas):
+    return "https://wa.me/?text=" + quote("\n\n".join(linhas), safe="")
+
+def botao(acao, nome):
+    """Nasce escondido: o compartilhar.js só mostra o que o aparelho consegue fazer."""
+    return f'<button type="button" data-acao="{acao}" hidden><b aria-live="polite">{nome}</b></button>'
+
+def dados_compartilhar(cfg, p, mp3):
+    """O que o compartilhar.js precisa saber do texto, em atributos do <article>."""
+    link = f"https://{cfg['dominio']}{p['url']}"
+    dados = {"link": link, "titulo": p["titulo"], "resumo": p["resumo"]}
+    if mp3:
+        dados.update({"audio": f"/audio/{mp3}", "arquivo": f"{p['slug'][:60]}.mp3",
+                      "whats-audio": link_whats(f"*{p['titulo']}*", "Dá para ouvir o texto aqui:", link)})
+    return "".join(f' data-{k}="{esc(v)}"' for k, v in dados.items())
+
+def compartilhar(cfg, p, mp3):
+    link = f"https://{cfg['dominio']}{p['url']}"
+    whats = link_whats(f"*{p['titulo']}*", p["resumo"], link)
+    x = f"https://x.com/intent/post?text={quote(p['titulo'], safe='')}&url={quote(link, safe='')}"
+    return ('<section class="compartilhar" aria-labelledby="enviar"><h2 id="enviar">Conhece alguém que precisa desta mensagem?</h2><div class="botoes">'
+            f'<a class="forte" href="{esc(whats)}" target="_blank" rel="noopener">Enviar no WhatsApp</a>'
+            f'{botao("audio", "Enviar o áudio") if mp3 else ""}{botao("mais", "Instagram e outros")}'
+            f'<a href="{esc(x)}" target="_blank" rel="noopener">Postar no X</a>{botao("copiar", "Copiar link")}</div></section>')
+
 def continuar(p, posts, estudos):
     """Fim da página: capítulo anterior e próximo nos estudos; textos da mesma série nas reflexões."""
     if p.get("tipo") == "estudo":
@@ -260,7 +286,8 @@ def main():
     estudos.sort(key=lambda p: int(p["ordem"]))
     recentes_est = sorted(estudos, key=lambda p: (p["data"], int(p["ordem"])), reverse=True)
 
-    shutil.copy(AQUI / "style.css", out / "style.css")
+    for arquivo in ("style.css", "compartilhar.js"):
+        shutil.copy(AQUI / arquivo, out / arquivo)
     for pasta in ("img", "fonts", "audio"):
         if (AQUI / pasta).exists():
             shutil.copytree(AQUI / pasta, out / pasta)
@@ -288,13 +315,14 @@ def main():
             aviso = ""
         nome_mp3 = f"{'estudo' if p.get('tipo') == 'estudo' else 'blog'}-{p['slug']}.mp3"
         ouvir = ""
-        if (AQUI / "audio" / nome_mp3).exists():
+        mp3 = nome_mp3 if (AQUI / "audio" / nome_mp3).exists() else ""
+        if mp3:
             ouvir = ('<div class="ouvir"><span>Ouça este texto</span>'
-                     f'<audio controls preload="none" src="/audio/{nome_mp3}">Seu navegador não toca áudio.</audio></div>')
-        art = (f'<main id="conteudo"><article class="artigo"><p class="eyebrow">{esc(serie)}</p><h1>{esc(p["titulo"])}</h1>'
-               f'<div class="meta"><time datetime="{p["data"]}">{data_br(p["data"])}</time> · Por {esc(cfg["autor"])}</div>{ouvir}{topo}{ht}{aviso}{cuidado(p)}{autoria(cfg, p)}{continuar(p, posts, estudos)}{convite(cfg)}</article></main>')
+                     f'<audio controls preload="none" src="/audio/{nome_mp3}">Seu navegador não toca áudio.</audio>{botao("audio", "Enviar o áudio")}</div>')
+        art = (f'<main id="conteudo"><article class="artigo"{dados_compartilhar(cfg, p, mp3)}><p class="eyebrow">{esc(serie)}</p><h1>{esc(p["titulo"])}</h1>'
+               f'<div class="meta"><time datetime="{p["data"]}">{data_br(p["data"])}</time> · Por {esc(cfg["autor"])}</div>{ouvir}{topo}{ht}{aviso}{cuidado(p)}{compartilhar(cfg, p, mp3)}{autoria(cfg, p)}{continuar(p, posts, estudos)}{convite(cfg)}</article></main>')
         escrever(out, p["url"].strip("/"), pagina(cfg, p["titulo"], art, p["url"], p["resumo"], tipo="article", imagem=p.get("imagem"),
-                 extra=f'<meta property="article:published_time" content="{p["data"]}">' + ficha_texto(cfg, p)))
+                 extra=f'<meta property="article:published_time" content="{p["data"]}">' + ficha_texto(cfg, p) + '<script src="/compartilhar.js" defer></script>'))
 
     # lista de textos
     if posts:
