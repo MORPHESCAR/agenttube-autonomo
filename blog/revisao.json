@@ -1,4 +1,12 @@
 {
+ "a-palavra-que-o-pregador-precisou-ouvir-primeiro": {
+  "assinatura": "4a76fd507c8c23ae",
+  "completa": true,
+  "correcoes": [],
+  "data": "2027-01-01 19:31",
+  "nota_da_foto": 9.0,
+  "pendencias": []
+ },
  "estudo-genesis-10": {
   "assinatura": "bd3e94639b5ba389",
   "completa": true,
@@ -9,10 +17,10 @@
  },
  "estudo-genesis-11": {
   "assinatura": "1a4128c4dee046b6",
-  "completa": false,
+  "completa": true,
   "correcoes": [],
-  "data": "2027-01-01 18:31",
-  "nota_da_foto": null,
+  "data": "2027-01-01 19:32",
+  "nota_da_foto": 9.0,
   "pendencias": []
  },
  "estudo-genesis-12": {
@@ -45,6 +53,22 @@
   "correcoes": [],
   "data": "2027-01-01 12:21",
   "nota_da_foto": 8.0,
+  "pendencias": []
+ },
+ "estudo-genesis-9": {
+  "assinatura": "e381639aae1795d3",
+  "completa": false,
+  "correcoes": [],
+  "data": "2027-01-01 19:38",
+  "nota_da_foto": null,
+  "pendencias": []
+ },
+ "extra-agi": {
+  "assinatura": "4c4a89df6ef2d6e8",
+  "completa": false,
+  "correcoes": [],
+  "data": "2027-01-01 19:35",
+  "nota_da_foto": null,
   "pendencias": []
  },
  "extra-procrastinacao": {
