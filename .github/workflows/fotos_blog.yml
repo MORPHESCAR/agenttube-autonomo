@@ -24,24 +24,16 @@ jobs:
     steps:
       - uses: actions/checkout@v5
         with:
-          ref: main
+          ref: ensaio/folhas-blog
       - uses: actions/setup-python@v6
         with:
           python-version: '3.11'
       - run: pip install -c requisitos.trava.txt pillow markdown edge-tts
-      - name: Gerar fotos
+      - name: Folhas para escolher (ramo de ensaio)
         env:
-          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
-          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
           PIXABAY_API_KEY: ${{ secrets.PIXABAY_API_KEY }}
-        run: python blog/gerar_fotos.py
-      - name: Reconstruir o site
-        run: python blog/build.py
-      - name: Salvar
         run: |
+          python blog/foto_real.py folhas
           git config user.name "agenttube"
           git config user.email "agenttube@users.noreply.github.com"
-          git add -A
-          git diff --cached --quiet || git commit -m "Fotos realistas dos textos do blog [skip ci]"
-          git pull --rebase origin main
-          git push
+          git add folhas && git commit -qm "folhas" && git push
