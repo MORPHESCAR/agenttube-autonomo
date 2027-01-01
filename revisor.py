@@ -1,8 +1,8 @@
 """Revisa o fundo de cada cena ANTES da montagem e troca o que não serve.
 
 O Gemini olha um quadro de cada cena (várias numa só consulta) e dá nota de 0 a 10. Abaixo de 6:
-  1ª troca: outro vídeo do Pixabay (cena do dia a dia) ou outra imagem de IA (foto natural e calorosa);
-  2ª troca: foto realista gerada por IA.
+  1ª troca: outro vídeo real do Pixabay; sem ele, outra imagem de IA;
+  2ª troca: foto realista gerada por IA; sem ela, outro vídeo real.
 Se nada passar, a cena recebe um fundo que o revisor aprovou em outro trecho do mesmo vídeo, longe dali. Só fica a opção de
 maior nota quando não há fundo aprovado para repetir. Se o Gemini falhar, o vídeo segue sem revisão.
 """
@@ -39,7 +39,8 @@ CRITERIOS = (
     "Natural, warm, calm photographs of ordinary people in real places are good. "
     "For every item also give 'busca': 2 to 4 English words to search concrete, realistic stock footage for "
     "the line, and 'cena': an English description, at most 25 words, of a realistic photo for it, in bright "
-    "daylight, with people together, hands or meaningful objects, never a lone figure or someone seen from behind. "
+    "daylight, with a meaningful object or place, or people together, never a lone figure, someone seen from behind or "
+    "anyone holding something (hands come out deformed). "
     "Answer only with a JSON array, one object per item, in order: "
     '[{"nota": 0, "motivo": "curto, em português", "busca": "...", "cena": "..."}]'
 )
@@ -173,15 +174,24 @@ def _revisar_lote(agente, fila, tamanho, pasta, usados, cache, prefixo):
 
 def _trocar(agente, item, rodada, tamanho, destino, usados, cache):
     sugestao = item.get("sugestao") or {}
-    if rodada == 1 and item["original"] == "video":
+
+    def clipe_real():
         busca = str(sugestao.get("busca") or "").strip()
         clipe = destino.with_suffix(".mp4")
         if busca and agente.baixar_clipe(busca, clipe, usados, cache, vertical=tamanho[1] > tamanho[0]):
             return ("video", clipe)
+        return None
+
+    if rodada == 1:                       # vídeo real não tem mão deformada e não gasta a cota de imagens
+        novo = clipe_real()
+        if novo:
+            return novo
     descricao = str(sugestao.get("cena") or "").strip()
     if not descricao or _limite["imagens"] <= 0:
-        return None
+        return clipe_real() if rodada == 2 else None
     _limite["imagens"] -= 1
     estilo = cenas.ESTILO if rodada == 1 and item["original"] == "arte" else cenas.ESTILO_REAL
     imagem = cenas.criar(descricao, estilo, destino.with_suffix(".png"))
-    return ("arte", imagem) if imagem else None
+    if imagem:
+        return ("arte", imagem)
+    return clipe_real() if rodada == 2 else None

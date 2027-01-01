@@ -20,14 +20,15 @@ from pathlib import Path
 from PIL import Image
 
 MODELO = "@cf/black-forest-labs/flux-1-schnell"
-# O revisor reprova figura solitária, de costas ou escura. O pedido precisa dizer o mesmo: até 31/12/2026 ele pedia "de costas".
+# O revisor reprova figura solitária, de costas ou escura. O pedido precisa dizer o mesmo: até 31/12/2026 ele
+# pedia "de costas". E este modelo deforma mãos: por isso elas ficam fora do quadro, e objetos e lugares vêm primeiro.
 ESTILO = ("natural candid photograph taken with a real camera, real everyday place in bright soft daylight, "
-          "people together, or hands, or meaningful objects in sharp focus, side view or medium distance, calm and "
-          "welcoming mood, gentle natural colors, natural anatomy and hands, relaxed natural posture, one clear subject, "
+          "a meaningful object or place in sharp focus, or people together at medium distance, calm and "
+          "welcoming mood, gentle natural colors, natural anatomy, arms relaxed, hands out of frame, one clear subject, "
           "nothing dark, nothing ominous, no lone figure, nobody seen from behind, no silhouette, no dramatic sky, "
           "no storm, no text, no letters, no watermark")
 ESTILO_REAL = ("realistic documentary photograph, ordinary people in a real everyday place, natural light, "
-               "natural anatomy and hands, one clear subject, no surgical masks, no text, no letters, "
+               "natural anatomy, hands out of frame, one clear subject, no surgical masks, no text, no letters, "
                "no watermark")
 
 _COTA = {"acabou": False, "espera": 0}    # por execução: para de pedir quando a cota do dia acaba
@@ -62,10 +63,11 @@ def planejar(agente, mensagem, trechos):
         "people, concrete actions) with symbolic artwork (the opening, the Bible passage, the turn toward hope "
         "and the closing). Choose artwork for between one third and one half of the lines, always including "
         "the first and the last. For each artwork line, describe in English, in at most 25 words, a natural, "
-        "realistic, warm photograph of ordinary life that expresses its meaning: an everyday person in a "
+        "realistic, warm photograph of ordinary life that expresses its meaning: everyday people, an object or a "
         "real place (a family at a kitchen table, friends talking, a sunlit window, a park path, a quiet street, "
-        "an open field, hands holding an open Bible), from the side or at a medium distance, in bright soft "
-        "daylight and a calm mood. Prefer two or more people, hands or meaningful objects. Keep the light clear from "
+        "an open field, an open Bible resting on a wooden table), at a medium distance, in bright soft "
+        "daylight and a calm mood. Prefer meaningful objects and places, or two or more people talking or walking. The image "
+        "model draws hands badly: never describe hands, holding, praying hands or toasts. Keep the light clear from "
         "start to end. Never a lone figure, nobody seen from behind, never dark, stormy, gloomy or ominous, no "
         "silhouettes, no dramatic skies, and no close-up faces. "
         "Never depict God or Jesus, and no written words. "
@@ -139,7 +141,7 @@ def criar(descricao, estilo, destino):
             "Authorization": f"Bearer {_secret('CLOUDFLARE_API_TOKEN')}", "Content-Type": "application/json"})
         for tentativa in range(3):
             try:
-                with urllib.request.urlopen(req, timeout=90) as r:
+                with urllib.request.urlopen(req, timeout=40) as r:
                     dados = json.loads(r.read().decode("utf-8"))
                 break
             except urllib.error.HTTPError as e:
