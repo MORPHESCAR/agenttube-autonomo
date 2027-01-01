@@ -106,6 +106,8 @@ def revisar(agente, itens, tamanho, pasta, usados, cache, prefixo=""):
     for item in itens:
         if "melhor" in item and item["fundo"][0] == "arte":        # o Short reaproveita a imagem aprovada
             cenas._PRONTAS[item["trecho"]] = Path(item["fundo"][1])
+        elif "melhor" in item and item["original"] == "arte":      # a imagem foi reprovada e virou vídeo: o longo não a herda
+            cenas._PRONTAS.pop(item["trecho"], None)
     print(f"Revisor: {len(conferidos)} cenas conferidas, {aprovadas + trocadas} aprovadas no resultado final"
           f" ({trocadas} com fundo aprovado de outra cena).")
 

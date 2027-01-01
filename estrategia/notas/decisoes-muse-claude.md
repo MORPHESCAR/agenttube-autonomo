@@ -194,3 +194,7 @@ Registro das decisões fechadas na Issue "Mesa Muse–Claude — conversa e deci
 - Arquivos de regras em `estrategia/notas/` (decisões, estrutura, pacote de episódio e perfil do Muse) não entram mais por mescla automática: ficam com o rótulo `revisar-claude` até a leitura do Claude. As outras entregas do Muse (calendário, roteiros, episódios) seguem automáticas, como antes.
 - Assunto do Cena & Level é tratado só na Mesa do Cena, no repositório dele.
 - Um conselho de seis agentes (Orion Scan, Corvo, Vex, Sombra, Luz Patch e Byte Santos) procura falhas e melhorias nos dois projetos, discute, vota e aplica depois de testar. As atas públicas ficam em `relatorios/conselho/atas.json`. O conselho não decide mensagem, doutrina, roteiro nem voz.
+
+## 31/12/2026 - Imagens reprovadas que iam ao ar
+
+O pedido de imagem falava em pessoa "de costas" e o revisor reprovava exatamente isso. Além disso, o modelo deforma mãos, e só as 30 primeiras cenas eram revisadas. Agora: o pedido evita figura solitária, pessoa de costas e mãos, e prefere lugares e objetos; o revisor olha até 90 cenas, com prazo de 20 minutos no longo e 6 no Short; cena reprovada tenta primeiro um vídeo real, depois outra imagem; o que ainda sobrar recebe um fundo aprovado de outra cena. Sem o Gemini, o vídeo sai sem revisão, como antes. Nas imagens que vocês enviarem prontas, vale o mesmo cuidado: luz clara, objeto ou lugar em primeiro plano, mãos fora do quadro.
