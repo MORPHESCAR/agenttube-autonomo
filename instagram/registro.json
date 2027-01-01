@@ -149,6 +149,22 @@
    "url_base": "https://cdn.jsdelivr.net/gh/MORPHESCAR/agenttube-autonomo@868a4c6f04972c240fbc2fce562a842b9ed8f371/2026-12-30-reel",
    "id": "6b35b4fb5871fb99d59dc26e",
    "quando": "2026-12-31T01:50:52.002404+00:00"
+  },
+  {
+   "chave": "2026-12-31-reel",
+   "data": "2026-12-31",
+   "tipo": "reel",
+   "titulo": "Oração de Ano Novo: entregar o ano a Deus com o Salmo 90",
+   "serie": "emocoes",
+   "estado": "agendado",
+   "arquivos": [
+    "reel.mp4"
+   ],
+   "legenda": "Oração de Ano Novo: entregar o ano a Deus com o Salmo 90\n\nÉ véspera de Ano Novo, e talvez o seu coração esteja fazendo contas. Contas do que deu certo, do que ficou pelo caminho e do que você nem sabe como nomear.\n\nVídeo completo no canal Mentes Inspiradoras, no YouTube.\nConteúdo de reflexão, que não substitui o acompanhamento de um psicólogo ou médico.\n\nTexto original: Mentes Inspiradoras.\n\n#fé #Jesus #Bíblia #MentesInspiradoras #reflexão",
+   "criado": "2027-01-01T01:41:58.902227+00:00",
+   "url_base": "https://cdn.jsdelivr.net/gh/MORPHESCAR/agenttube-autonomo@c75447f2d4444a4f63cd5ab5880f6f4816b4ea07/2026-12-31-reel",
+   "id": "6b37047ebb0f54f22d2f5a61",
+   "quando": "2027-01-01T01:42:22.947131+00:00"
   }
  ],
  "token": {
