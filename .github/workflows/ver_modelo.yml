@@ -29,4 +29,19 @@ jobs:
           m = a.modelos_de_texto(a._chave_gemini())
           print(m)
           print(f"::notice title=Modelos em ordem de tentativa::{' > '.join(m)}")
+          import json, re, urllib.request, urllib.error
+          def motivo(corpo):
+              try: d = json.loads(corpo)["error"].get("details", [])
+              except Exception: return "corpo sem detalhe"
+              v = [(x.get("quotaId"), x.get("quotaValue")) for i in d for x in i.get("violations", [])]
+              return v, [i["retryDelay"] for i in d if "retryDelay" in i]
+          for n in m:
+              req = urllib.request.Request(f"https://generativelanguage.googleapis.com/v1beta/models/{n}:generateContent",
+                  data=json.dumps({"contents": [{"parts": [{"text": "Responda só: ok"}]}]}).encode(),
+                  headers={"x-goog-api-key": a._chave_gemini(), "Content-Type": "application/json"})
+              try:
+                  with urllib.request.urlopen(req, timeout=60) as r: print(n, r.status, "atendeu")
+              except urllib.error.HTTPError as e:
+                  print(n, e.code, "Retry-After:", e.headers.get("Retry-After"), motivo(e.read().decode("utf-8", "replace")))
+              except Exception as e: print(n, type(e).__name__)
           PY
