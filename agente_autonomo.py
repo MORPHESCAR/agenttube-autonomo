@@ -855,15 +855,27 @@ def _sombra(img, topo, base, forca):
 
 def _passagem(img, rodape, centro, corpo, util):
     """A passagem bíblica numa etiqueta escura de cantos redondos, sempre legível e discreta."""
-    d = ImageDraw.Draw(img)
-    while corpo > 20 and d.textlength(rodape, font=fonte(corpo)) > util:
+    menor = corpo * 0.75
+    while corpo > menor and fonte(corpo).getlength(rodape) > util:
         corpo -= 2
-    meia, alta = d.textlength(rodape, font=fonte(corpo)) / 2 + corpo * 0.8, corpo * 0.95
+    linhas = [rodape]
+    if fonte(corpo).getlength(rodape) > util:      # muitas passagens: duas ou mais por linha, em vez de letra miúda
+        linhas = []
+        for parte in (p.strip() for p in rodape.split(";")):
+            if linhas and fonte(corpo).getlength(f"{linhas[-1]}; {parte}") <= util:
+                linhas[-1] += f"; {parte}"
+            else:
+                linhas.append(parte)
+    passo = corpo * 1.35
+    meia = max(fonte(corpo).getlength(l) for l in linhas) / 2 + corpo * 0.8
+    alta = corpo * 0.95 + passo * (len(linhas) - 1) / 2
     etiqueta = Image.new("RGBA", img.size, (0, 0, 0, 0))
     ImageDraw.Draw(etiqueta).rounded_rectangle((centro[0] - meia, centro[1] - alta, centro[0] + meia, centro[1] + alta),
-                                               radius=alta, fill=(12, 14, 20, 165))
+                                               radius=corpo * 0.95, fill=(12, 14, 20, 165))
     img.alpha_composite(etiqueta)
-    ImageDraw.Draw(img).text(centro, rodape, font=fonte(corpo), fill=(255, 215, 120, 255), anchor="mm")
+    d = ImageDraw.Draw(img)
+    for i, linha in enumerate(linhas):
+        d.text((centro[0], centro[1] + (i - (len(linhas) - 1) / 2) * passo), linha, font=fonte(corpo), fill=(255, 215, 120, 255), anchor="mm")
 
 
 def criar_tela(texto, rodape, destino):
@@ -888,7 +900,7 @@ def criar_tela_short(texto, rodape, destino):
                                            fill=(255, 255, 255, 255), anchor="mm", align="center", spacing=26,
                                            stroke_width=3, stroke_fill=(0, 0, 0, 255))
     if rodape:
-        _passagem(img, rodape, (540, 1500), 34, 860)
+        _passagem(img, rodape, (540, 1600 if len(texto) > 110 else 1500), 34, 860)
     img.save(destino)
 
 
@@ -932,7 +944,7 @@ def renderizar_parte(fundo, overlay, audio, destino, tamanho=(1920, 1080)):
     elif tipo == "video":
         base += "," + arte.reenquadrar(dur, larg, alt, CORTE[alt > larg])
     if tipo in ("arte", "video"):      # cor viva e luz aberta; antes o vídeo real saía escurecido e sem cor
-        base += f",eq=gamma={_clarear(tipo, caminho)}:saturation=1.12:contrast=1.06,colorbalance=rm=0.02:bm=-0.02"
+        base += f",eq=gamma={_clarear(tipo, caminho)}:saturation=1.12:contrast=1.06"
     legenda = Path(destino).with_suffix(".ass")
     falada = ""
     if legendas.ass(audio, legenda, tamanho):
