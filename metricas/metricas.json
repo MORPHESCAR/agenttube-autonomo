@@ -1,19 +1,12 @@
 {
  "versao": 1,
- "gerado_em": "2026-12-31T17:28:41.674010+00:00",
+ "gerado_em": "2027-01-01T17:41:20.132329+00:00",
  "canal": {
   "inscritos": 24,
-  "visualizacoes_total": 3745,
-  "videos_total": 161
+  "visualizacoes_total": 3757,
+  "videos_total": 163
  },
  "diario": [
-  {
-   "data": "2026-12-03",
-   "views": 5,
-   "minutos": 0,
-   "inscritos_ganhos": 0,
-   "inscritos_perdidos": 0
-  },
   {
    "data": "2026-12-04",
    "views": 183,
@@ -188,9 +181,64 @@
    "minutos": 29,
    "inscritos_ganhos": 1,
    "inscritos_perdidos": 0
+  },
+  {
+   "data": "2026-12-29",
+   "views": 53,
+   "minutos": 40,
+   "inscritos_ganhos": 1,
+   "inscritos_perdidos": 1
   }
  ],
  "envios": [
+  {
+   "id": "UvvSmcIUNrg",
+   "titulo": "Ano novo, caminho novo: a promessa de Isaías 43 para recomeçar",
+   "tipo": "video",
+   "publicado": "2027-01-01T13:18:02+00:00",
+   "views": 0,
+   "minutos": 0,
+   "retencao_media_pct": null,
+   "inscritos_ganhos": 0,
+   "ctr_miniatura_pct": null,
+   "retencao_30s_pct": null
+  },
+  {
+   "id": "NfNFr1VqoN0",
+   "titulo": "Deus faz caminho onde só havia areia #Shorts",
+   "tipo": "short",
+   "publicado": "2027-01-01T13:02:38+00:00",
+   "views": 0,
+   "minutos": 0,
+   "retencao_media_pct": null,
+   "inscritos_ganhos": 0,
+   "ctr_miniatura_pct": null,
+   "retencao_30s_pct": null
+  },
+  {
+   "id": "ueAAio3ADmk",
+   "titulo": "Oração de Ano Novo: entregar o ano a Deus com o Salmo 90",
+   "tipo": "video",
+   "publicado": "2027-01-01T01:42:28+00:00",
+   "views": 0,
+   "minutos": 0,
+   "retencao_media_pct": null,
+   "inscritos_ganhos": 0,
+   "ctr_miniatura_pct": null,
+   "retencao_30s_pct": null
+  },
+  {
+   "id": "Gj6luqBIvME",
+   "titulo": "Oração de Ano Novo: entregar o ano a Deus com o Salmo 90 #Shorts",
+   "tipo": "short",
+   "publicado": "2027-01-01T01:12:17+00:00",
+   "views": 0,
+   "minutos": 0,
+   "retencao_media_pct": null,
+   "inscritos_ganhos": 0,
+   "ctr_miniatura_pct": null,
+   "retencao_30s_pct": null
+  },
   {
    "id": "j6UueAAq31U",
    "titulo": "AGI parte 4: a ligação com a Bíblia, Babel, Apocalipse e o CERN",
@@ -292,9 +340,9 @@
    "titulo": "A terra onde os sonhos se tornam realidade",
    "tipo": "video",
    "publicado": "2026-12-29T13:12:20+00:00",
-   "views": 0,
-   "minutos": 0,
-   "retencao_media_pct": null,
+   "views": 6,
+   "minutos": 4,
+   "retencao_media_pct": 21.7,
    "inscritos_ganhos": 0,
    "ctr_miniatura_pct": null,
    "retencao_30s_pct": null
@@ -304,9 +352,9 @@
    "titulo": "O peso de carregar um sonho escondido #Shorts",
    "tipo": "short",
    "publicado": "2026-12-29T13:05:06+00:00",
-   "views": 0,
+   "views": 3,
    "minutos": 0,
-   "retencao_media_pct": null,
+   "retencao_media_pct": 20.1,
    "inscritos_ganhos": 0,
    "ctr_miniatura_pct": null,
    "retencao_30s_pct": null
@@ -316,9 +364,9 @@
    "titulo": "Resiliência além da frustração: a jornada da perseverança",
    "tipo": "video",
    "publicado": "2026-12-29T01:12:59+00:00",
-   "views": 0,
-   "minutos": 0,
-   "retencao_media_pct": null,
+   "views": 14,
+   "minutos": 10,
+   "retencao_media_pct": 44.6,
    "inscritos_ganhos": 0,
    "ctr_miniatura_pct": null,
    "retencao_30s_pct": null
@@ -328,9 +376,9 @@
    "titulo": "A verdade sobre a sua vontade de desistir #Shorts",
    "tipo": "short",
    "publicado": "2026-12-29T01:04:18+00:00",
-   "views": 0,
-   "minutos": 0,
-   "retencao_media_pct": null,
+   "views": 7,
+   "minutos": 3,
+   "retencao_media_pct": 137.3,
    "inscritos_ganhos": 0,
    "ctr_miniatura_pct": null,
    "retencao_30s_pct": null
@@ -340,9 +388,9 @@
    "titulo": "Desvendando o paradoxo da procrastinação: caminhos para ação",
    "tipo": "video",
    "publicado": "2026-12-28T13:25:38+00:00",
-   "views": 0,
-   "minutos": 0,
-   "retencao_media_pct": 0,
+   "views": 5,
+   "minutos": 7,
+   "retencao_media_pct": 17.8,
    "inscritos_ganhos": 0,
    "ctr_miniatura_pct": null,
    "retencao_30s_pct": null
@@ -364,9 +412,9 @@
    "titulo": "A vergonha que você esconde de Deus",
    "tipo": "video",
    "publicado": "2026-12-28T01:10:30+00:00",
-   "views": 4,
-   "minutos": 2,
-   "retencao_media_pct": 46.9,
+   "views": 11,
+   "minutos": 10,
+   "retencao_media_pct": 48.1,
    "inscritos_ganhos": 0,
    "ctr_miniatura_pct": null,
    "retencao_30s_pct": null
@@ -388,9 +436,9 @@
    "titulo": "Pastores de Belém: Deus avisa primeiro quem ninguém nota (Lucas 2)",
    "tipo": "video",
    "publicado": "2026-12-27T13:18:12+00:00",
-   "views": 1,
+   "views": 2,
    "minutos": 9,
-   "retencao_media_pct": 99.8,
+   "retencao_media_pct": 53.9,
    "inscritos_ganhos": 0,
    "ctr_miniatura_pct": null,
    "retencao_30s_pct": null
@@ -412,9 +460,9 @@
    "titulo": "A cadeira vazia neste fim de ano: consolo para quem perdeu alguém (Salmo 34)",
    "tipo": "video",
    "publicado": "2026-12-27T01:19:31+00:00",
-   "views": 4,
-   "minutos": 6,
-   "retencao_media_pct": 22.2,
+   "views": 6,
+   "minutos": 8,
+   "retencao_media_pct": 19.0,
    "inscritos_ganhos": 0,
    "ctr_miniatura_pct": null,
    "retencao_30s_pct": null
@@ -436,9 +484,9 @@
    "titulo": "Depois do Natal, a fé continua na segunda-feira",
    "tipo": "video",
    "publicado": "2026-12-26T13:09:54+00:00",
-   "views": 2,
-   "minutos": 2,
-   "retencao_media_pct": 53.3,
+   "views": 4,
+   "minutos": 3,
+   "retencao_media_pct": 35.6,
    "inscritos_ganhos": 0,
    "ctr_miniatura_pct": null,
    "retencao_30s_pct": null
@@ -460,7 +508,7 @@
    "titulo": "A solidão de quem sorri nas fotos de Natal",
    "tipo": "video",
    "publicado": "2026-12-26T01:05:57+00:00",
-   "views": 5,
+   "views": 6,
    "minutos": 4,
    "retencao_media_pct": 86.7,
    "inscritos_ganhos": 1,
@@ -556,12 +604,12 @@
    "titulo": "Até quando você vai fingir que controla o amanhã?",
    "tipo": "video",
    "publicado": "2026-12-24T01:26:05+00:00",
-   "views": 15,
+   "views": 16,
    "minutos": 8,
-   "retencao_media_pct": 27.6,
+   "retencao_media_pct": 25.9,
    "inscritos_ganhos": 0,
    "ctr_miniatura_pct": null,
-   "retencao_30s_pct": 46.1
+   "retencao_30s_pct": 42.9
   },
   {
    "id": "mdNM0enMvU4",
@@ -580,9 +628,9 @@
    "titulo": "Por que sua perseverança depende do seu conforto?",
    "tipo": "video",
    "publicado": "2026-12-23T13:11:55+00:00",
-   "views": 6,
+   "views": 7,
    "minutos": 5,
-   "retencao_media_pct": 45.6,
+   "retencao_media_pct": 38.5,
    "inscritos_ganhos": 0,
    "ctr_miniatura_pct": null,
    "retencao_30s_pct": null
@@ -892,9 +940,9 @@
    "titulo": "Por que o sucesso dos outros te incomoda tanto?",
    "tipo": "video",
    "publicado": "2026-12-17T01:17:08+00:00",
-   "views": 6,
+   "views": 8,
    "minutos": 4,
-   "retencao_media_pct": 99.7,
+   "retencao_media_pct": 66.7,
    "inscritos_ganhos": 0,
    "ctr_miniatura_pct": null,
    "retencao_30s_pct": null
@@ -1804,7 +1852,7 @@
    "titulo": "Por que sua mente tenta prever tudo?",
    "tipo": "video",
    "publicado": "2026-11-30T09:25:16+00:00",
-   "views": 1,
+   "views": 2,
    "minutos": 1,
    "retencao_media_pct": 55.1,
    "inscritos_ganhos": 0,
