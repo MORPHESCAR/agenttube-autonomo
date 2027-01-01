@@ -8,7 +8,8 @@ import json, re, sys
 from pathlib import Path
 from PIL import Image
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
-import cenas
+import imagem_ia
+import foto_real
 
 ESTILO = ("realistic documentary photograph, bright soft daylight, a meaningful object or place in sharp focus, or people together at medium distance, "
           "natural anatomy, hands out of frame, no lone figure, nobody seen from behind, "
@@ -27,6 +28,16 @@ def pendentes(fotos):
                 fila.setdefault(pre + campo("slug"), campo("cena"))
     return {k: v for k, v in fila.items() if not (AQUI / "img" / f"{k}.jpg").is_file()}
 
+def termos_de(slug):
+    """Buscas de foto real do texto: a linha "busca:" do cabeçalho, separadas por ponto e vírgula."""
+    for pasta, pre in (("posts", ""), ("estudos", "estudo-")):
+        for f in (AQUI / pasta).glob("*.md"):
+            cab = f.read_text(encoding="utf-8").partition("\n---\n")[0]
+            if re.search(rf"^slug:[ \t]*{re.escape(slug[len(pre):] if slug.startswith(pre) else slug)}[ \t]*$", cab, re.M):
+                achada = re.search(r"^busca:[ \t]*(.+)$", cab, re.M)
+                return achada[1].split(";") if achada else []
+    return []
+
 def versoes_leves(im):
     """A foto do topo do site em webp: inteira para o computador e em pé para o celular."""
     im.save(AQUI / "img" / "hero.webp", quality=78, method=6)
@@ -35,8 +46,6 @@ def versoes_leves(im):
     im.crop((esq, 0, esq + lado, h)).resize((900, 1200), Image.LANCZOS).save(AQUI / "img" / "hero-cel.webp", quality=74, method=6)
 
 def main():
-    if not cenas.ativo():
-        sys.exit("Sem secrets do Cloudflare.")
     fotos = json.loads((AQUI / "fotos.json").read_text(encoding="utf-8"))
     so = AQUI / "refazer.txt"
     if so.exists():
@@ -49,12 +58,14 @@ def main():
             print("Nenhuma foto faltando."); return
     ok = 0
     for slug, desc in fotos.items():
-        if cenas._COTA["acabou"]:
-            print("Paro por aqui: as que faltam ficam para quando a cota zerar."); break
         tmp = AQUI / f"_{slug}.png"
-        r = cenas.criar(desc, ESTILO_PAISAGEM if slug == "hero" else ESTILO, tmp)
-        if not r:
-            print("falhou:", slug); continue
+        r = imagem_ia.criar(desc, ESTILO_PAISAGEM if slug == "hero" else ESTILO, tmp)
+        if not r:            # sem imagem de IA: foto real. O topo do site e a página "Sobre" têm formato próprio e ficam como estão
+            if slug not in ("hero", "sobre") and foto_real.garantir(slug, termos_de(slug)):
+                ok += 1
+            else:
+                print("falhou:", slug)
+            continue
         im = Image.open(tmp).convert("RGB")
         w, h = im.size
         LW, LH = {"hero": (1920, 1080), "sobre": (900, 1125)}.get(slug, (1200, 630))
