@@ -41,6 +41,7 @@ FLUXOS = {
     "relatorio_diario.yml": ("relatório diário", 38, True),
     "diretor_alcance.yml": ("diretor de alcance", 26, True),
     "fotos_blog.yml": ("fotos do blog", 48, True),
+    "revisao_blog.yml": ("revisão do blog", 30, True),
     "guardiao.yml": ("guardião", 26, True),
     "auditor.yml": ("auditor semanal", 24 * 9, True),
     "medir_experimento.yml": ("medição do experimento", None, True),
@@ -175,6 +176,13 @@ def conferir_blog(estado):
               + ("Pedi as fotos de novo." if pedido else "O sistema tenta de novo quando a cota de imagens zera."), "robô")
     if sem_audio:
         achar("blog:audio", ATENCAO, f"{len(sem_audio)} página(s) do blog sem narração", "A próxima rodada do estudo diário grava o que falta.", "robô")
+    try:
+        fichas = json.loads((BASE / "blog" / "revisao.json").read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        fichas = {}
+    duvidas = [f"{nome}: {d}" for nome, f in fichas.items() for d in f.get("pendencias", [])]
+    if duvidas:
+        achar("blog:revisao", ATENCAO, f"Revisão do blog: {len(duvidas)} ponto(s) que o robô não corrige sozinho", " | ".join(duvidas)[:900], "Claude")
     if local.hour >= 19 and local.date().isoformat() not in datas:
         agir(estado, "disparar:estudo_diario.yml", "disparei: estudo do dia", f"repos/{REPO}/actions/workflows/estudo_diario.yml/dispatches", "-f", "ref=main")
         achar("blog:estudo", ATENCAO, "Estudo de hoje ainda não saiu", "Disparei a rodada do blog. Se o estudo já existir, ela não repete.", "robô")

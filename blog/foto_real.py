@@ -76,11 +76,16 @@ def enquadrar(im, largura=1200, altura=630):
     return im.resize((largura, altura), Image.LANCZOS)
 
 
-def garantir(nome, termos, numero=None):
-    """Grava blog/img/<nome>.jpg com uma foto real do tema. 'numero' força uma foto já escolhida a olho. Devolve True se gravou."""
+def gravar(feitas):
+    REGISTRO.write_text(json.dumps(feitas, ensure_ascii=False, indent=1, sort_keys=True) + "\n", encoding="utf-8")
+
+
+def garantir(nome, termos, numero=None, evitar=()):
+    """Grava blog/img/<nome>.jpg com uma foto real do tema. 'numero' força uma foto já escolhida a olho. 'evitar': fotos já recusadas.
+    Devolve True se gravou."""
     try:
         feitas = registro()
-        usadas = {str(v["id"]) for k, v in feitas.items() if k != nome}
+        usadas = {str(v["id"]) for k, v in feitas.items() if k != nome} | {str(x) for x in evitar}
         for termo in [str(t).strip() for t in termos if str(t).strip()] + GERAIS:
             try:
                 fotos = candidatas(termo, usadas)
@@ -100,7 +105,7 @@ def garantir(nome, termos, numero=None):
                     continue
                 im.save(AQUI / "img" / f"{nome}.jpg", quality=88)
                 feitas[nome] = {"id": f["id"], "pagina": f.get("pageURL", ""), "autor": f.get("user", ""), "busca": termo, "fonte": "Pixabay"}
-                REGISTRO.write_text(json.dumps(feitas, ensure_ascii=False, indent=1, sort_keys=True) + "\n", encoding="utf-8")
+                gravar(feitas)
                 print(f"ok (foto real): {nome} <- {termo}")
                 return True
     except Exception as e:
