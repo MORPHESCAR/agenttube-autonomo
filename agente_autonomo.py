@@ -602,13 +602,14 @@ FORA_DO_TEMA = set("""
     manti insect bug spider arthropod frog toad amphibian reptile snake lizard elephant cow cattle goat pig monkey macaque baboon primate
     kangaroo marsupial rhinocero rhino mammal predator wildlife zoo animal pet dog puppy cat kitten
     silhouette night dark darkness storm stormy thunderstorm tornado twister lightning horror creepy gloomy depression depressed lonely
-    loneliness abandoned ruin rubble debri decay cemetery fire smoke cigarette smoking gun weapon war soldier
+    loneliness abandoned ruin rubble debri decay cemetery cigarette smoking gun weapon war soldier
     bikini swimwear swimsuit lingerie sexy erotic workout cardio hiit fitnes fitness gym yoga skateboard skateboarding
     bean espresso cocktail wine beer alcohol party nightclub
     mask pandemic epidemic covid lipstick makeup salon smartphone programmer bacon meat amusement rollercoaster fairground pool
-    chess poker casino christma santa halloween buddha buddhist buddhism hindu hinduism mosque islam meditation greenscreen chroma
+    chess poker casino christma santa halloween buddha buddhist buddhism hindu hinduism mosque islam greenscreen chroma
 """.split())
-BICHO_DA_BIBLIA = {"sheep", "lamb", "dove", "bird", "sparrow", "eagle", "lion", "donkey", "horse", "camel", "deer", "fish", "rooster"}
+BICHO_DA_BIBLIA = {"sheep", "lamb", "dove", "bird", "sparrow", "eagle", "lion", "donkey", "horse", "camel", "deer", "fish", "fishing", "rooster",
+                   "shepherd", "flock"}
 
 
 def _palavras(texto):
@@ -653,7 +654,8 @@ def _pixabay_candidatos(termo, chave, vertical=False):
 
 
 def _candidatos_fundo(termo, vertical=False):
-    """Procura vídeos de fundo nas fontes configuradas, na ordem Pixabay e depois Pexels."""
+    """Procura vídeos de fundo nas fontes configuradas, na ordem Pixabay e depois Pexels. [] = nada serve; None = a busca deu erro."""
+    erro = False
     for nome, funcao in (("PIXABAY_API_KEY", _pixabay_candidatos), ("PEXELS_API_KEY", _pexels_candidatos)):
         chave = os.getenv(nome)
         if not chave:
@@ -663,8 +665,9 @@ def _candidatos_fundo(termo, vertical=False):
             if achados:
                 return achados
         except Exception as e:
+            erro = True
             log(f"  -> busca ({nome.split('_')[0].title()}) falhou para '{termo}' ({str(e)[:100]})")
-    return []
+    return None if erro else []
 
 
 def _pexels_candidatos(termo, chave, vertical=False):
@@ -694,7 +697,12 @@ def baixar_clipe(termo, destino, usados, cache, vertical=False):
         livres = []
         for busca in [termo] + random.sample(BUSCAS_MUSE, 4):       # acabou o que serve neste termo: um fundo claro de outro
             if busca not in cache:
-                cache[busca] = _candidatos_fundo(busca, vertical)
+                achados = _candidatos_fundo(busca, vertical)
+                if achados is None:             # falha passageira: o próximo trecho tenta de novo, até 6 vezes no vídeo todo
+                    cache["_erros"] = cache.get("_erros", 0) + 1
+                    if cache["_erros"] <= 6:
+                        break
+                cache[busca] = achados or []
             livres = [c for c in cache[busca] if c[0] not in usados]
             if livres:
                 break

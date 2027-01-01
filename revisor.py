@@ -1,10 +1,10 @@
 """Revisa o fundo de cada cena ANTES da montagem e troca o que não serve.
 
 O Gemini olha um quadro de cada cena (várias numa só consulta) e dá nota de 0 a 10. Abaixo de 6:
-  1ª troca: outro vídeo real do Pixabay; sem ele, outra imagem de IA;
+  1ª troca: outro vídeo real do Pixabay (com buscas de reserva); sem ele, outra imagem de IA;
   2ª troca: foto realista gerada por IA; sem ela, outro vídeo real.
 Se nada passar, a cena recebe um fundo que o revisor aprovou em outro trecho do mesmo vídeo, o mais longe possível dali. Só fica a
-opção de maior nota quando nenhum fundo do vídeo foi aprovado. Se o Gemini falhar, o vídeo segue sem revisão.
+opção de maior nota quando quase nenhum fundo do vídeo foi aprovado (cada um se repete no máximo 8 vezes). Se o Gemini falhar, o vídeo segue sem revisão.
 """
 import base64
 import json
@@ -21,7 +21,7 @@ PRAZO = 20 * 60             # segundos de revisão no vídeo longo (no Short, 6 
 IMAGENS_NOVAS = 40          # trocas por imagem de IA em cada vídeo: a cota grátis do dia é dividida com a outra rodada
 # (usos de um mesmo fundo aprovado, distância mínima em cenas): começa exigente e só cede se ainda houver cena reprovada.
 # Até 31/12/2026 valia só o primeiro par, e 34 de 60 cenas reprovadas foram ao ar por falta de vaga.
-FAIXAS = ((2, 4), (3, 4), (4, 3), (6, 2), (999, 1))
+FAIXAS = ((2, 4), (3, 4), (4, 3), (6, 2), (8, 1))
 
 _limite = {"fim": float("inf"), "imagens": IMAGENS_NOVAS}
 
