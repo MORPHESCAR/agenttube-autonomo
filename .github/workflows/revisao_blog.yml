@@ -1,0 +1,52 @@
+name: Revisão do blog
+
+# Depois de cada publicação: confere texto, imagem, narração e página, e corrige na hora (blog/revisar_blog.py).
+on:
+  workflow_run:
+    workflows: ["Estudo biblico do dia", "Fotos do blog"]
+    types: [completed]
+    branches: [main]
+  schedule:
+    - cron: '50 14 * * *'   # 11h50: repete o que o Gemini não atendeu de manhã e adianta os textos antigos
+    - cron: '10 19 * * *'   # 16h10
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  revisar:
+    if: github.event_name != 'workflow_run' || github.event.workflow_run.conclusion != 'cancelled'
+    concurrency:            # no trabalho, e não no fluxo: a rodada pulada pelo "if" não entra na fila nem derruba o estudo que espera
+      group: blog-publicar
+      cancel-in-progress: false
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          ref: main
+      - uses: actions/setup-python@v6
+        with:
+          python-version: '3.11'
+      - run: pip install -c requisitos.trava.txt pillow markdown edge-tts
+      - name: Revisar e corrigir
+        env:
+          GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
+          PIXABAY_API_KEY: ${{ secrets.PIXABAY_API_KEY }}
+        run: python blog/revisar_blog.py
+      - name: Regravar a narração do que mudou
+        continue-on-error: true
+        run: python blog/narrar_blog.py
+      - name: Reconstruir o site
+        run: python blog/build.py
+      - name: Publicar
+        run: |
+          git config user.name "agenttube"
+          git config user.email "agenttube@users.noreply.github.com"
+          git add -A
+          git diff --cached --quiet || git commit -m "Revisão do blog [skip ci]"
+          git pull --rebase origin main
+          git push
+      - name: Conferir no site publicado
+        run: python blog/revisar_blog.py --no-ar

@@ -41,6 +41,7 @@ FLUXOS = {
     "relatorio_diario.yml": ("relatório diário", 38, True),
     "diretor_alcance.yml": ("diretor de alcance", 26, True),
     "fotos_blog.yml": ("fotos do blog", 48, True),
+    "revisao_blog.yml": ("revisão do blog", 30, True),
     "guardiao.yml": ("guardião", 26, True),
     "auditor.yml": ("auditor semanal", 24 * 9, True),
     "medir_experimento.yml": ("medição do experimento", None, True),
@@ -155,7 +156,7 @@ def cabecalho(f):
 
 def conferir_blog(estado):
     local = agora().astimezone(BRASILIA)
-    sem_foto, sem_audio, datas = [], [], set()
+    sem_foto, sem_audio, datas = [], [], {"posts": set(), "estudos": set()}
     for pasta, pre in (("posts", "blog"), ("estudos", "estudo")):
         for f in sorted((BASE / "blog" / pasta).glob("*.md")):
             c = {k.strip(): v.strip() for k, v in cabecalho(f).items()}
@@ -165,8 +166,7 @@ def conferir_blog(estado):
                 sem_foto.append(nome)
             if not (BASE / "blog" / "audio" / f"{pre}-{slug}.mp3").is_file():
                 sem_audio.append(slug)
-            if pasta == "estudos":
-                datas.add(c.get("data"))
+            datas[pasta].add(c.get("data"))
     if sem_foto:
         # a cota de imagens zera às 21h de Brasília; antes disso, pedir de novo só gasta tentativa
         pedido = agora().hour < 12 and agir(estado, "disparar:fotos_blog.yml", "disparei: fotos do blog",
@@ -175,9 +175,23 @@ def conferir_blog(estado):
               + ("Pedi as fotos de novo." if pedido else "O sistema tenta de novo quando a cota de imagens zera."), "robô")
     if sem_audio:
         achar("blog:audio", ATENCAO, f"{len(sem_audio)} página(s) do blog sem narração", "A próxima rodada do estudo diário grava o que falta.", "robô")
-    if local.hour >= 19 and local.date().isoformat() not in datas:
-        agir(estado, "disparar:estudo_diario.yml", "disparei: estudo do dia", f"repos/{REPO}/actions/workflows/estudo_diario.yml/dispatches", "-f", "ref=main")
-        achar("blog:estudo", ATENCAO, "Estudo de hoje ainda não saiu", "Disparei a rodada do blog. Se o estudo já existir, ela não repete.", "robô")
+    try:
+        fichas = json.loads((BASE / "blog" / "revisao.json").read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        fichas = {}
+    duvidas = [f"{nome}: {d}" for nome, f in fichas.items() for d in f.get("pendencias", [])]
+    if duvidas:
+        achar("blog:revisao", ATENCAO, f"Revisão do blog: {len(duvidas)} ponto(s) que o robô não corrige sozinho", " | ".join(duvidas)[:900], "Claude")
+    # O relógio do GitHub atrasa o blog das 6h para o começo da tarde, e uma rodada verde pode sair só com o estudo (em 25/12 o texto
+    # do dia não saiu e ninguém viu). Por isso a primeira conferência da manhã já dispara a rodada. O que já existe não é repetido.
+    hoje = local.date().isoformat()
+    falta = [nome for pasta, nome in (("estudos", "estudo"), ("posts", "texto")) if hoje not in datas[pasta]]
+    if falta and local.hour >= 6:
+        pedido = agir(estado, "disparar:estudo_diario.yml", f"disparei o blog do dia (faltava: {' e '.join(falta)})",
+                      f"repos/{REPO}/actions/workflows/estudo_diario.yml/dispatches", "-f", "ref=main", espera_h=4)
+        if local.hour >= 19:
+            achar("blog:estudo", ATENCAO, f"Blog de hoje incompleto: falta {' e '.join(falta)}",
+                  "Disparei a rodada do blog. O que já existe não é repetido." if pedido else "A rodada do blog já foi disparada e não resolveu.", "robô" if pedido else "Claude")
     for caminho in ("/", "/estudos/", "/sitemap.xml"):
         erro = None
         for t in range(3):

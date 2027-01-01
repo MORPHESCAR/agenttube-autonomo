@@ -10,7 +10,7 @@ import sys
 
 sys.path.insert(0, os.path.join(os.path.dirname(__file__), '..'))
 import edge_tts
-import leitura_biblica
+import voz_biblica
 
 ARQUIVO = os.environ.get('ESTUDO', 'blog/estudos/01-001-genesis-1.md')
 LIMITE = int(os.environ.get('LIMITE', '1800'))   # caracteres da amostra (cerca de 2 minutos)
@@ -31,7 +31,7 @@ def texto_para_voz(caminho):
     corpo = re.sub(r'[*_#>`]+', '', corpo)
     corpo = re.sub(r'\[([^\]]+)\]\([^)]*\)', r'\1', corpo)
     corpo = re.sub(r'\n{2,}', '\n\n', corpo).strip()
-    corpo = leitura_biblica.para_a_voz(corpo)
+    corpo = voz_biblica.para_a_voz(corpo)
     if len(corpo) > LIMITE:
         corte = corpo.rfind('. ', 0, LIMITE)
         corpo = corpo[:corte + 1] if corte > 0 else corpo[:LIMITE]
