@@ -1,0 +1,71 @@
+{
+ "estudo-genesis-12": {
+  "assinatura": "bf8778734c7dd6d5",
+  "completa": true,
+  "correcoes": [
+   {
+    "texto": {
+     "antes": "Abrão obedece aos trinta anos",
+     "depois": "Abrão obedece aos setenta e cinco anos",
+     "motivo": "Conforme Gênesis 12:4, Abrão tinha 75 anos quando saiu de Harã em obediência à ordem do Senhor, e não 30 anos."
+    }
+   },
+   {
+    "imagem": {
+     "motivo": "imagem faltando",
+     "nota_antes": 0.0,
+     "nota_depois": 7.0
+    }
+   }
+  ],
+  "data": "2027-01-01 11:33",
+  "nota_da_foto": 7.0,
+  "pendencias": []
+ },
+ "estudo-genesis-13": {
+  "assinatura": "c77b95a5d840e987",
+  "completa": true,
+  "correcoes": [
+   {
+    "texto": {
+     "antes": "Davi escreveu essa história para o povo de Israel enquanto eles caminhavam pelo deserto",
+     "depois": "Moisés escreveu essa história para o povo de Israel enquanto eles caminhavam pelo deserto",
+     "motivo": "O autor tradicional do Pentateuco e líder de Israel na caminhada pelo deserto foi Moisés, não Davi."
+    }
+   },
+   {
+    "texto": {
+     "antes": "passing por cima dos outros",
+     "depois": "passando por cima dos outros",
+     "motivo": "Palavra em inglês ('passing') inserida no lugar do gerúndio em português ('passando')."
+    }
+   },
+   {
+    "imagem": {
+     "motivo": "imagem repetida (extra-agi)",
+     "nota_antes": 4.0,
+     "nota_depois": 8.0
+    }
+   }
+  ],
+  "data": "2027-01-01 11:25",
+  "nota_da_foto": 8.0,
+  "pendencias": []
+ },
+ "quando-a-alma-se-abate-e-o-coracao-precisa-aprender-a-conversar": {
+  "assinatura": "82fa6d47b2834b0a",
+  "completa": true,
+  "correcoes": [],
+  "data": "2027-01-01 11:38",
+  "nota_da_foto": 9.0,
+  "pendencias": []
+ },
+ "quando-a-nossa-inadequacao-quer-nos-afastar-de-jesus": {
+  "assinatura": "836c2c0ffaee4fed",
+  "completa": true,
+  "correcoes": [],
+  "data": "2027-01-01 11:41",
+  "nota_da_foto": 9.0,
+  "pendencias": []
+ }
+}
