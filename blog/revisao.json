@@ -1,17 +1,17 @@
 {
  "estudo-genesis-10": {
   "assinatura": "bd3e94639b5ba389",
-  "completa": false,
+  "completa": true,
   "correcoes": [],
-  "data": "2027-01-01 14:01",
-  "nota_da_foto": null,
+  "data": "2027-01-01 18:32",
+  "nota_da_foto": 9.0,
   "pendencias": []
  },
  "estudo-genesis-11": {
   "assinatura": "1a4128c4dee046b6",
   "completa": false,
   "correcoes": [],
-  "data": "2027-01-01 14:01",
+  "data": "2027-01-01 18:31",
   "nota_da_foto": null,
   "pendencias": []
  },
@@ -71,10 +71,10 @@
  },
  "extra-sonhos": {
   "assinatura": "cfb659346f81e1ff",
-  "completa": false,
+  "completa": true,
   "correcoes": [],
-  "data": "2027-01-01 14:00",
-  "nota_da_foto": null,
+  "data": "2027-01-01 18:30",
+  "nota_da_foto": 9.0,
   "pendencias": []
  },
  "o-peso-de-prometer-o-que-nao-calculamos": {
@@ -111,10 +111,10 @@
  },
  "quando-o-sofrimento-nos-faz-querer-passar-invisiveis": {
   "assinatura": "a3597e1f8e92d84f",
-  "completa": false,
+  "completa": true,
   "correcoes": [],
-  "data": "2027-01-01 14:02",
-  "nota_da_foto": null,
+  "data": "2027-01-01 18:34",
+  "nota_da_foto": 9.0,
   "pendencias": []
  }
 }
