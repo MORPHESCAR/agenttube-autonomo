@@ -4,7 +4,8 @@ O Gemini olha um quadro de cada cena (várias numa só consulta) e dá nota de 0
   1ª troca: outro vídeo real do Pixabay (com buscas de reserva); sem ele, outra imagem de IA;
   2ª troca: foto realista gerada por IA; sem ela, outro vídeo real.
 Se nada passar, a cena recebe um fundo que o revisor aprovou em outro trecho do mesmo vídeo, o mais longe possível dali. Só fica a
-opção de maior nota quando quase nenhum fundo do vídeo foi aprovado (cada um se repete no máximo 8 vezes). Se o Gemini falhar, o vídeo segue sem revisão.
+opção de maior nota quando quase nenhum fundo do vídeo foi aprovado (cada um se repete no máximo 8 vezes). Se o Gemini falhar num lote, os
+outros são conferidos do mesmo jeito e há uma segunda volta; o que ainda assim ficar sem nota vai ao vídeo como está, e o Plantão avisa.
 """
 import base64
 import json
@@ -18,6 +19,7 @@ NOTA_MINIMA = 6
 MAXIMO_POR_CONSULTA = 30
 MAXIMO_DE_CENAS = 90        # três consultas por vídeo; antes só as 30 primeiras cenas eram olhadas
 PRAZO = 20 * 60             # segundos de revisão no vídeo longo (no Short, 6 minutos): a publicação não pode esperar mais
+PAUSA_ENTRE_VOLTAS = 60     # segundos: o limite por minuto do Gemini já voltou e uma queda curta já passou
 IMAGENS_NOVAS = 40          # trocas por imagem de IA em cada vídeo: a cota grátis do dia é dividida com a outra rodada
 # (usos de um mesmo fundo aprovado, distância mínima em cenas): começa exigente e só cede se ainda houver cena reprovada.
 # Até 31/12/2026 valia só o primeiro par, e 34 de 60 cenas reprovadas foram ao ar por falta de vaga.
@@ -97,10 +99,21 @@ def revisar(agente, itens, tamanho, pasta, usados, cache, prefixo=""):
     """itens: [{'trecho', 'fundo': (tipo, caminho)}]. Troca item['fundo'] quando houver opção melhor."""
     _limite.update(fim=time.monotonic() + (360 if tamanho[1] > tamanho[0] else PRAZO), imagens=IMAGENS_NOVAS)
     todos = [i for i in itens if i["fundo"][0] in ("video", "arte")][:MAXIMO_DE_CENAS]
-    for lote in range(0, len(todos), MAXIMO_POR_CONSULTA):
-        if not _revisar_lote(agente, todos[lote:lote + MAXIMO_POR_CONSULTA], tamanho, pasta, usados, cache,
-                             prefixo + (f"l{lote // MAXIMO_POR_CONSULTA}_" if lote else "")):
-            break                                # Gemini fora do ar ou tempo esgotado: os outros lotes ficam como estão
+    for volta in (1, 2):                         # a segunda volta é só para o que o Gemini não atendeu na primeira
+        for lote in range(0, len(todos), MAXIMO_POR_CONSULTA):
+            fila = [i for i in todos[lote:lote + MAXIMO_POR_CONSULTA] if "nota" not in i]
+            if fila and not _acabou_o_tempo():
+                _revisar_lote(agente, fila, tamanho, pasta, usados, cache,
+                              prefixo + (f"l{lote // MAXIMO_POR_CONSULTA}_" if lote else "") + ("v2_" if volta == 2 else ""))
+        faltam = sum("nota" not in i for i in todos if not i.get("reserva"))
+        if volta == 2 or not faltam or time.monotonic() + PAUSA_ENTRE_VOLTAS >= _limite["fim"]:
+            break
+        print(f"Revisor: {faltam} cenas ainda sem conferência; nova volta em {PAUSA_ENTRE_VOLTAS}s.")
+        time.sleep(PAUSA_ENTRE_VOLTAS)
+    no_video = [i for i in itens if i["fundo"][0] in ("video", "arte") and not i.get("reserva")]
+    sem_nota = sum("nota" not in i for i in no_video)
+    if sem_nota:                                 # o Plantão procura esta frase
+        print(f"Revisor: {sem_nota} de {len(no_video)} cenas foram ao vídeo sem conferência.")
     for item in itens:
         if "melhor" in item:
             item["fundo"] = item["melhor"]
@@ -150,7 +163,7 @@ def _cobrir_reprovadas(itens):
 
 
 def _revisar_lote(agente, fila, tamanho, pasta, usados, cache, prefixo):
-    """Devolve False quando não vale a pena tentar o lote seguinte."""
+    """Avalia e troca os fundos de um lote. Devolve False se parou no meio (Gemini sem resposta ou prazo no fim)."""
     for item in fila:
         item["original"] = item["fundo"][0]
     for rodada in (1, 2, 3):

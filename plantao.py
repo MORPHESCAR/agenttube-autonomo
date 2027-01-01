@@ -134,6 +134,10 @@ def ler_publicacao(log, inicio):
     if any(a >= 4 and b / a < 0.5 for a, b in notas):
         a, b = min(notas, key=lambda x: x[1] / max(1, x[0]))
         r.append(("cenas", ATENCAO, "Imagens fracas passaram para o vídeo", f"O revisor aprovou só {b} de {a} cenas; as outras repetiram um fundo aprovado ou saíram como estavam.", "Claude e Muse"))
+    sem_nota = [(int(a), int(b)) for a, b in re.findall(r"Revisor: (\d+) de (\d+) cenas foram ao vídeo sem conferência", log)]
+    if sem_nota:
+        r.append(("semrevisao", ATENCAO, "Cenas foram ao vídeo sem conferência", " e ".join(f"{a} de {b}" for a, b in sem_nota)
+                  + " cenas: o Gemini não deu nota a elas, ou o vídeo passou do limite de cenas por revisão.", "Claude"))
     return r
 
 
