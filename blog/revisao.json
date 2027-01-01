@@ -1,0 +1,72 @@
+{
+ "estudo-genesis-13": {
+  "assinatura": "064288c6c99b4001",
+  "completa": true,
+  "correcoes": [
+   {
+    "texto": {
+     "antes": "passing",
+     "depois": "passando",
+     "motivo": "Palavra em inglês utilizada por engano no meio da frase em português."
+    }
+   }
+  ],
+  "data": "2027-01-01 12:23",
+  "nota_da_foto": 9.0,
+  "pendencias": []
+ },
+ "estudo-genesis-14": {
+  "assinatura": "d3ce891ed43ccf4c",
+  "completa": true,
+  "correcoes": [],
+  "data": "2027-01-01 12:21",
+  "nota_da_foto": 8.0,
+  "pendencias": []
+ },
+ "extra-procrastinacao": {
+  "assinatura": "501925c675d49caa",
+  "completa": true,
+  "correcoes": [],
+  "data": "2027-01-01 12:25",
+  "nota_da_foto": 8.0,
+  "pendencias": [
+   "Falta o termo 'um' para formar a expressão correta 'um tanto quanto'.: “tanto quanto diferente”",
+   "A célebre frase 'Procrastination is the thief of time' (A procrastinação é a ladra do tempo) é de autoria do poeta Edward Young (em Night Thoughts, 1742), e não: “Charles Dickens”",
+   "Erro de concordância de gênero com o substantivo feminino 'procrastinação'.: “É LADRÃO DO TEMPO”",
+   "Segundo o Acordo Ortográfico, o prefixo 'auto-' só se liga por hífen se a palavra seguinte começar com 'h' ou 'o'.: “auto-cobrança”",
+   "Falta de espaço após o ponto final.: “longo prazo.Lembre-se”"
+  ]
+ },
+ "extra-resiliencia": {
+  "assinatura": "e5abafd2a1f2e478",
+  "completa": true,
+  "correcoes": [],
+  "data": "2027-01-01 12:26",
+  "nota_da_foto": 8.0,
+  "pendencias": []
+ },
+ "o-peso-de-prometer-o-que-nao-calculamos": {
+  "assinatura": "524f0e4e272a6dd7",
+  "completa": true,
+  "correcoes": [
+   {
+    "texto": {
+     "antes": "Cristo Sabendo que",
+     "depois": "Cristo sabendo que",
+     "motivo": "Uso indevido de letra maiúscula no meio da frase."
+    }
+   }
+  ],
+  "data": "2027-01-01 12:11",
+  "nota_da_foto": 8.0,
+  "pendencias": []
+ },
+ "quando-a-alma-se-abate-e-o-coracao-precisa-aprender-a-conversar": {
+  "assinatura": "82fa6d47b2834b0a",
+  "completa": true,
+  "correcoes": [],
+  "data": "2027-01-01 12:22",
+  "nota_da_foto": 10.0,
+  "pendencias": []
+ }
+}
