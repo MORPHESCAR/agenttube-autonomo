@@ -35,25 +35,23 @@ jobs:
               except Exception: return "corpo sem detalhe"
               v = [(x.get("quotaId"), x.get("quotaValue")) for i in d for x in i.get("violations", [])]
               return v, [i["retryDelay"] for i in d if "retryDelay" in i]
-          import time
-          def limpo(t):      # o registro é público: nada de identificação do projeto nem da chave
-              return re.sub(r"projects?/[^\s\",]+|\b\d{9,}\b|AIza[\w-]+", "(oculto)", t)
-          ordem = [x for x in m if "flash" in x and "preview" not in x] * 1
-          for n in ordem + ["gemini-3-flash-preview"]:
-              for k in range(7 if "preview" not in n else 3):
-                  t0 = time.time()
-                  req = urllib.request.Request(f"https://generativelanguage.googleapis.com/v1beta/models/{n}:generateContent",
-                      data=json.dumps({"contents": [{"parts": [{"text": "Responda só: ok"}]}]}).encode(),
-                      headers={"x-goog-api-key": a._chave_gemini(), "Content-Type": "application/json"})
-                  try:
-                      with urllib.request.urlopen(req, timeout=40) as r: res = "200"
-                  except urllib.error.HTTPError as e:
-                      res = str(e.code)
-                      if e.code == 429:
-                          corpo = e.read().decode("utf-8", "replace")
-                          d = json.loads(corpo)["error"]
-                          res += " " + limpo(d.get("message", "")).replace("\n", " / ")[:700] + " || " + limpo(json.dumps(d.get("details")))[:900]
-                  except Exception as e: res = type(e).__name__
-                  print("DIAG", time.strftime("%H:%M:%S"), n, k, f"{time.time()-t0:.1f}s", res, flush=True)
-                  if res.startswith("429") and k >= 3: break
+          import time, base64, io
+          from PIL import Image
+          im = io.BytesIO(); Image.new("RGB", (384, 216), (90, 160, 90)).save(im, "JPEG"); foto = base64.b64encode(im.getvalue()).decode()
+          dados = a._http_json("https://generativelanguage.googleapis.com/v1beta/models?pageSize=200", a._chave_gemini())
+          nomes = [x["name"].replace("models/", "") for x in dados["models"] if "generateContent" in x.get("supportedGenerationMethods", [])]
+          print("DIAG todos", " ".join(nomes))
+          fora = ("image", "tts", "live", "audio", "embedding", "robotics", "computer", "learnlm")
+          for n in [x for x in nomes if ("lite" in x or x.startswith("gemma") or x.endswith("latest")) and not any(f in x for f in fora)]:
+              req = urllib.request.Request(f"https://generativelanguage.googleapis.com/v1beta/models/{n}:generateContent",
+                  data=json.dumps({"contents": [{"parts": [{"text": 'Que cor aparece? Responda só JSON: [{"cor": "..."}]'}, {"inline_data": {"mime_type": "image/jpeg", "data": foto}}]}],
+                                   "generationConfig": {"responseMimeType": "application/json", "temperature": 0.2}}).encode(),
+                  headers={"x-goog-api-key": a._chave_gemini(), "Content-Type": "application/json"})
+              t0 = time.time()
+              try:
+                  with urllib.request.urlopen(req, timeout=60) as r: res = "200 " + json.loads(r.read())["candidates"][0]["content"]["parts"][0]["text"][:80].replace("\n", " ")
+              except urllib.error.HTTPError as e:
+                  res = str(e.code) + " " + str(motivo(e.read().decode("utf-8", "replace")))[:200]
+              except Exception as e: res = type(e).__name__
+              print("DIAG", n, f"{time.time()-t0:.1f}s", res, flush=True)
           PY
