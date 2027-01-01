@@ -1,0 +1,76 @@
+"""Apresentador do vídeo longo (decisão do proprietário, 01/01/2027: só no longo, nunca no Short nem no Reel).
+
+Abertura falada em tela cheia, aparições em silêncio no canto direito em alguns trechos e uma despedida curta antes da tela final.
+Os clipes ficam na pasta AVATAR_PASTA. Sem eles, ou se algo falhar, o vídeo sai como sempre saiu."""
+import os
+import re
+import subprocess
+from pathlib import Path
+
+import legendas
+
+LARGURA, ALTURA, X, Y = 640, 480, 1275, 600
+RESERVA_DIREITA = 620          # espaço que a legenda deixa livre quando ele está na tela
+EM_SILENCIO = ("sereno", "sorriso", "compassivo")
+FALAS = {
+    "abertura": [(.32, .6, "Bom"), (.64, .9, "dia,"), (.96, 1.25, "meus"), (1.28, 2.0, "amigos!"), (2.24, 2.45, "Hoje"), (2.48, 2.6, "eu"),
+                 (2.64, 2.93, "quero"), (2.96, 3.33, "propor"), (3.36, 3.57, "uma"), (3.6, 4.2, "reflexão.")],
+    "despedida": [(.08, .22, "Um"), (.24, .9, "abençoado"), (.94, 1.2, "dia!")],
+}
+DOR = re.compile(r"\b(dor|dores|medo|luto|culpa|vergonha|chor\w+|lágrimas?|solid\w+|sozinh\w+|ansied\w+|cans\w+|sofr\w+|ferid\w+|angústia|"
+                 r"trist\w+|perd\w+|fracass\w+|abandon\w+)\b", re.I)
+ALEGRIA = re.compile(r"\b(graça|esperança|paz|alegria|amor|perdão|recome\w+|descans\w+|vitória|abraç\w+|gratidão|promessa)\b", re.I)
+DIRETO = re.compile(r"\b(você|seu|sua|seus|suas|hoje)\b|\?", re.I)
+
+
+def pasta():
+    return Path(os.getenv("AVATAR_PASTA") or Path(__file__).resolve().parent / "avatar")
+
+
+def pronto():
+    return all((pasta() / f"{n}.mp4").is_file() for n in (*EM_SILENCIO, *FALAS))
+
+
+def expressao(texto):
+    if DOR.search(texto):
+        return "compassivo"
+    return "sorriso" if ALEGRIA.search(texto) else "sereno"
+
+
+def momentos(trechos, parte=0.28, distancia=3):
+    """Em quais trechos ele aparece: {posição: (clipe, segundo em que o clipe começa)}. Prefere os que falam com quem assiste."""
+    vagas, escolhidos = max(1, round(len(trechos) * parte)), []
+    notas = sorted(((-len(DIRETO.findall(t)), i) for i, t in enumerate(trechos) if i >= 1), key=lambda n: (0 if n[0] else 1, n[1]))
+    for _, i in notas:
+        if len(escolhidos) >= vagas:
+            break
+        if all(abs(i - j) >= distancia for j in escolhidos):
+            escolhidos.append(i)
+    return {i: expressao(trechos[i]) for i in sorted(escolhidos)}
+
+
+def filtro(entrada, dur):
+    """Filtro do ffmpeg: recorta o fundo do clipe e faz ele entrar e sair de leve. Espera [fundo] e devolve [com_avatar]."""
+    return (f"[{entrada}:v]fps=30,split[ava][avb];[ava]crop=960:720:0:0,scale={LARGURA}:{ALTURA}:flags=lanczos[avi];"
+            f"[avb]crop=960:720:0:720,scale={LARGURA}:{ALTURA},format=gray[avm];"
+            f"[avi][avm]alphamerge,fade=t=in:st=0:d=0.3:alpha=1,fade=t=out:st={max(0.3, dur - 0.3):.2f}:d=0.3:alpha=1[avf];"
+            f"[fundo][avf]overlay=x={X}:y='{Y}+50*pow(1-min(1,t/0.4),2)':eval=frame:shortest=0[com_avatar]")
+
+
+def parte_falada(nome, destino):
+    """Abertura ou despedida em tela cheia, com a legenda do canal e o volume da narração. Devolve o arquivo, ou None."""
+    try:
+        origem = pasta() / f"{nome}.mp4"
+        chave = str(destino) + ".fala"
+        legendas.TEMPOS[chave] = FALAS[nome]
+        ass = Path(str(destino) + ".ass")
+        legendas.ass(chave, ass, (1920, 1080))
+        subprocess.run(["ffmpeg", "-y", "-loglevel", "error", "-i", str(origem), "-filter_complex",
+                        f"[0:v]scale=1920:1080:flags=lanczos,fps=30,setsar=1,{legendas.filtro(ass)},format=yuv420p[v];"
+                        "[0:a]loudnorm=I=-20:TP=-2:LRA=11,aresample=48000,aformat=channel_layouts=stereo[a]",
+                        "-map", "[v]", "-map", "[a]", "-c:v", "libx264", "-preset", "veryfast", "-crf", "20", "-c:a", "aac", "-ar", "48000", "-ac", "2",
+                        str(destino)], check=True, timeout=300)
+        return destino
+    except Exception as e:
+        print(f"::warning::{nome.capitalize()} do apresentador ficou de fora ({str(e)[:150]}).", flush=True)
+        return None

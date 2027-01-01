@@ -176,9 +176,9 @@ def _escala(textos, corpo, util):
         return [100] * len(textos)
 
 
-def ass(audio, destino, tamanho):
+def ass(audio, destino, tamanho, direita=0):
     """Escreve a legenda (ASS) do áudio: maiúsculas grossas, poucas palavras por vez e a palavra falada em dourado.
-    Devolve False se não houver tempos."""
+    direita: largura que fica livre para o apresentador, no canto. Devolve False se não houver tempos."""
     palavras = TEMPOS.get(str(audio))
     if not palavras:
         return False
@@ -193,12 +193,12 @@ def ass(audio, destino, tamanho):
         "Italic, Underline, StrikeOut, ScaleX, ScaleY, Spacing, Angle, BorderStyle, Outline, Shadow, "
         "Alignment, MarginL, MarginR, MarginV, Encoding",
         f"Style: Fala,{FONTE_NOME},{corpo},&H00FFFFFF,&H00FFFFFF,&H00000000,&H60000000,0,0,0,0,"
-        f"100,100,0,0,1,{contorno},4,2,60,60,{margem},1",
+        f"100,100,0,0,1,{contorno},4,2,60,{60 + direita},{margem},1",
         "", "[Events]", "Format: Layer, Start, End, Style, Name, MarginL, MarginR, MarginV, Effect, Text",
     ]
     grupos = list(_grupos(palavras, max_palavras, max_letras))
     textos = [[_limpo(p).upper() for _, _, p in grupo] for grupo in grupos]
-    escalas = _escala([" ".join(t) for t in textos], corpo, largura - 140)
+    escalas = _escala([" ".join(t) for t in textos], corpo, largura - 140 - direita)
     for g, grupo in enumerate(grupos):
         cheio, menor = escalas[g], int(escalas[g] * 0.88)
         limite = grupos[g + 1][0][0] if g + 1 < len(grupos) else float("inf")
