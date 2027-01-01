@@ -56,9 +56,13 @@ VOZ_AZURE_TOM = os.getenv("VOZ_AZURE_TOM", "-6%")
 VOZ_MUSE = os.getenv("VOZ_MUSE", "pt-BR-AntonioNeural")            # episódios escritos pelo Muse (voz do Azure já contratado)
 VOZ_MUSE_VELOCIDADE = os.getenv("VOZ_MUSE_VELOCIDADE", "-8%")
 VOZ_MUSE_TOM = os.getenv("VOZ_MUSE_TOM", "-4%")
-BUSCAS_MUSE = [   # pessoas reais, luz natural, clima de casa (perfil do Muse); o roteiro não traz termos de busca
-    "man thinking window", "woman praying", "mother daughter hug", "family talking living room",
-    "friends talking coffee", "man reading bible", "couple walking sunset", "elderly couple holding hands"]
+# Pessoas reais, luz natural, clima de casa (perfil do Muse), com lugares claros no meio; o roteiro não traz termos de busca.
+# São muitos termos de propósito: com só 8, um vídeo de 70 trechos raspava o fim da lista e vinha tornado, bicho e silhueta.
+BUSCAS_MUSE = [
+    "man thinking", "woman praying", "mother daughter", "family living room", "sunrise field", "friends talking", "reading bible",
+    "couple walking park", "elderly couple", "river forest", "family breakfast", "woman smiling", "father son", "open book", "green field",
+    "grandparents family", "people walking", "woman reading book", "flowers garden", "friends laughing", "man smiling", "forest path",
+    "family outdoor", "mountain lake"]
 VOZ_EDGE_RESERVA = ("pt-BR-AntonioNeural", "pt-BR-ThalitaMultilingualNeural", "pt-BR-FranciscaNeural")
 # Locução reserva (edge-tts). Para o estilo "rádio" no Edge use VOZ_VELOCIDADE=-14%, VOZ_TOM=-6Hz, VOZ_TRATAR=1.
 VOZ_VELOCIDADE = os.getenv("VOZ_VELOCIDADE", "-5%")
@@ -593,10 +597,17 @@ def gerar_mensagem(ja_usados):
 # --------------------------------------------------------------------------
 
 # A busca do Pixabay é frouxa: "woman praying" trazia louva-a-deus (praying mantis). Vídeo com estas etiquetas, sem ter sido pedido,
-# vai para o fim da fila. Não é descartado: a busca nunca fica vazia por causa disto, e o revisor ainda confere a cena.
-FORA_DO_TEMA = {"manti", "insect", "bug", "spider", "frog", "toad", "amphibian", "reptile", "snake", "lizard", "elephant", "cow", "cattle",
-                "goat", "pig", "monkey", "wildlife", "zoo", "animal", "chess", "poker", "casino", "christma", "santa", "halloween",
-                "buddha", "buddhist", "buddhism", "hindu", "hinduism", "mosque", "islam", "greenscreen", "chroma"}     # sem o "s" final, como _palavras devolve
+# não entra: é outro assunto, ou é escuro e sombrio (o revisor reprova e, sem ele, iria ao ar). Palavras sem o "s" do plural.
+FORA_DO_TEMA = set("""
+    manti insect bug spider arthropod frog toad amphibian reptile snake lizard elephant cow cattle goat pig monkey macaque baboon primate
+    kangaroo marsupial rhinocero rhino mammal predator wildlife zoo animal pet dog puppy cat kitten
+    silhouette night dark darkness storm stormy thunderstorm tornado twister lightning horror creepy gloomy depression depressed lonely
+    loneliness abandoned ruin rubble debri decay cemetery fire smoke cigarette smoking gun weapon war soldier
+    bikini swimwear swimsuit lingerie sexy erotic workout cardio hiit fitnes fitness gym yoga skateboard skateboarding
+    bean espresso cocktail wine beer alcohol party nightclub
+    chess poker casino christma santa halloween buddha buddhist buddhism hindu hinduism mosque islam meditation greenscreen chroma
+""".split())
+BICHO_DA_BIBLIA = {"sheep", "lamb", "dove", "bird", "sparrow", "eagle", "lion", "donkey", "horse", "camel", "deer", "fish", "rooster"}
 
 
 def _palavras(texto):
@@ -609,8 +620,8 @@ def _combina(termo, etiquetas):
     palavras = _palavras(str(etiquetas or "").lower().replace("green screen", "greenscreen"))
     pedido = _palavras(termo)
     estranhas = palavras & FORA_DO_TEMA
-    if pedido & palavras:                 # ovelha, pomba ou leão pedidos pelo nome: a etiqueta "animals" não atrapalha
-        estranhas = estranhas - {"animal", "wildlife"}
+    if pedido & palavras & BICHO_DA_BIBLIA:      # ovelha, pomba ou leão pedidos pelo nome: a etiqueta "animals" não atrapalha
+        estranhas = estranhas - {"animal", "wildlife", "mammal", "predator"}
     if estranhas and not pedido & estranhas:
         return -1
     return sum(any(q.startswith(p[:4]) for q in palavras) for p in pedido if len(p) > 2)
@@ -626,9 +637,10 @@ def _pixabay_candidatos(termo, chave, vertical=False):
     candidatos = []
     pontos = {}
     for hit in dados.get("hits", []):
-        if hit.get("duration", 0) < 4:
+        combina = _combina(termo, hit.get("tags"))
+        if hit.get("duration", 0) < 4 or combina < 0:
             continue
-        pontos[f"pixabay:{hit['id']}"] = _combina(termo, hit.get("tags"))
+        pontos[f"pixabay:{hit['id']}"] = combina
         # Para o Short, o corte vertical usa a versão maior para não perder nitidez.
         # medium costuma ser 1920x1080; small, 1280x720
         for nome in (("large", "medium", "small") if vertical else ("medium", "small")):
@@ -678,9 +690,13 @@ def _pexels_candidatos(termo, chave, vertical=False):
 def baixar_clipe(termo, destino, usados, cache, vertical=False):
     """Baixa um vídeo de fundo para o termo, sem repetir vídeos já usados. Devolve True/False."""
     try:
-        if termo not in cache:
-            cache[termo] = _candidatos_fundo(termo, vertical)
-        livres = [c for c in cache[termo] if c[0] not in usados]
+        livres = []
+        for busca in [termo] + random.sample(BUSCAS_MUSE, 4):       # acabou o que serve neste termo: um fundo claro de outro
+            if busca not in cache:
+                cache[busca] = _candidatos_fundo(busca, vertical)
+            livres = [c for c in cache[busca] if c[0] not in usados]
+            if livres:
+                break
         if not livres:
             log(f"  -> sem vídeo novo para '{termo}'.")
             return False
