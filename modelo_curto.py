@@ -48,13 +48,14 @@ def eh_calmo(*textos):
     return len(CALMO.findall(" ".join(textos))) >= 2
 
 
-CITADOS = {"Deus", "Jesus", "Cristo", "Senhor", "Pai", "Espírito", "Santo", "Bíblia", "Ele", "Dele", "Nele", "Lhe", "Te", "Teu", "Tua"}
+CITADOS = {"Deus", "Jesus", "Cristo", "Senhor", "Pai", "Espírito", "Santo", "Bíblia", "Ele", "Dele", "Nele", "Lhe", "Te", "Teu", "Tua",
+           "Igreja", "Natal", "Páscoa", "Palavra", "Salvador", "Reino", "Evangelho"}
 
 
 def _depende_do_resto(f, falado):
-    """A pergunta só faz sentido para quem ouviu a mensagem inteira? ("Vamos orar juntos?", "Como viver isso?", "a história da Camila?")"""
+    """A pergunta não fala com quem assiste, ou só faz sentido para quem ouviu a mensagem inteira? ("Vamos orar juntos?", "Como viver isso?", "a história da Camila?")"""
     nomes = set(re.findall(r"(?<=\s)[A-ZÀ-Ú]\w+", f)) - CITADOS
-    return bool(re.match(r"(?i)vamos\b", f) or ":" in f
+    return bool(not re.search(r"(?i)\b(você|vocês|seus?|suas?)\b", f) or re.match(r"(?i)vamos\b", f) or ":" in f
                 or re.search(r"(?i)\b(n?isso|disso|n?isto|disto|aquilo|[nd]?ess[ae]s?|[nd]?est[ae]s? (?:promessa|palavra|texto|história|passagem|versículo)s?|"
                              r"[nd]?aquel[ae]s?|texto|versículo|passagem)\b", f)
                 or any(n not in falado for n in nomes))
