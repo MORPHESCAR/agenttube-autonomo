@@ -4,10 +4,7 @@ name: Testar Instagram (sem publicar)
 # URLs públicas respondem com o tipo certo. Se houver BUFFER_API_KEY, confere a chave e o canal e cria 3 RASCUNHOS no Buffer
 # (não publicam; apague em Buffer > Rascunhos). Nada é publicado e o registro não é alterado.
 on:
-  workflow_dispatch:
-  push:
-    paths:
-      - '.github/workflows/testar_instagram.yml'
+  workflow_dispatch:      # só manual: cada rodada gasta a cota grátis do Gemini e de imagens, que é da publicação
 
 permissions:
   contents: write
