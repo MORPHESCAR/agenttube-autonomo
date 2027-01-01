@@ -14,7 +14,7 @@ on:
         default: ''
 
 permissions:
-  contents: read
+  contents: write
 
 jobs:
   testar:
@@ -58,3 +58,10 @@ jobs:
             saida/short.mp4
             saida/short_final.mp4
             saida/*cena*.png
+
+      - name: Entregar o ensaio num ramo
+        run: |
+          mkdir /tmp/e && cp saida/short_final.mp4 saida/mensagem.json saida/short_modelo.ass /tmp/e/ || true
+          cp saida/short.mp4 /tmp/e/ || true
+          cd /tmp/e && git init -q -b ensaio/resultado-curto && git config user.name ensaio && git config user.email noreply@anthropic.com
+          git add -A && git commit -qm "ensaio [skip ci]" && git push -qf "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}" ensaio/resultado-curto
