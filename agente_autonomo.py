@@ -56,9 +56,13 @@ VOZ_AZURE_TOM = os.getenv("VOZ_AZURE_TOM", "-6%")
 VOZ_MUSE = os.getenv("VOZ_MUSE", "pt-BR-AntonioNeural")            # episódios escritos pelo Muse (voz do Azure já contratado)
 VOZ_MUSE_VELOCIDADE = os.getenv("VOZ_MUSE_VELOCIDADE", "-8%")
 VOZ_MUSE_TOM = os.getenv("VOZ_MUSE_TOM", "-4%")
-BUSCAS_MUSE = [   # pessoas reais, luz natural, clima de casa (perfil do Muse); o roteiro não traz termos de busca
-    "man thinking window", "woman praying", "mother daughter hug", "family talking living room",
-    "friends talking coffee", "man reading bible", "couple walking sunset", "elderly couple holding hands"]
+# Pessoas reais, luz natural, clima de casa (perfil do Muse), com lugares claros no meio; o roteiro não traz termos de busca.
+# São muitos termos de propósito: com só 8, um vídeo de 70 trechos raspava o fim da lista e vinha tornado, bicho e silhueta.
+BUSCAS_MUSE = [
+    "man thinking", "woman nature", "mother daughter", "family living room", "sunrise field", "friends talking", "reading bible",
+    "couple walking park", "elderly couple", "river forest", "family breakfast", "woman smiling", "wheat field", "open book", "green field",
+    "grandparents family", "people walking", "woman reading book", "flowers garden", "friends park", "man smiling", "forest path",
+    "window sunlight", "mountain lake"]
 VOZ_EDGE_RESERVA = ("pt-BR-AntonioNeural", "pt-BR-ThalitaMultilingualNeural", "pt-BR-FranciscaNeural")
 # Locução reserva (edge-tts). Para o estilo "rádio" no Edge use VOZ_VELOCIDADE=-14%, VOZ_TOM=-6Hz, VOZ_TRATAR=1.
 VOZ_VELOCIDADE = os.getenv("VOZ_VELOCIDADE", "-5%")
@@ -592,17 +596,53 @@ def gerar_mensagem(ja_usados):
 # Vídeos de fundo (Pixabay e, opcionalmente, Pexels)
 # --------------------------------------------------------------------------
 
+# A busca do Pixabay é frouxa: "woman praying" trazia louva-a-deus (praying mantis). Vídeo com estas etiquetas, sem ter sido pedido,
+# não entra: é outro assunto, ou é escuro e sombrio (o revisor reprova e, sem ele, iria ao ar). Palavras sem o "s" do plural.
+FORA_DO_TEMA = set("""
+    manti insect bug spider arthropod frog toad amphibian reptile snake lizard elephant cow cattle goat pig monkey macaque baboon primate
+    kangaroo marsupial rhinocero rhino mammal predator wildlife zoo animal pet dog puppy cat kitten
+    silhouette night dark darkness storm stormy thunderstorm tornado twister lightning horror creepy gloomy depression depressed lonely
+    loneliness abandoned ruin rubble debri decay cemetery cigarette smoking gun weapon war soldier
+    bikini swimwear swimsuit lingerie sexy erotic workout cardio hiit fitnes fitness gym yoga skateboard skateboarding
+    bean espresso cocktail wine beer alcohol party nightclub
+    mask pandemic epidemic covid lipstick makeup salon smartphone programmer bacon meat frying pancake banana soccer football stadium amusement rollercoaster fairground pool
+    chess poker casino christma santa halloween buddha buddhist buddhism hindu hinduism mosque islam greenscreen chroma
+""".split())
+BICHO_DA_BIBLIA = {"sheep", "lamb", "dove", "bird", "sparrow", "eagle", "lion", "donkey", "horse", "camel", "deer", "fish", "fishing", "rooster",
+                   "shepherd", "flock"}
+
+
+def _palavras(texto):
+    """Palavras em minúsculas, sem o "s" do plural."""
+    return {p[:-1] if p.endswith("s") and not p.endswith("ss") else p for p in re.findall(r"[a-z]+", str(texto or "").lower())}
+
+
+def _combina(termo, etiquetas):
+    """Quantas palavras da busca aparecem nas etiquetas do vídeo; -1 se ele é de outro assunto."""
+    palavras = _palavras(str(etiquetas or "").lower().replace("green screen", "greenscreen"))
+    pedido = _palavras(termo)
+    estranhas = palavras & FORA_DO_TEMA
+    if pedido & palavras & BICHO_DA_BIBLIA:      # ovelha, pomba ou leão pedidos pelo nome: a etiqueta "animals" não atrapalha
+        estranhas = estranhas - {"animal", "wildlife", "mammal", "predator"}
+    if estranhas and not pedido & estranhas:
+        return -1
+    return sum(any(q.startswith(p[:4]) for q in palavras) for p in pedido if len(p) > 2)
+
+
 def _pixabay_candidatos(termo, chave, vertical=False):
-    """Vídeos reais (não animações) em HD ou Full HD que combinam com o termo: [(id, link)]."""
+    """Vídeos reais (não animações) em HD ou Full HD que combinam com o termo, os mais parecidos primeiro: [(id, link)]."""
     url = "https://pixabay.com/api/videos/?" + urllib.parse.urlencode(
-        {"key": chave, "q": termo[:100], "video_type": "film", "per_page": 20, "min_width": 1280})
+        {"key": chave, "q": termo[:100], "video_type": "film", "per_page": 40, "min_width": 1280})
     req = urllib.request.Request(url, headers={"User-Agent": UA})
     with urllib.request.urlopen(req, timeout=30) as r:
         dados = json.loads(r.read().decode("utf-8"))
     candidatos = []
+    pontos = {}
     for hit in dados.get("hits", []):
-        if hit.get("duration", 0) < 4:
+        combina = _combina(termo, hit.get("tags"))
+        if hit.get("duration", 0) < 4 or combina < 0:
             continue
+        pontos[f"pixabay:{hit['id']}"] = combina
         # Para o Short, o corte vertical usa a versão maior para não perder nitidez.
         # medium costuma ser 1920x1080; small, 1280x720
         for nome in (("large", "medium", "small") if vertical else ("medium", "small")):
@@ -610,11 +650,12 @@ def _pixabay_candidatos(termo, chave, vertical=False):
             if v.get("url") and v.get("width", 0) >= 1280 and v.get("width", 0) >= v.get("height", 0):
                 candidatos.append((f"pixabay:{hit['id']}", v["url"]))
                 break
-    return candidatos
+    return sorted(candidatos, key=lambda c: -pontos[c[0]])      # empate: vale a ordem do Pixabay
 
 
 def _candidatos_fundo(termo, vertical=False):
-    """Procura vídeos de fundo nas fontes configuradas, na ordem Pixabay e depois Pexels."""
+    """Procura vídeos de fundo nas fontes configuradas, na ordem Pixabay e depois Pexels. [] = nada serve; None = a busca deu erro."""
+    erro = False
     for nome, funcao in (("PIXABAY_API_KEY", _pixabay_candidatos), ("PEXELS_API_KEY", _pexels_candidatos)):
         chave = os.getenv(nome)
         if not chave:
@@ -624,8 +665,9 @@ def _candidatos_fundo(termo, vertical=False):
             if achados:
                 return achados
         except Exception as e:
+            erro = True
             log(f"  -> busca ({nome.split('_')[0].title()}) falhou para '{termo}' ({str(e)[:100]})")
-    return []
+    return None if erro else []
 
 
 def _pexels_candidatos(termo, chave, vertical=False):
@@ -652,9 +694,18 @@ def _pexels_candidatos(termo, chave, vertical=False):
 def baixar_clipe(termo, destino, usados, cache, vertical=False):
     """Baixa um vídeo de fundo para o termo, sem repetir vídeos já usados. Devolve True/False."""
     try:
-        if termo not in cache:
-            cache[termo] = _candidatos_fundo(termo, vertical)
-        livres = [c for c in cache[termo] if c[0] not in usados]
+        livres = []
+        for busca in [termo] + random.sample(BUSCAS_MUSE, 4):       # acabou o que serve neste termo: um fundo claro de outro
+            if busca not in cache:
+                achados = _candidatos_fundo(busca, vertical)
+                if achados is None:             # falha passageira: o próximo trecho tenta de novo, até 6 vezes no vídeo todo
+                    cache["_erros"] = cache.get("_erros", 0) + 1
+                    if cache["_erros"] <= 6:
+                        break
+                cache[busca] = achados or []
+            livres = [c for c in cache[busca] if c[0] not in usados]
+            if livres:
+                break
         if not livres:
             log(f"  -> sem vídeo novo para '{termo}'.")
             return False
@@ -1466,6 +1517,8 @@ def gerar_completo(teste):
 def main():
     teste = "--teste" in sys.argv
     verificar_ambiente(teste)
+    if teste:
+        arte.limitar(int(os.getenv("IMAGENS_NO_ENSAIO") or 3))     # a cota do dia é da publicação
     SAIDA.mkdir(exist_ok=True)
     if so_short():
         gerar_so_short(teste)

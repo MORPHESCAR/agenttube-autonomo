@@ -198,3 +198,7 @@ Registro das decisões fechadas na Issue "Mesa Muse–Claude — conversa e deci
 ## 31/12/2026 - Imagens reprovadas que iam ao ar
 
 O pedido de imagem falava em pessoa "de costas" e o revisor reprovava exatamente isso. Além disso, o modelo deforma mãos, e só as 30 primeiras cenas eram revisadas. Agora: o pedido evita figura solitária, pessoa de costas e mãos, e prefere lugares e objetos; o revisor olha até 90 cenas, com prazo de 20 minutos no longo e 6 no Short; cena reprovada tenta primeiro um vídeo real, depois outra imagem; o que ainda sobrar recebe um fundo aprovado de outra cena. Sem o Gemini, o vídeo sai sem revisão, como antes. Nas imagens que vocês enviarem prontas, vale o mesmo cuidado: luz clara, objeto ou lugar em primeiro plano, mãos fora do quadro.
+
+## 01/01/2027 - Por que cena reprovada ainda ia ao ar, e o conserto
+
+No vídeo das 22h de 31/12, o revisor conferiu 60 cenas e 34 reprovadas ficaram no vídeo. Três causas, todas no código: a busca de vídeos tinha 8 termos para 70 trechos e raspava o fim da lista ("woman praying" trazia louva-a-deus; vinham também tornado, silhueta e noite); o revisor reprovava pessoa sozinha e, na mesma rodada, lugar sem ninguém; e cada fundo aprovado só podia se repetir 2 vezes. Agora: 24 termos claros, filtro de bicho, escuro e outro assunto pelas etiquetas do vídeo, critério sem contradição e repetição com limite de 8, sempre o mais longe possível. Os ensaios criam no máximo 3 imagens, para não gastar a cota da publicação.

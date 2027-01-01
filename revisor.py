@@ -1,10 +1,10 @@
 """Revisa o fundo de cada cena ANTES da montagem e troca o que não serve.
 
 O Gemini olha um quadro de cada cena (várias numa só consulta) e dá nota de 0 a 10. Abaixo de 6:
-  1ª troca: outro vídeo real do Pixabay; sem ele, outra imagem de IA;
+  1ª troca: outro vídeo real do Pixabay (com buscas de reserva); sem ele, outra imagem de IA;
   2ª troca: foto realista gerada por IA; sem ela, outro vídeo real.
-Se nada passar, a cena recebe um fundo que o revisor aprovou em outro trecho do mesmo vídeo, longe dali. Só fica a opção de
-maior nota quando não há fundo aprovado para repetir. Se o Gemini falhar, o vídeo segue sem revisão.
+Se nada passar, a cena recebe um fundo que o revisor aprovou em outro trecho do mesmo vídeo, o mais longe possível dali. Só fica a
+opção de maior nota quando quase nenhum fundo do vídeo foi aprovado (cada um se repete no máximo 8 vezes). Se o Gemini falhar, o vídeo segue sem revisão.
 """
 import base64
 import json
@@ -19,7 +19,9 @@ MAXIMO_POR_CONSULTA = 30
 MAXIMO_DE_CENAS = 90        # três consultas por vídeo; antes só as 30 primeiras cenas eram olhadas
 PRAZO = 20 * 60             # segundos de revisão no vídeo longo (no Short, 6 minutos): a publicação não pode esperar mais
 IMAGENS_NOVAS = 40          # trocas por imagem de IA em cada vídeo: a cota grátis do dia é dividida com a outra rodada
-DISTANCIA, USOS = 4, 2      # um fundo aprovado se repete no máximo 2 vezes, e nunca a menos de 4 cenas do outro uso
+# (usos de um mesmo fundo aprovado, distância mínima em cenas): começa exigente e só cede se ainda houver cena reprovada.
+# Até 31/12/2026 valia só o primeiro par, e 34 de 60 cenas reprovadas foram ao ar por falta de vaga.
+FAIXAS = ((2, 4), (3, 4), (4, 3), (6, 2), (8, 1))
 
 _limite = {"fim": float("inf"), "imagens": IMAGENS_NOVAS}
 
@@ -37,12 +39,18 @@ CRITERIOS = (
     "Also give 5 or less when the frame is blurred or out of focus as a whole, nearly black, washed out, or shows "
     "brand logos or app icons. "
     "Also give 5 or less to images that are dark, gloomy, stormy or ominous, to eerie silhouettes or lone "
-    "figures against a dramatic sky, and to people who look artificial or unsettling. "
-    "Natural, warm, calm photographs of ordinary people in real places are good. "
+    "figures against a dramatic sky, to people who look artificial or unsettling, and to animals, insects, "
+    "close-ups of food, games or products that the line neither mentions nor suggests. "
+    "Natural, warm, calm photographs of ordinary people in real places are good. Bright, calm places, nature and "
+    "meaningful objects with nobody in them are equally good: never lower the score because there are no people. "
+    "One person alone, or seen from behind, is fine when the light is clear and the mood is calm, and so are natural "
+    "hands in real footage. A simple background that is calm, sharp, bright and does not contradict the line deserves "
+    "6 or 7, even if it is generic: it does not need to illustrate the line literally. "
     "For every item also give 'busca': 2 to 4 English words to search concrete, realistic stock footage for "
-    "the line, and 'cena': an English description, at most 25 words, of a realistic photo for it, in bright "
-    "daylight, with a meaningful object or place, or people together, never a lone figure, someone seen from behind or "
-    "anyone holding something (hands come out deformed). "
+    "the line (people or places; never the word 'praying' alone, which brings insects), and 'cena': an English "
+    "description, at most 25 words, of a realistic photo for it, in bright daylight, with a meaningful object or place, "
+    "or people together. Only in 'cena', because the image generator deforms hands, avoid lone figures, people seen "
+    "from behind and anyone holding something; this limit is not a reason to lower any score. "
     "Answer only with a JSON array, one object per item, in order: "
     '[{"nota": 0, "motivo": "curto, em português", "busca": "...", "cena": "..."}]'
 )
@@ -122,19 +130,21 @@ def _cobrir_reprovadas(itens):
     for n, item in enumerate(itens):
         usos.setdefault(str(item["fundo"][1]), []).append(n)
     aprovados = {str(i["fundo"][1]): (i["fundo"], i["nota"]) for i in itens if i.get("nota", -1) >= NOTA_MINIMA}
-    trocadas = 0
-    for n, item in enumerate(itens):
-        if not 0 <= item.get("nota", -1) < NOTA_MINIMA:
-            continue
-        opcoes = [(len(usos[c]), -nota, -min(abs(n - u) for u in usos[c]), c) for c, (_, nota) in aprovados.items()
-                  if len(usos[c]) < USOS and min(abs(n - u) for u in usos[c]) >= DISTANCIA]
-        if not opcoes:
-            continue
-        c = min(opcoes)[3]
-        usos[c].append(n)
-        item["fundo"] = aprovados[c][0]
-        trocadas += 1
-    return trocadas
+    faltam = [n for n, i in enumerate(itens) if 0 <= i.get("nota", -1) < NOTA_MINIMA]
+    total = len(faltam)
+    for maximo, distancia in FAIXAS:
+        restam = []
+        for n in faltam:
+            opcoes = [(len(usos[c]), -nota, -min(abs(n - u) for u in usos[c]), c) for c, (_, nota) in aprovados.items()
+                      if len(usos[c]) < maximo and min(abs(n - u) for u in usos[c]) >= distancia]
+            if not opcoes:
+                restam.append(n)
+                continue
+            c = min(opcoes)[3]
+            usos[c].append(n)
+            itens[n]["fundo"] = aprovados[c][0]
+        faltam = restam
+    return total - len(faltam)
 
 
 def _revisar_lote(agente, fila, tamanho, pasta, usados, cache, prefixo):

@@ -31,7 +31,7 @@ ESTILO_REAL = ("realistic documentary photograph, ordinary people in a real ever
                "natural anatomy, hands out of frame, one clear subject, no surgical masks, no text, no letters, "
                "no watermark")
 
-_COTA = {"acabou": False, "espera": 0, "feitas": 0}    # por execução: para de pedir quando a cota do dia acaba
+_COTA = {"acabou": False, "espera": 0, "feitas": 0, "pedidas": 0, "limite": None}    # por execução: para de pedir quando a cota do dia acaba
 ESPERA_MAXIMA = 60                        # segundos somados de novas tentativas numa execução inteira
 
 _PRONTAS = {}      # trecho -> imagem (o Short reaproveita as do vídeo completo)
@@ -42,6 +42,11 @@ def _secret(nome):
     """Lê o secret sem espaços, quebras de linha, aspas ou "Bearer" que tenham vindo na colagem."""
     partes = [p.strip("\"'") for p in os.getenv(nome, "").split()]
     return "".join(p for p in partes if p and p != "Bearer")
+
+
+def limitar(quantas):
+    """Ensaio: cria no máximo estas imagens, para não gastar a cota grátis que a próxima publicação vai precisar."""
+    _COTA["limite"] = max(0, quantas)
 
 
 def ativo():
@@ -133,6 +138,9 @@ def criar(descricao, estilo, destino):
     tenta de novo, com limite de espera somada, para nunca atrasar a publicação."""
     if not ativo() or _COTA["acabou"]:
         return None
+    if _COTA["limite"] is not None and _COTA["pedidas"] >= _COTA["limite"]:
+        return None
+    _COTA["pedidas"] += 1
     url = (f"https://api.cloudflare.com/client/v4/accounts/{_secret('CLOUDFLARE_ACCOUNT_ID')}"
            f"/ai/run/{MODELO}")
     corpo = json.dumps({"prompt": f"{descricao}. {estilo}"[:2048], "steps": 4}).encode("utf-8")
