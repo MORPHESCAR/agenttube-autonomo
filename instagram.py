@@ -365,7 +365,7 @@ def desenhar(fundo, texto, destino, rodape="Mentes Inspiradoras", maximo_fonte=6
             break
     y0 = (h - altura) // 2 - int(h * 0.02)
     for i, linha in enumerate(linhas):
-        d.text((w // 2, y0 + i * int(tam * 1.35)), linha, font=f, fill=(255, 255, 255, 255), anchor="mt",
+        d.text((w // 2, y0 + i * int(tam * 1.35)), linha, font=f, fill=(255, 255, 255, 255), anchor="ma",
                stroke_width=3, stroke_fill=(0, 0, 0, 255))
     d.text((w // 2, int(h * 0.94)), rodape, font=fonte(34, False), fill=(255, 215, 120, 255), anchor="mm",
            stroke_width=2, stroke_fill=(0, 0, 0, 255))
@@ -454,7 +454,7 @@ def _tela_gancho(titulo, destino):
     for i, linha in enumerate(linhas):
         ultima = len(linhas) > 1 and i == len(linhas) - 1
         d.text((540, 330 + i * int(tam * 1.22)), linha, font=f, fill=(255, 215, 120, 255) if ultima else (255, 255, 255, 255),
-               anchor="mt", stroke_width=max(6, tam // 11), stroke_fill=(0, 0, 0, 255))
+               anchor="ma", stroke_width=max(6, tam // 11), stroke_fill=(0, 0, 0, 255))
     img.save(destino)
 
 
