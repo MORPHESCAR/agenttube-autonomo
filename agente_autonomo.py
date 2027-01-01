@@ -592,17 +592,39 @@ def gerar_mensagem(ja_usados):
 # Vídeos de fundo (Pixabay e, opcionalmente, Pexels)
 # --------------------------------------------------------------------------
 
+# A busca do Pixabay é frouxa: "woman praying" trazia louva-a-deus (praying mantis). O que tem estas etiquetas só entra se foi pedido.
+FORA_DO_TEMA = {"mantis", "insect", "insects", "bug", "spider", "frog", "toad", "amphibian", "reptile", "snake", "lizard", "elephant",
+                "elephants", "cow", "cows", "cattle", "goat", "pig", "monkey", "wildlife", "zoo", "animal", "animals", "chess", "poker",
+                "casino", "christmas", "santa", "halloween", "buddha", "buddhist", "buddhism", "hindu", "hinduism", "mosque", "islam",
+                "green screen", "greenscreen", "chroma key"}
+BICHO_DA_BIBLIA = {"sheep", "lamb", "shepherd", "flock", "dove", "bird", "birds", "sparrow", "eagle", "lion", "donkey", "horse", "camel"}
+
+
+def _combina(termo, etiquetas):
+    """Quantas palavras da busca aparecem nas etiquetas do vídeo; None se ele é de outro assunto."""
+    marcas = {e.strip().lower() for e in str(etiquetas or "").split(",") if e.strip()}
+    palavras = set(re.findall(r"[a-z]+", " ".join(marcas)))
+    pedido = set(re.findall(r"[a-z]+", termo.lower()))
+    livres = pedido | ({"animal", "animals", "wildlife"} if pedido & BICHO_DA_BIBLIA else set())     # pastor e ovelhas podem
+    if ((marcas | palavras) & FORA_DO_TEMA) - livres:
+        return None
+    return sum(any(q.startswith(p[:4]) for q in palavras) for p in pedido if len(p) > 2)
+
+
 def _pixabay_candidatos(termo, chave, vertical=False):
-    """Vídeos reais (não animações) em HD ou Full HD que combinam com o termo: [(id, link)]."""
+    """Vídeos reais (não animações) em HD ou Full HD que combinam com o termo, os mais parecidos primeiro: [(id, link)]."""
     url = "https://pixabay.com/api/videos/?" + urllib.parse.urlencode(
-        {"key": chave, "q": termo[:100], "video_type": "film", "per_page": 20, "min_width": 1280})
+        {"key": chave, "q": termo[:100], "video_type": "film", "per_page": 40, "min_width": 1280})
     req = urllib.request.Request(url, headers={"User-Agent": UA})
     with urllib.request.urlopen(req, timeout=30) as r:
         dados = json.loads(r.read().decode("utf-8"))
     candidatos = []
+    pontos = {}
     for hit in dados.get("hits", []):
-        if hit.get("duration", 0) < 4:
+        combina = _combina(termo, hit.get("tags"))
+        if hit.get("duration", 0) < 4 or combina is None:
             continue
+        pontos[f"pixabay:{hit['id']}"] = combina
         # Para o Short, o corte vertical usa a versão maior para não perder nitidez.
         # medium costuma ser 1920x1080; small, 1280x720
         for nome in (("large", "medium", "small") if vertical else ("medium", "small")):
@@ -610,7 +632,7 @@ def _pixabay_candidatos(termo, chave, vertical=False):
             if v.get("url") and v.get("width", 0) >= 1280 and v.get("width", 0) >= v.get("height", 0):
                 candidatos.append((f"pixabay:{hit['id']}", v["url"]))
                 break
-    return candidatos
+    return sorted(candidatos, key=lambda c: -pontos[c[0]])      # empate: vale a ordem do Pixabay
 
 
 def _candidatos_fundo(termo, vertical=False):
@@ -1466,6 +1488,8 @@ def gerar_completo(teste):
 def main():
     teste = "--teste" in sys.argv
     verificar_ambiente(teste)
+    if teste:
+        arte.limitar(int(os.getenv("IMAGENS_NO_ENSAIO") or 3))     # a cota do dia é da publicação
     SAIDA.mkdir(exist_ok=True)
     if so_short():
         gerar_so_short(teste)
