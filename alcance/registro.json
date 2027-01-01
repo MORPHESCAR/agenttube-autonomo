@@ -628,5 +628,23 @@
   "acao": "playlist_item",
   "alvo": "A busca por salvação na tecnologia e o eco de Babe -> Mensagens curtas",
   "resultado": "ok"
+ },
+ {
+  "quando": "2027-01-01T01:40:49.339273+00:00",
+  "acao": "playlist_item",
+  "alvo": "Oração de Ano Novo: entregar o ano a Deus com o Sa -> Fé e emoções",
+  "resultado": "ok"
+ },
+ {
+  "quando": "2027-01-01T01:40:49.670372+00:00",
+  "acao": "descricao",
+  "alvo": "Oração de Ano Novo: entregar o ano a Deus com o Salmo 90",
+  "resultado": "ok"
+ },
+ {
+  "quando": "2027-01-01T01:40:49.962914+00:00",
+  "acao": "playlist_item",
+  "alvo": "Oração de Ano Novo: entregar o ano a Deus com o Sa -> Mensagens curtas",
+  "resultado": "ok"
  }
 ]
