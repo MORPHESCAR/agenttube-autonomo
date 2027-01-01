@@ -46,7 +46,29 @@ jobs:
           SERIE: ${{ inputs.serie }}
           DATA_EDITORIAL: ${{ inputs.data }}
           UM_LONGO_POR_DIA: '1'  # a mesma regra da publicação real
-        run: python agente_autonomo.py --teste
+        run: |
+          cat > ver.py <<'FIM'
+          import os, json, io, base64, urllib.parse, urllib.request, agente_autonomo as a
+          from PIL import Image
+          k = os.environ["PIXABAY_API_KEY"]
+          W, H = 160, 90
+          folha = Image.new("RGB", (W * 10, H * len(a.BUSCAS_MUSE)))
+          for l, t in enumerate(a.BUSCAS_MUSE):
+              u = "https://pixabay.com/api/videos/?" + urllib.parse.urlencode({"key": k, "q": t, "video_type": "film", "per_page": 40, "min_width": 1280})
+              h = {f"pixabay:{x['id']}": x for x in json.load(urllib.request.urlopen(urllib.request.Request(u, headers={"User-Agent": a.UA}), timeout=30))["hits"]}
+              ordem = [x[0] for x in a._pixabay_candidatos(t, k)]
+              print(f"BUSCA {l} {t}: {len(ordem)} de {len(h)}")
+              for c, i in enumerate(ordem[:10]):
+                  print("   +", c, a._combina(t, h[i]["tags"]), h[i]["tags"][:100])
+                  try:
+                      v = h[i]["videos"]; url = next(v[n]["thumbnail"] for n in ("tiny", "small", "medium") if v.get(n, {}).get("thumbnail"))
+                      im = Image.open(io.BytesIO(urllib.request.urlopen(urllib.request.Request(url, headers={"User-Agent": a.UA}), timeout=30).read())).convert("RGB")
+                      folha.paste(im.resize((W, H)), (c * W, l * H))
+                  except Exception as e: print("sem miniatura", type(e).__name__)
+          folha.save("busca.jpg", quality=70)
+          FIM
+          python ver.py
+          echo "INICIO_busca"; base64 -w 3000 busca.jpg; echo "FIM_busca"
 
       - name: Guardar os vídeos para baixar
         uses: actions/upload-artifact@v6
