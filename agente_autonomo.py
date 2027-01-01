@@ -22,6 +22,7 @@ Variáveis de ambiente:
 import asyncio
 import cenas as arte
 import episodio
+import avatar_longo
 import legendas
 import modelo_curto
 import leitura_biblica
@@ -930,7 +931,7 @@ def _passagem(img, rodape, centro, corpo, util):
         d.text((centro[0], centro[1] + (i - (len(linhas) - 1) / 2) * passo), linha, font=fonte(corpo), fill=(255, 215, 120, 255), anchor="mm")
 
 
-def criar_tela(texto, rodape, destino):
+def criar_tela(texto, rodape, destino, centro=960):
     """Camada transparente do vídeo deitado: imagem limpa, sombra só atrás da legenda e a passagem numa etiqueta."""
     img = Image.new("RGBA", (1920, 1080), (0, 0, 0, 0))
     _sombra(img, 690, 1080, 150)
@@ -939,7 +940,7 @@ def criar_tela(texto, rodape, destino):
                                            fill=(255, 255, 255, 255), anchor="mm", align="center", spacing=18,
                                            stroke_width=3, stroke_fill=(0, 0, 0, 255))
     if rodape:
-        _passagem(img, rodape, (960, 1022), 32, 1500)
+        _passagem(img, rodape, (centro, 1022), 32, 1500 if centro == 960 else 1000)
     img.save(destino)
 
 
@@ -978,7 +979,7 @@ def _clarear(tipo, caminho):
         return 1.0
 
 
-def renderizar_parte(fundo, overlay, audio, destino, tamanho=(1920, 1080)):
+def renderizar_parte(fundo, overlay, audio, destino, tamanho=(1920, 1080), avatar=None):
     """Une fundo (vídeo em loop ou imagem), texto e narração. A troca de cena é corte seco: antes a tela ia a preto toda vez."""
     dur = duracao_audio(audio)
     tipo, caminho = fundo
@@ -999,15 +1000,19 @@ def renderizar_parte(fundo, overlay, audio, destino, tamanho=(1920, 1080)):
         base += f",eq=gamma={_clarear(tipo, caminho)}:saturation=1.12:contrast=1.06"
     legenda = Path(destino).with_suffix(".ass")
     falada = ""
-    if legendas.ass(audio, legenda, tamanho):
+    if legendas.ass(audio, legenda, tamanho, avatar_longo.RESERVA_DIREITA if avatar else 0):
         falada = legendas.filtro(legenda) + ","
     filtro = (
         f"[0:v]{base}[bg];"
         f"[bg][1:v]overlay=0:0,{falada}format=yuv420p[v]"
     )
+    extra = []
+    if avatar:      # (arquivo do clipe, segundo em que ele começa)
+        filtro = (f"[0:v]{base}[bg];[bg][1:v]overlay=0:0[fundo];{avatar_longo.filtro(3, dur)};[com_avatar]{falada}format=yuv420p[v]")
+        extra = ["-stream_loop", "-1", "-ss", f"{avatar[1]:.2f}", "-i", str(avatar[0])]
     subprocess.run(
         ["ffmpeg", "-y", "-loglevel", "error", *entrada,
-         "-loop", "1", "-framerate", "30", "-i", str(overlay), "-i", str(audio),
+         "-loop", "1", "-framerate", "30", "-i", str(overlay), "-i", str(audio), *extra,
          "-filter_complex", filtro, "-map", "[v]", "-map", "2:a",
          "-c:v", "libx264", "-preset", "veryfast", "-crf", "23",
          "-c:a", "aac", "-ar", "48000", "-ac", "2", "-t", f"{dur:.2f}", str(destino)],
@@ -1490,6 +1495,10 @@ def gerar_completo(teste):
     intro = preparar_intro(SAIDA / "intro_pronta.mp4", "inicio.mp4", limite=ABERTURA_SEGUNDOS)
     if intro:
         partes.append(intro)
+    apresentador = avatar_longo.pronto()
+    abertura_falada = avatar_longo.parte_falada("abertura", SAIDA / "avatar_abertura.mp4") if apresentador else None
+    if abertura_falada:
+        partes.append(abertura_falada)
     itens = []
     for i, (pi, trecho) in enumerate(trechos):
         overlay, audio = SAIDA / f"tela{i:03}.png", SAIDA / f"voz{i:03}.mp3"
@@ -1513,10 +1522,26 @@ def gerar_completo(teste):
         itens.append({"trecho": trecho, "fundo": fundo, "overlay": overlay, "audio": audio})
     log(f"{com_video} de {len(trechos)} trechos com cena ou vídeo de fundo.")
     revisor.revisar(sys.modules[__name__], itens, (1920, 1080), SAIDA, usados, cache)
+    aparicoes = avatar_longo.momentos([i["trecho"] for i in itens]) if apresentador else {}
+    inicio_do_clipe = {}
     for i, item in enumerate(itens):
         parte = SAIDA / f"parte{i:03}.mp4"
+        if i in aparicoes:
+            try:      # o apresentador no canto; se falhar, este trecho sai sem ele
+                nome = aparicoes[i]
+                com_ele = SAIDA / f"tela_avatar{i:03}.png"
+                criar_tela("" if legendas.tem(item["audio"]) else item["trecho"], m["referencia"], com_ele, 660)
+                renderizar_parte(item["fundo"], com_ele, item["audio"], parte,
+                                 avatar=(avatar_longo.pasta() / f"{nome}.mp4", inicio_do_clipe.get(nome, 0) % 3))
+                inicio_do_clipe[nome] = inicio_do_clipe.get(nome, 0) + 1.3
+                partes.append(parte)
+                continue
+            except Exception as e:
+                log(f"  -> trecho {i + 1} sem o apresentador ({str(e)[:100]})")
         renderizar_parte(item["fundo"], item["overlay"], item["audio"], parte)
         partes.append(parte)
+    if apresentador:
+        log(f"Apresentador em {len(aparicoes)} de {len(itens)} trechos.")
     final = preparar_intro(SAIDA / "final_pronto.mp4", "final.mp4", TEXTO_FINAL)
     if final:
         partes.append(final)
