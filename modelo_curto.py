@@ -130,11 +130,16 @@ def _sobras(texto):
     return (0.212 if re.search("[\u0300-\u0304\u0308]", nfd) else 0.0), (0.25 if "\u0327" in nfd else 0.0)
 
 
-def compor(palavras, largura=900, altura=1010, maior=330):
+def compor(palavras, largura=920, altura=1130, maior=360):
+    """Testa linhas mais curtas e mais compridas e fica com o arranjo que mais enche a tela."""
+    opcoes = [_empilhar(palavras, largura, altura, maior, alvo) for alvo in range(7, 19)]
+    return max(opcoes, key=lambda o: sum(_medir(" ".join(i[1] for i in itens)) * corpo * corpo * estica for corpo, estica, _, itens in o[0]))
+
+
+def _empilhar(palavras, largura, altura, maior, alvo):
     """Empilha as palavras em linhas que enchem a largura. Devolve [(corpo, estica, base_y, [(i, texto, centro_x)])], com y a partir de 0."""
     textos = [_maiuscula(p) for p in palavras]
     linhas, atual = [], []
-    alvo = 9 if sum(len(t) for t in textos) < 34 else 12
     for i, t in enumerate(textos):
         if not t:
             continue
@@ -198,7 +203,7 @@ def _veu(ini, fim, forca, calmo):
                               f"m 0 0 l {L} 0 {L} {A} 0 {A}{{\\p0}}")
 
 
-def gigante(palavras, fim, calmo, centro=850, primeira_ja=False, altura=1010):
+def gigante(palavras, fim, calmo, centro=860, primeira_ja=False, altura=1130):
     """Palavras empilhadas, cada uma entrando quando é dita. A última linha sai em dourado."""
     linhas, total = compor([p for _, _, p in palavras], altura=altura)
     topo, eventos = centro - total / 2, []
@@ -303,16 +308,16 @@ def escrever_ass(destino, palavras, n_gancho, fortes, calmo, t_pergunta, pergunt
     linhas += legenda_normal([p for p in corpo if p[0] < t_pergunta], {i - n_gancho for i in fortes}, janelas + [(t_pergunta, total)])
     if pergunta:
         linhas.append(_veu(t_pergunta - 0.1, total + 0.5, 0.66, calmo))
-        linhas += gigante(pergunta, total + 0.5, calmo, centro=800, altura=880)
+        linhas += gigante(pergunta, total + 0.5, calmo, centro=815, altura=1000)
         entra = min(total - 1.0, pergunta[-1][1] + 0.1)
         linhas.append(f"Dialogue: 4,{legendas._relogio(entra)},{legendas._relogio(total + 0.5)},Convite,,0,0,0,,"
-                      f"{{\\pos({L // 2},1400)\\fad(250,0)}}{CONVITE}")
+                      f"{{\\pos({L // 2},1440)\\fad(250,0)}}{CONVITE}")
     Path(destino).write_text("\n".join(linhas) + "\n", encoding="utf-8")
     return fim_gancho, janelas
 
 
 # ---------------------------------------------------------------- imagens
-def cortes_de_cena(itens, extras, duracoes, total):
+def cortes_de_cena(itens, extras, duracoes, total, t_pergunta=None, final=None):
     """[(fundo, início, fim)]: a fala comprida ganha uma segunda imagem no meio. O último fundo segue até o fim."""
     cenas, t = [], 0.0
     for i, item in enumerate(itens):
@@ -324,6 +329,8 @@ def cortes_de_cena(itens, extras, duracoes, total):
         else:
             cenas.append((item["fundo"], t, fim))
         t = fim
+    if final and t_pergunta and t_pergunta - cenas[-1][1] >= 1.2 and total - t_pergunta >= 1.2:      # a pergunta ganha a imagem dela
+        cenas[-1:] = [(cenas[-1][0], cenas[-1][1], t_pergunta), (final, t_pergunta, total)]
     juntas = []
     for c in cenas:                       # a mesma imagem em seguida não desliza sobre ela mesma
         if juntas and str(juntas[-1][0][1]) == str(c[0][1]):
@@ -376,8 +383,27 @@ def _trilho(cenas, calmo):
     return filtro, antes, d
 
 
-def montar(agente, m, itens, extras, pasta, destino, fortes=None):
-    """itens: [{'trecho', 'fundo', 'audio'}] na ordem da fala. extras: {posição: fundo aprovado}. Devolve o arquivo montado."""
+def distribuir(itens, reservas, duracoes, nota_minima):
+    """Espalha os fundos aprovados para o vídeo não repetir imagem. Devolve ({posição: segunda imagem}, imagem da pergunta)."""
+    sobra, usados = [], set()
+    for r in reservas:
+        f = r.get("melhor")
+        if f and r.get("nota", -1) >= nota_minima and str(f[1]) not in {str(s[1]) for s in sobra} | {str(i["fundo"][1]) for i in itens}:
+            sobra.append(f)
+    for item in itens:
+        repetido = str(item["fundo"][1]) in usados
+        if sobra and (repetido or item["fundo"][0] == "imagem"):
+            item["fundo"] = sobra.pop(0)
+        usados.add(str(item["fundo"][1]))
+    extras = {}
+    for i in sorted(range(len(itens)), key=lambda i: -duracoes[i]):
+        if sobra and duracoes[i] >= 3.2:
+            extras[i] = sobra.pop(0)
+    return extras, (sobra.pop(0) if sobra else None)
+
+
+def montar(agente, m, itens, reservas, pasta, destino, fortes=None, nota_minima=6):
+    """itens: [{'trecho', 'fundo', 'audio'}] na ordem da fala. reservas: fundos a mais, já conferidos pelo revisor. Devolve o arquivo montado."""
     pasta = Path(pasta)
     duracoes = [agente.duracao_audio(i["audio"]) for i in itens]
     fala = sum(duracoes)
@@ -403,7 +429,8 @@ def montar(agente, m, itens, extras, pasta, destino, fortes=None):
     idx = escolher_fortes(palavras, n, fortes)
     ass = pasta / "short_modelo.ass"
     fim_gancho, janelas = escrever_ass(ass, palavras, n, idx, calmo, t_pergunta, pergunta, total)
-    cenas = cortes_de_cena(itens, extras, duracoes, total)
+    extras, final = distribuir(itens, reservas, duracoes, nota_minima)
+    cenas = cortes_de_cena(itens, extras, duracoes, total, t_pergunta, final)
     filtro, saida, d = _trilho(cenas, calmo)
     clipes = []
     for k, (fundo, ini, fim) in enumerate(cenas):

@@ -202,3 +202,9 @@ O pedido de imagem falava em pessoa "de costas" e o revisor reprovava exatamente
 ## 01/01/2027 - Por que cena reprovada ainda ia ao ar, e o conserto
 
 No vídeo das 22h de 31/12, o revisor conferiu 60 cenas e 34 reprovadas ficaram no vídeo. Três causas, todas no código: a busca de vídeos tinha 8 termos para 70 trechos e raspava o fim da lista ("woman praying" trazia louva-a-deus; vinham também tornado, silhueta e noite); o revisor reprovava pessoa sozinha e, na mesma rodada, lugar sem ninguém; e cada fundo aprovado só podia se repetir 2 vezes. Agora: 24 termos claros, filtro de bicho, escuro e outro assunto pelas etiquetas do vídeo, critério sem contradição e repetição com limite de 8, sempre o mais longe possível. Os ensaios criam no máximo 3 imagens, para não gastar a cota da publicação.
+
+## 01/01/2027 - Modelo novo do vídeo curto (decisão do proprietário)
+
+Short e Reel passam a ter quatro momentos: a primeira frase em letra gigante, sem legenda; a mensagem com as imagens deslizando e a legenda de sempre; duas ou três palavras fortes enchendo a tela por um segundo, na hora em que são ditas; e uma pergunta no fim. As três escolhas aprovadas: cores do canal (dourado, branco e escuro), movimento conforme o tema (dor, ansiedade e oração entram devagar; recomeço e coragem entram com salto) e cenas 3D só em datas especiais. O vídeo longo não usa esse estilo. O código está em `modelo_curto.py`; se ele falhar, o Short sai no modelo anterior. Para quem escreve roteiro: a primeira frase vira a abertura, então precisa caber em 5 segundos, e uma pergunta curta no último parágrafo vira o encerramento.
+
+A cota grátis de imagens também foi entendida: o uso só volta 24 horas depois. A rodada das 10h gastava tudo, e a das 10h do dia seguinte ficava sem nada. Cada rodada agora cria no máximo 80.
