@@ -27,6 +27,7 @@ from PIL import Image, ImageDraw, ImageEnhance, ImageFont
 LARGURA, ALTURA = 1280, 720
 AMARELO = (255, 212, 0)
 FONTES = [
+    str(Path(__file__).resolve().parent / "fontes" / "Montserrat-Black.ttf"),      # a mesma letra da legenda
     "/usr/share/fonts/truetype/dejavu/DejaVuSans-Bold.ttf",
     "/usr/share/fonts/truetype/liberation/LiberationSans-Bold.ttf",
     "/usr/share/fonts/truetype/liberation2/LiberationSans-Bold.ttf",
@@ -100,12 +101,13 @@ def _cobrir(img):
 
 
 def _escurecer(img):
-    img = ImageEnhance.Contrast(img).enhance(1.25)
-    img = ImageEnhance.Brightness(img).enhance(0.62)
+    img = ImageEnhance.Color(img).enhance(1.2)
+    img = ImageEnhance.Contrast(img).enhance(1.1)
+    img = ImageEnhance.Brightness(img).enhance(0.92)
     # sombra forte a esquerda (onde fica o texto), mais leve a direita
     sombra = Image.new("L", (LARGURA, 1))
     for x in range(LARGURA):
-        sombra.putpixel((x, 0), int(215 * max(0.0, 1 - x / (LARGURA * 0.95))) + 20)
+        sombra.putpixel((x, 0), int(205 * max(0.0, 1 - max(0.0, x / LARGURA - 0.3) / 0.45)))
     sombra = sombra.resize((LARGURA, ALTURA))
     preto = Image.new("RGB", (LARGURA, ALTURA), (0, 0, 0))
     return Image.composite(preto, img, sombra)

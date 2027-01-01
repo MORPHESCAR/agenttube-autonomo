@@ -10,7 +10,8 @@ from PIL import Image
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 import cenas
 
-ESTILO = ("realistic documentary photograph, natural light, natural anatomy and hands, faces not in focus or turned away, "
+ESTILO = ("realistic documentary photograph, bright soft daylight, a meaningful object or place in sharp focus, or people together at medium distance, "
+          "natural anatomy, hands out of frame, no lone figure, nobody seen from behind, "
           "ordinary people, authentic, soft film grain, no text, no letters, no watermark")
 ESTILO_PAISAGEM = "professional landscape photograph, natural light, uninhabited nature scene, sharp, no text, no letters, no watermark"
 AQUI = Path(__file__).resolve().parent

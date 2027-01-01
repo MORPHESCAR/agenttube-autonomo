@@ -29,6 +29,7 @@ import titulos
 from musica import clima_do_tema, credito_do_video, escolher_musica, misturar_musica
 from miniatura import enviar_miniatura, miniatura_do_video
 import json
+import math
 import os
 import random
 import re
@@ -679,10 +680,11 @@ def baixar_clipe(termo, destino, usados, cache, vertical=False):
 # --------------------------------------------------------------------------
 
 def fonte(tamanho):
-    for caminho in ("/usr/share/fonts/truetype/dejavu/DejaVuSerif-Bold.ttf",
+    for caminho in (BASE / "fontes" / "texto" / "Montserrat-Bold.ttf",      # a mesma família da legenda falada
+                    "/usr/share/fonts/truetype/dejavu/DejaVuSerif-Bold.ttf",
                     "C:/Windows/Fonts/georgiab.ttf"):
         if Path(caminho).exists():
-            return ImageFont.truetype(caminho, tamanho)
+            return ImageFont.truetype(str(caminho), tamanho)
     raise FileNotFoundError("Fonte não encontrada (instale fonts-dejavu-core).")
 
 
@@ -841,38 +843,64 @@ def criar_fundo_estatico(destino, tamanho=(1920, 1080)):
     Image.new("RGB", tamanho, (20, 44, 78)).save(destino)
 
 
-def criar_tela(texto, rodape, destino):
-    """Camada transparente: imagem quase limpa e o texto no terço de baixo, sobre uma sombra suave."""
-    img = Image.new("RGBA", (1920, 1080), (0, 0, 0, 0))
+def _sombra(img, topo, base, forca):
+    """Sombra que nasce do nada e cresce até embaixo, só atrás da legenda. O resto da imagem fica com a cor e a luz que tem."""
+    degrade = Image.new("L", (1, base - topo))
+    for y in range(base - topo):
+        degrade.putpixel((0, y), int(forca * min(1.0, 1.6 * y / (base - topo))))
+    camada = Image.new("RGBA", (img.width, base - topo), (0, 0, 0, 255))
+    camada.putalpha(degrade.resize((img.width, base - topo)))
+    img.alpha_composite(camada, (0, topo))
+
+
+def _passagem(img, rodape, centro, corpo, util):
+    """A passagem bíblica numa etiqueta escura de cantos redondos, sempre legível e discreta."""
+    menor = corpo * 0.75
+    while corpo > menor and fonte(corpo).getlength(rodape) > util:
+        corpo -= 2
+    linhas = [rodape]
+    if fonte(corpo).getlength(rodape) > util:      # muitas passagens: duas ou mais por linha, em vez de letra miúda
+        linhas = []
+        for parte in (p.strip() for p in rodape.split(";")):
+            if linhas and fonte(corpo).getlength(f"{linhas[-1]}; {parte}") <= util:
+                linhas[-1] += f"; {parte}"
+            else:
+                linhas.append(parte)
+    passo = corpo * 1.35
+    meia = max(fonte(corpo).getlength(l) for l in linhas) / 2 + corpo * 0.8
+    alta = corpo * 0.95 + passo * (len(linhas) - 1) / 2
+    etiqueta = Image.new("RGBA", img.size, (0, 0, 0, 0))
+    ImageDraw.Draw(etiqueta).rounded_rectangle((centro[0] - meia, centro[1] - alta, centro[0] + meia, centro[1] + alta),
+                                               radius=corpo * 0.95, fill=(12, 14, 20, 165))
+    img.alpha_composite(etiqueta)
     d = ImageDraw.Draw(img)
-    for i in range(45):
-        d.rectangle((0, 630 + i * 10, 1920, 639 + i * 10), fill=(0, 0, 0, min(170, i * 7)))
-    d.multiline_text((960, 870), textwrap.fill(texto, width=56), font=fonte(48),
-                     fill=(255, 255, 255, 255), anchor="mm", align="center", spacing=18,
-                     stroke_width=3, stroke_fill=(0, 0, 0, 255))
-    d.text((960, 1035), rodape, font=fonte(32), fill=(255, 215, 120, 255), anchor="mm",
-           stroke_width=2, stroke_fill=(0, 0, 0, 255))
+    for i, linha in enumerate(linhas):
+        d.text((centro[0], centro[1] + (i - (len(linhas) - 1) / 2) * passo), linha, font=fonte(corpo), fill=(255, 215, 120, 255), anchor="mm")
+
+
+def criar_tela(texto, rodape, destino):
+    """Camada transparente do vídeo deitado: imagem limpa, sombra só atrás da legenda e a passagem numa etiqueta."""
+    img = Image.new("RGBA", (1920, 1080), (0, 0, 0, 0))
+    _sombra(img, 690, 1080, 150)
+    if texto:
+        ImageDraw.Draw(img).multiline_text((960, 870), textwrap.fill(texto, width=56), font=fonte(46),
+                                           fill=(255, 255, 255, 255), anchor="mm", align="center", spacing=18,
+                                           stroke_width=3, stroke_fill=(0, 0, 0, 255))
+    if rodape:
+        _passagem(img, rodape, (960, 1022), 32, 1500)
     img.save(destino)
 
 
 def criar_tela_short(texto, rodape, destino):
     """Mesma identidade do vídeo, em pé (1080x1920), com o texto longe dos botões do YouTube."""
     img = Image.new("RGBA", (1080, 1920), (0, 0, 0, 0))
-    d = ImageDraw.Draw(img)
-    d.rectangle((0, 0, 1080, 1920), fill=(0, 0, 0, 35))
-    for i in range(50):
-        d.rectangle((0, 920 + i * 20, 1080, 939 + i * 20), fill=(0, 0, 0, min(150, 35 + i * 6)))
-    d.multiline_text((540, 1220), textwrap.fill(texto, width=24), font=fonte(58),
-                     fill=(255, 255, 255, 255), anchor="mm", align="center", spacing=26,
-                     stroke_width=3, stroke_fill=(0, 0, 0, 255))
-    letra = 40                      # passagem comprida diminui até caber, em vez de sair cortada nas bordas
-    while letra > 26 and d.textlength(rodape, font=fonte(letra)) > 940:
-        letra -= 2
-    if d.textlength(rodape, font=fonte(letra)) > 940:
-        rodape = "\n".join(p.strip() for p in rodape.split(";"))
-        letra = 34
-    d.multiline_text((540, 1580), rodape, font=fonte(letra), fill=(255, 215, 120, 255), anchor="mm", align="center",
-                     spacing=10, stroke_width=2, stroke_fill=(0, 0, 0, 255))
+    _sombra(img, 980, 1920, 150)
+    if texto:
+        ImageDraw.Draw(img).multiline_text((540, 1220), textwrap.fill(texto, width=24), font=fonte(56),
+                                           fill=(255, 255, 255, 255), anchor="mm", align="center", spacing=26,
+                                           stroke_width=3, stroke_fill=(0, 0, 0, 255))
+    if rodape:
+        _passagem(img, rodape, (540, 1600 if len(texto) > 110 else 1500), 34, 860)
     img.save(destino)
 
 
@@ -882,8 +910,24 @@ def duracao_audio(caminho):
     return float(r.stdout.strip())
 
 
+LUZ_ALVO = 0.43      # claridade média desejada para o fundo (0 é preto, 1 é branco)
+CORTE = {True: 3.0, False: 4.5}      # segundos até o enquadramento mudar, no vídeo em pé e no deitado
+
+
+def _clarear(tipo, caminho):
+    """Quanto abrir a luz de um fundo escuro. Mede a claridade de um quadro; na dúvida, não mexe."""
+    try:
+        antes = ["-ss", "1"] if tipo == "video" else []
+        r = subprocess.run(["ffmpeg", "-loglevel", "error", *antes, "-i", str(caminho), "-frames:v", "1", "-vf",
+                            "scale=48:48,format=gray", "-f", "rawvideo", "-"], capture_output=True, check=True, timeout=60)
+        media = sum(r.stdout) / len(r.stdout) / 255
+        return round(min(1.3, max(1.0, math.log(max(0.02, media)) / math.log(LUZ_ALVO))), 2)
+    except Exception:
+        return 1.0
+
+
 def renderizar_parte(fundo, overlay, audio, destino, tamanho=(1920, 1080)):
-    """Une fundo (vídeo em loop ou imagem), texto e narração, com fade de entrada e de saída."""
+    """Une fundo (vídeo em loop ou imagem), texto e narração. A troca de cena é corte seco: antes a tela ia a preto toda vez."""
     dur = duracao_audio(audio)
     tipo, caminho = fundo
     if tipo == "arte":
@@ -892,22 +936,22 @@ def renderizar_parte(fundo, overlay, audio, destino, tamanho=(1920, 1080)):
         entrada = ["-stream_loop", "-1", "-i", str(caminho)]
     else:
         entrada = ["-loop", "1", "-framerate", "30", "-i", str(caminho)]
-    fade = min(0.5, dur / 4)
     larg, alt = tamanho
     base = f"scale={larg}:{alt}:force_original_aspect_ratio=increase,crop={larg}:{alt},fps=30,setsar=1"
     if tipo == "arte":
         numero = int(re.sub(r"\D", "", Path(destino).stem) or 0)
-        base = arte.movimento(numero, dur, larg, alt)
-    elif tipo == "video" and arte.ativo():
-        base += ",eq=brightness=-0.06:saturation=0.85:contrast=1.05,colorbalance=rs=-0.06:bs=0.06:rh=0.06:bh=-0.06"
+        base = arte.movimento(numero, dur, larg, alt, CORTE[alt > larg])
+    elif tipo == "video":
+        base += "," + arte.reenquadrar(dur, larg, alt, CORTE[alt > larg])
+    if tipo in ("arte", "video"):      # cor viva e luz aberta; antes o vídeo real saía escurecido e sem cor
+        base += f",eq=gamma={_clarear(tipo, caminho)}:saturation=1.12:contrast=1.06"
     legenda = Path(destino).with_suffix(".ass")
     falada = ""
     if legendas.ass(audio, legenda, tamanho):
         falada = legendas.filtro(legenda) + ","
     filtro = (
         f"[0:v]{base}[bg];"
-        f"[bg][1:v]overlay=0:0,{falada}fade=t=in:st=0:d={fade:.2f},fade=t=out:st={max(0.0, dur - fade):.2f}:d={fade:.2f},"
-        "format=yuv420p[v]"
+        f"[bg][1:v]overlay=0:0,{falada}format=yuv420p[v]"
     )
     subprocess.run(
         ["ffmpeg", "-y", "-loglevel", "error", *entrada,
