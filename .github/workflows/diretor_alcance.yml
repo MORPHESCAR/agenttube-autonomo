@@ -43,8 +43,8 @@ jobs:
         with:
           python-version: '3.11'
 
-      - name: Instalar bibliotecas
-        run: pip install -c requisitos.trava.txt google-api-python-client google-auth-oauthlib
+      - name: Instalar bibliotecas      # pillow: sem ele o episódio do Muse é recusado e a playlist sai pela série errada
+        run: pip install -c requisitos.trava.txt pillow google-api-python-client google-auth-oauthlib
 
       - name: Cuidar do alcance (playlists, links e comentários; não toca no código)
         env:
