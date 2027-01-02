@@ -1,0 +1,675 @@
+{
+  "gerado_em": "2027-01-02T11:36:16.379863+00:00",
+  "inscritos_do_canal": 24,
+  "resumo": {
+    "video": {
+      "antes": {
+        "envios": 15,
+        "views_media": 3.0,
+        "views_mediana": 2,
+        "retencao_media_pct": null,
+        "inscritos_ganhos": 0,
+        "inscritos_por_envio": 0.0
+      },
+      "depois": {
+        "envios": 12,
+        "views_media": 7.2,
+        "views_mediana": 6.0,
+        "retencao_media_pct": 41.6,
+        "inscritos_ganhos": 1,
+        "inscritos_por_envio": 0.08
+      }
+    },
+    "short": {
+      "antes": {
+        "envios": 14,
+        "views_media": 19.4,
+        "views_mediana": 14.0,
+        "retencao_media_pct": 61.3,
+        "inscritos_ganhos": 4,
+        "inscritos_por_envio": 0.29
+      },
+      "depois": {
+        "envios": 12,
+        "views_media": 6.6,
+        "views_mediana": 0.0,
+        "retencao_media_pct": 98.4,
+        "inscritos_ganhos": 0,
+        "inscritos_por_envio": 0.0
+      }
+    }
+  },
+  "ainda_sem_6_dias": {
+    "antes": 0,
+    "depois": 4
+  },
+  "envios": [
+    {
+      "id": "XJib_RF6n3U",
+      "titulo": "A cadeira vazia neste fim de ano: consolo para quem perdeu alguém (Salmo 34)",
+      "tipo": "video",
+      "publicado": "2026-12-27T01:19:31+00:00",
+      "grupo": "depois",
+      "views_4d": 15,
+      "minutos_4d": 24,
+      "retencao_pct": 20.3,
+      "inscritos_4d": 0
+    },
+    {
+      "id": "2HBI3x_0xH4",
+      "titulo": "O peso de sorrir para a foto quando o coração está em luto #Shorts",
+      "tipo": "short",
+      "publicado": "2026-12-27T01:04:10+00:00",
+      "grupo": "depois",
+      "views_4d": 0,
+      "minutos_4d": 0,
+      "retencao_pct": 0,
+      "inscritos_4d": 0
+    },
+    {
+      "id": "qstiQCF14Ks",
+      "titulo": "Depois do Natal, a fé continua na segunda-feira",
+      "tipo": "video",
+      "publicado": "2026-12-26T13:09:54+00:00",
+      "grupo": "depois",
+      "views_4d": 4,
+      "minutos_4d": 3,
+      "retencao_pct": 35.6,
+      "inscritos_4d": 0
+    },
+    {
+      "id": "WU6kqjLW4Wc",
+      "titulo": "O que fazer quando a promessa de Natal já foi quebrada? #Shorts",
+      "tipo": "short",
+      "publicado": "2026-12-26T13:05:19+00:00",
+      "grupo": "depois",
+      "views_4d": 5,
+      "minutos_4d": 0,
+      "retencao_pct": 9.1,
+      "inscritos_4d": 0
+    },
+    {
+      "id": "dr2PYUM2AYY",
+      "titulo": "A solidão de quem sorri nas fotos de Natal",
+      "tipo": "video",
+      "publicado": "2026-12-26T01:05:57+00:00",
+      "grupo": "depois",
+      "views_4d": 6,
+      "minutos_4d": 4,
+      "retencao_pct": 86.7,
+      "inscritos_4d": 1
+    },
+    {
+      "id": "Nf9BGxpvi6M",
+      "titulo": "O que resta quando o sorriso da foto de Natal se apaga? #Shorts",
+      "tipo": "short",
+      "publicado": "2026-12-26T01:04:20+00:00",
+      "grupo": "depois",
+      "views_4d": 1,
+      "minutos_4d": 0,
+      "retencao_pct": 0,
+      "inscritos_4d": 0
+    },
+    {
+      "id": "CYgERouNMZk",
+      "titulo": "O presente que você não consegue comprar",
+      "tipo": "video",
+      "publicado": "2026-12-25T13:06:21+00:00",
+      "grupo": "depois",
+      "views_4d": 5,
+      "minutos_4d": 3,
+      "retencao_pct": 65.6,
+      "inscritos_4d": 0
+    },
+    {
+      "id": "jZznVcNekjM",
+      "titulo": "O presente de Natal que o dinheiro não compra #Shorts",
+      "tipo": "short",
+      "publicado": "2026-12-25T13:04:46+00:00",
+      "grupo": "depois",
+      "views_4d": 1,
+      "minutos_4d": 0,
+      "retencao_pct": 0,
+      "inscritos_4d": 0
+    },
+    {
+      "id": "9L3e5g7rwCw",
+      "titulo": "Natal em família: quando a mesa vira campo de batalha",
+      "tipo": "video",
+      "publicado": "2026-12-25T01:06:37+00:00",
+      "grupo": "depois",
+      "views_4d": 3,
+      "minutos_4d": 2,
+      "retencao_pct": 60.5,
+      "inscritos_4d": 0
+    },
+    {
+      "id": "OenTNzQPXcA",
+      "titulo": "O peso do silêncio na mesa de Natal #Shorts",
+      "tipo": "short",
+      "publicado": "2026-12-25T01:04:51+00:00",
+      "grupo": "depois",
+      "views_4d": 0,
+      "minutos_4d": 0,
+      "retencao_pct": 0,
+      "inscritos_4d": 0
+    },
+    {
+      "id": "_42pgpNK7DQ",
+      "titulo": "Deus entrou na sua casa bagunçada",
+      "tipo": "video",
+      "publicado": "2026-12-24T13:07:50+00:00",
+      "grupo": "depois",
+      "views_4d": 3,
+      "minutos_4d": 1,
+      "retencao_pct": 37.4,
+      "inscritos_4d": 0
+    },
+    {
+      "id": "2CL7W71FxTE",
+      "titulo": "A casa que você esconde dos outros #Shorts",
+      "tipo": "short",
+      "publicado": "2026-12-24T13:05:22+00:00",
+      "grupo": "depois",
+      "views_4d": 0,
+      "minutos_4d": 0,
+      "retencao_pct": 0,
+      "inscritos_4d": 0
+    },
+    {
+      "id": "955_-ddlCCc",
+      "titulo": "Até quando você vai fingir que controla o amanhã?",
+      "tipo": "video",
+      "publicado": "2026-12-24T01:26:05+00:00",
+      "grupo": "depois",
+      "views_4d": 15,
+      "minutos_4d": 8,
+      "retencao_pct": 27.6,
+      "inscritos_4d": 0
+    },
+    {
+      "id": "mdNM0enMvU4",
+      "titulo": "Você ora por paz, mas sufoca sua família? #Shorts",
+      "tipo": "short",
+      "publicado": "2026-12-24T01:15:24+00:00",
+      "grupo": "depois",
+      "views_4d": 1,
+      "minutos_4d": 0,
+      "retencao_pct": 27.8,
+      "inscritos_4d": 0
+    },
+    {
+      "id": "-hkq1JsQp00",
+      "titulo": "Por que sua perseverança depende do seu conforto?",
+      "tipo": "video",
+      "publicado": "2026-12-23T13:11:55+00:00",
+      "grupo": "depois",
+      "views_4d": 6,
+      "minutos_4d": 5,
+      "retencao_pct": 45.6,
+      "inscritos_4d": 0
+    },
+    {
+      "id": "8fcOdxFLG4Y",
+      "titulo": "Para onde você pretende ir além de Jesus? #Shorts",
+      "tipo": "short",
+      "publicado": "2026-12-23T13:05:40+00:00",
+      "grupo": "depois",
+      "views_4d": 0,
+      "minutos_4d": 0,
+      "retencao_pct": 0,
+      "inscritos_4d": 0
+    },
+    {
+      "id": "TD_08qTnhSU",
+      "titulo": "A obediência custa caro, mas a omissão custa a alma",
+      "tipo": "video",
+      "publicado": "2026-12-23T01:11:04+00:00",
+      "grupo": "depois",
+      "views_4d": 14,
+      "minutos_4d": 23,
+      "retencao_pct": 76.8,
+      "inscritos_4d": 0
+    },
+    {
+      "id": "g84KKI2kxuU",
+      "titulo": "Oração ou Covardia? O Perigo de Negociar com Deus #Shorts",
+      "tipo": "short",
+      "publicado": "2026-12-23T01:05:26+00:00",
+      "grupo": "depois",
+      "views_4d": 0,
+      "minutos_4d": 0,
+      "retencao_pct": 0,
+      "inscritos_4d": 0
+    },
+    {
+      "id": "DHnk5QphsYg",
+      "titulo": "Sua fé é uma âncora real ou apenas um disfarce?",
+      "tipo": "video",
+      "publicado": "2026-12-22T13:09:48+00:00",
+      "grupo": "depois",
+      "views_4d": 6,
+      "minutos_4d": 1,
+      "retencao_pct": 13.5,
+      "inscritos_4d": 0
+    },
+    {
+      "id": "a5FGbyPVT0I",
+      "titulo": "Quem governa seu coração quando as luzes se apagam? #Shorts",
+      "tipo": "short",
+      "publicado": "2026-12-22T13:03:36+00:00",
+      "grupo": "depois",
+      "views_4d": 0,
+      "minutos_4d": 0,
+      "retencao_pct": 0,
+      "inscritos_4d": 0
+    },
+    {
+      "id": "36K_gMSLtBc",
+      "titulo": "O que te importa a vida do outro?",
+      "tipo": "video",
+      "publicado": "2026-12-22T01:09:55+00:00",
+      "grupo": "depois",
+      "views_4d": 7,
+      "minutos_4d": 10,
+      "retencao_pct": 51.7,
+      "inscritos_4d": 0
+    },
+    {
+      "id": "ZnpQsPcg_uQ",
+      "titulo": "O veneno que mata a sua identidade #Shorts",
+      "tipo": "short",
+      "publicado": "2026-12-22T01:04:20+00:00",
+      "grupo": "depois",
+      "views_4d": 0,
+      "minutos_4d": 0,
+      "retencao_pct": 0,
+      "inscritos_4d": 0
+    },
+    {
+      "id": "tffZ3EFSiKE",
+      "titulo": "A sua religião não engana quem colhe o seu fruto",
+      "tipo": "video",
+      "publicado": "2026-12-21T13:09:25+00:00",
+      "grupo": "depois",
+      "views_4d": 2,
+      "minutos_4d": 4,
+      "retencao_pct": 90.5,
+      "inscritos_4d": 0
+    },
+    {
+      "id": "5r_JH5nnXbc",
+      "titulo": "O que as pessoas que moram com você diriam da sua fé? #Shorts",
+      "tipo": "short",
+      "publicado": "2026-12-21T13:03:13+00:00",
+      "grupo": "depois",
+      "views_4d": 71,
+      "minutos_4d": 3,
+      "retencao_pct": 98.4,
+      "inscritos_4d": 0
+    },
+    {
+      "id": "0D3_9n1lzeY",
+      "titulo": "O peso insuportável de fingir que você é inabalável",
+      "tipo": "video",
+      "publicado": "2026-12-21T01:23:08+00:00",
+      "grupo": "transicao",
+      "views_4d": 3,
+      "minutos_4d": 1,
+      "retencao_pct": 13.5,
+      "inscritos_4d": 0
+    },
+    {
+      "id": "dfgmeLkUR4g",
+      "titulo": "Vale a pena morrer por dentro para sustentar uma imagem? #Shorts",
+      "tipo": "short",
+      "publicado": "2026-12-21T01:07:36+00:00",
+      "grupo": "transicao",
+      "views_4d": 8,
+      "minutos_4d": 0,
+      "retencao_pct": 117.9,
+      "inscritos_4d": 0
+    },
+    {
+      "id": "Dd7npXDZ0q8",
+      "titulo": "O que resta quando o tempo acaba?",
+      "tipo": "video",
+      "publicado": "2026-12-20T13:20:38+00:00",
+      "grupo": "transicao",
+      "views_4d": 6,
+      "minutos_4d": 4,
+      "retencao_pct": 42.3,
+      "inscritos_4d": 0
+    },
+    {
+      "id": "KXmMyp5q4Sw",
+      "titulo": "O que sobraria se sua vida acabasse agora? #Shorts",
+      "tipo": "short",
+      "publicado": "2026-12-20T13:06:59+00:00",
+      "grupo": "transicao",
+      "views_4d": 398,
+      "minutos_4d": 30,
+      "retencao_pct": 92.5,
+      "inscritos_4d": 1
+    },
+    {
+      "id": "lpI0ctQWUC0",
+      "titulo": "O seu extrato bancário é o seu novo deus?",
+      "tipo": "video",
+      "publicado": "2026-12-20T01:10:43+00:00",
+      "grupo": "antes",
+      "views_4d": 2,
+      "minutos_4d": 4,
+      "retencao_pct": 99.7,
+      "inscritos_4d": 0
+    },
+    {
+      "id": "DaY4XjQeCIk",
+      "titulo": "O seu extrato bancário é o seu verdadeiro altar? #Shorts",
+      "tipo": "short",
+      "publicado": "2026-12-20T01:04:42+00:00",
+      "grupo": "antes",
+      "views_4d": 1,
+      "minutos_4d": 0,
+      "retencao_pct": 99.8,
+      "inscritos_4d": 0
+    },
+    {
+      "id": "RuihLteTgKc",
+      "titulo": "O fim do seu teatro espiritual",
+      "tipo": "video",
+      "publicado": "2026-12-19T13:08:20+00:00",
+      "grupo": "antes",
+      "views_4d": 3,
+      "minutos_4d": 4,
+      "retencao_pct": 97.4,
+      "inscritos_4d": 0
+    },
+    {
+      "id": "BbCcGMmYP_c",
+      "titulo": "Sua espiritualidade precisa de plateia para existir? #Shorts",
+      "tipo": "short",
+      "publicado": "2026-12-19T13:04:17+00:00",
+      "grupo": "antes",
+      "views_4d": 83,
+      "minutos_4d": 10,
+      "retencao_pct": 36.4,
+      "inscritos_4d": 0
+    },
+    {
+      "id": "tLlD7utaqAw",
+      "titulo": "Você prefere ter razão ou ter a sua família?",
+      "tipo": "video",
+      "publicado": "2026-12-19T01:07:28+00:00",
+      "grupo": "antes",
+      "views_4d": 1,
+      "minutos_4d": 0,
+      "retencao_pct": 16.4,
+      "inscritos_4d": 0
+    },
+    {
+      "id": "Z58xUQQt3mU",
+      "titulo": "O preço de querer ter sempre a razão #Shorts",
+      "tipo": "short",
+      "publicado": "2026-12-19T01:02:36+00:00",
+      "grupo": "antes",
+      "views_4d": 24,
+      "minutos_4d": 2,
+      "retencao_pct": 115.2,
+      "inscritos_4d": 1
+    },
+    {
+      "id": "jECc7TYnQ8U",
+      "titulo": "A armadilha de se sentir superior aos outros",
+      "tipo": "video",
+      "publicado": "2026-12-18T13:09:31+00:00",
+      "grupo": "antes",
+      "views_4d": 5,
+      "minutos_4d": 3,
+      "retencao_pct": 35.7,
+      "inscritos_4d": 0
+    },
+    {
+      "id": "mGVNX2ExHFk",
+      "titulo": "O que sua superioridade tenta esconder? #Shorts",
+      "tipo": "short",
+      "publicado": "2026-12-18T13:05:35+00:00",
+      "grupo": "antes",
+      "views_4d": 36,
+      "minutos_4d": 6,
+      "retencao_pct": 43.0,
+      "inscritos_4d": 1
+    },
+    {
+      "id": "SEJv2RzJxi8",
+      "titulo": "O perigo de ser um santo na igreja e um tirano em casa",
+      "tipo": "video",
+      "publicado": "2026-12-18T01:10:13+00:00",
+      "grupo": "antes",
+      "views_4d": 4,
+      "minutos_4d": 1,
+      "retencao_pct": 15.9,
+      "inscritos_4d": 0
+    },
+    {
+      "id": "GGvO5yBYAQA",
+      "titulo": "Por que você reserva o seu pior veneno para quem mais te ama? #Shorts",
+      "tipo": "short",
+      "publicado": "2026-12-18T01:05:35+00:00",
+      "grupo": "antes",
+      "views_4d": 8,
+      "minutos_4d": 0,
+      "retencao_pct": 6.9,
+      "inscritos_4d": 0
+    },
+    {
+      "id": "xskQi2arJoo",
+      "titulo": "O que restará da sua fé quando o seu tesouro sumir?",
+      "tipo": "video",
+      "publicado": "2026-12-17T13:11:44+00:00",
+      "grupo": "antes",
+      "views_4d": 2,
+      "minutos_4d": 0,
+      "retencao_pct": 2.3,
+      "inscritos_4d": 0
+    },
+    {
+      "id": "yfy6yITpueA",
+      "titulo": "Seu deus é o saldo bancário ou a sua reputação? #Shorts",
+      "tipo": "short",
+      "publicado": "2026-12-17T13:05:25+00:00",
+      "grupo": "antes",
+      "views_4d": 22,
+      "minutos_4d": 4,
+      "retencao_pct": 48.6,
+      "inscritos_4d": 0
+    },
+    {
+      "id": "d_BfkWi1gc8",
+      "titulo": "Por que o sucesso dos outros te incomoda tanto?",
+      "tipo": "video",
+      "publicado": "2026-12-17T01:17:08+00:00",
+      "grupo": "antes",
+      "views_4d": 2,
+      "minutos_4d": 0,
+      "retencao_pct": 0,
+      "inscritos_4d": 0
+    },
+    {
+      "id": "kTlOaZF2Wdk",
+      "titulo": "Jesus e a comparação: O que importa a você? #Shorts",
+      "tipo": "short",
+      "publicado": "2026-12-17T01:10:13+00:00",
+      "grupo": "antes",
+      "views_4d": 4,
+      "minutos_4d": 1,
+      "retencao_pct": 204.3,
+      "inscritos_4d": 0
+    },
+    {
+      "id": "dGFUe4qifY4",
+      "titulo": "Sua bondade não é suficiente para te salvar #Shorts",
+      "tipo": "short",
+      "publicado": "2026-12-16T13:12:15+00:00",
+      "grupo": "antes",
+      "views_4d": 19,
+      "minutos_4d": 5,
+      "retencao_pct": 50.3,
+      "inscritos_4d": 1
+    },
+    {
+      "id": "8_7qowDydWs",
+      "titulo": "Sua bondade não pode te salvar",
+      "tipo": "video",
+      "publicado": "2026-12-16T13:10:04+00:00",
+      "grupo": "antes",
+      "views_4d": 7,
+      "minutos_4d": 5,
+      "retencao_pct": 29.2,
+      "inscritos_4d": 0
+    },
+    {
+      "id": "zzmx4ICpcfA",
+      "titulo": "Por que você insiste em medir um valor que já foi pago?",
+      "tipo": "video",
+      "publicado": "2026-12-16T01:26:52+00:00",
+      "grupo": "antes",
+      "views_4d": 1,
+      "minutos_4d": 0,
+      "retencao_pct": 2.3,
+      "inscritos_4d": 0
+    },
+    {
+      "id": "mlpzBS71F7E",
+      "titulo": "O que você está fazendo com a sua alma? #Shorts",
+      "tipo": "short",
+      "publicado": "2026-12-15T13:10:05+00:00",
+      "grupo": "antes",
+      "views_4d": 0,
+      "minutos_4d": 0,
+      "retencao_pct": 0,
+      "inscritos_4d": 0
+    },
+    {
+      "id": "nY_wDdXRlPA",
+      "titulo": "O perigo de deixar Deus para depois",
+      "tipo": "video",
+      "publicado": "2026-12-15T13:08:06+00:00",
+      "grupo": "antes",
+      "views_4d": 8,
+      "minutos_4d": 10,
+      "retencao_pct": 46.1,
+      "inscritos_4d": 0
+    },
+    {
+      "id": "2N6YjOPtvZ4",
+      "titulo": "Você ama a Deus ou apenas o que Ele pode te dar? #Shorts",
+      "tipo": "short",
+      "publicado": "2026-12-15T01:13:56+00:00",
+      "grupo": "antes",
+      "views_4d": 0,
+      "minutos_4d": 0,
+      "retencao_pct": 0,
+      "inscritos_4d": 0
+    },
+    {
+      "id": "yBuATKetJ9w",
+      "titulo": "O que sobra da sua fé quando Deus diz não?",
+      "tipo": "video",
+      "publicado": "2026-12-15T01:10:06+00:00",
+      "grupo": "antes",
+      "views_4d": 0,
+      "minutos_4d": 0,
+      "retencao_pct": 0,
+      "inscritos_4d": 0
+    },
+    {
+      "id": "84gSJ7abU8U",
+      "titulo": "Sua autonomia não é liberdade, é uma cela #Shorts",
+      "tipo": "short",
+      "publicado": "2026-12-14T13:12:25+00:00",
+      "grupo": "antes",
+      "views_4d": 14,
+      "minutos_4d": 4,
+      "retencao_pct": 56.9,
+      "inscritos_4d": 1
+    },
+    {
+      "id": "tullQrzopgM",
+      "titulo": "Até quando você vai fingir que não está com fome?",
+      "tipo": "video",
+      "publicado": "2026-12-14T13:09:56+00:00",
+      "grupo": "antes",
+      "views_4d": 0,
+      "minutos_4d": 0,
+      "retencao_pct": 0,
+      "inscritos_4d": 0
+    },
+    {
+      "id": "Y8xIgJlyy6A",
+      "titulo": "Jesus não morreu na cruz para te deixar empoderado #Shorts",
+      "tipo": "short",
+      "publicado": "2026-12-14T01:07:52+00:00",
+      "grupo": "antes",
+      "views_4d": 1,
+      "minutos_4d": 0,
+      "retencao_pct": 15.5,
+      "inscritos_4d": 0
+    },
+    {
+      "id": "Arsw-HEzPjY",
+      "titulo": "O fim da escravidão de agradar aos outros",
+      "tipo": "video",
+      "publicado": "2026-12-14T01:05:52+00:00",
+      "grupo": "antes",
+      "views_4d": 2,
+      "minutos_4d": 0,
+      "retencao_pct": 10.3,
+      "inscritos_4d": 0
+    },
+    {
+      "id": "Nwd18GFy1ZQ",
+      "titulo": "Você está exausto de fingir? Pare de polir o que está em ruínas #Shorts",
+      "tipo": "short",
+      "publicado": "2026-12-13T15:06:50+00:00",
+      "grupo": "antes",
+      "views_4d": 14,
+      "minutos_4d": 4,
+      "retencao_pct": 82.4,
+      "inscritos_4d": 0
+    },
+    {
+      "id": "yn9HG27vJYk",
+      "titulo": "Por que você ainda tenta consertar o que deveria morrer?",
+      "tipo": "video",
+      "publicado": "2026-12-13T15:05:08+00:00",
+      "grupo": "antes",
+      "views_4d": 5,
+      "minutos_4d": 2,
+      "retencao_pct": 16.1,
+      "inscritos_4d": 0
+    },
+    {
+      "id": "3SduzWwBaBg",
+      "titulo": "A inveja diz que Deus errou na bênção do outro #Shorts",
+      "tipo": "short",
+      "publicado": "2026-12-13T05:16:12+00:00",
+      "grupo": "antes",
+      "views_4d": 46,
+      "minutos_4d": 11,
+      "retencao_pct": 58.0,
+      "inscritos_4d": 0
+    },
+    {
+      "id": "35pv7CvHqTE",
+      "titulo": "Por que o sucesso alheio te incomoda tanto?",
+      "tipo": "video",
+      "publicado": "2026-12-13T05:08:33+00:00",
+      "grupo": "antes",
+      "views_4d": 3,
+      "minutos_4d": 0,
+      "retencao_pct": 15.5,
+      "inscritos_4d": 0
+    }
+  ]
+}
