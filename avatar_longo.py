@@ -19,11 +19,16 @@ FALAS = {
                   (2.51, 2.85, "pouco."), (3.33, 3.56, "Tem"), (3.58, 3.8, "uma"), (3.82, 4.3, "palavra"), (4.32, 4.48, "da"),
                   (4.5, 4.91, "Bíblia"), (4.93, 5.22, "para"), (5.24, 5.35, "o"), (5.37, 5.59, "seu"), (5.61, 6.09, "coração"),
                   (6.11, 6.58, "agitado.")],
+    "culpa": [(0.39, 0.61, "Olá,"), (0.64, 0.92, "meus"), (0.94, 1.35, "amigos."), (1.78, 1.93, "Se"), (1.95, 2.04, "a"),
+              (2.06, 2.38, "culpa"), (2.4, 2.61, "tem"), (2.63, 3.01, "pesado"), (3.03, 3.18, "em"), (3.2, 3.46, "você,"),
+              (3.61, 3.85, "fica"), (3.87, 4.21, "comigo."), (4.55, 4.76, "Deus"), (4.78, 5.03, "ainda"), (5.05, 5.21, "não"),
+              (5.23, 5.63, "terminou"), (5.65, 5.72, "a"), (5.74, 5.9, "sua"), (5.92, 6.31, "história.")],
 }
 # Abertura própria de cada tema, escolhida pelo título do vídeo; vale a primeira que combinar. Tema sem clipe usa a "abertura".
 # Para ligar um tema novo: o clipe em avatar/<nome>.mp4, os tempos da fala em FALAS e as palavras do título aqui.
 TEMAS = {
     "ansiedade": re.compile(r"ansied|ansios|preocupa|acalm|mente (?:agitada|acelerada|inquieta)|coração (?:agitado|inquieto|aflito)", re.I),
+    "culpa": re.compile(r"\bculpa|remorso|arrependid|condenad|se cobrando|se perdoar", re.I),
 }
 DOR = re.compile(r"\b(dor|dores|medo|luto|culpa|vergonha|chor\w+|lágrimas?|solid\w+|sozinh\w+|ansied\w+|cans\w+|sofr\w+|ferid\w+|angústia|"
                  r"trist\w+|perd\w+|fracass\w+|abandon\w+)\b", re.I)
