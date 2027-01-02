@@ -446,26 +446,32 @@ def modelos_de_texto(chave):
 
 PRAZO_DE_APOIO = 10 * 60      # segundos para o Gemini ajudar numa etapa que tem reserva sem ele (cenas e trecho do Short)
 PRAZO_DA_MENSAGEM = 20 * 60   # segundos tentando escrever a mensagem; depois disso a rodada falha com aviso, em vez de ser derrubada calada
-_lista_de_modelos = []        # a lista é consultada uma vez por rodada
+APOIO_ATE = 40 * 60           # minuto da rodada a partir do qual essas etapas já seguem direto com a reserva
+_COMECO = time.monotonic()
+_lista_de_modelos = []        # a lista que o Gemini devolveu, consultada uma vez por rodada
 
 
-def modelos_no_prazo(chave, segundos):
-    """Os mesmos modelos, na mesma ordem, mas não começa outro depois do prazo.
+def _tempo_esgotado(erro):
+    return isinstance(erro, TimeoutError) or isinstance(getattr(erro, "reason", None), TimeoutError)
+
+
+def modelos_no_prazo(chave, segundos, ate=None):
+    """Os mesmos modelos, na mesma ordem, mas não começa outro depois do prazo (nem depois do minuto 'ate' da rodada).
 
     A rodada inteira tem 100 minutos. Com o Gemini aceitando o pedido e não respondendo, cada modelo segurava a etapa por vários
     minutos, e a soma passava disso: o GitHub derrubaria a publicação no meio."""
     fim = time.monotonic() + segundos
+    if ate is not None:
+        fim = min(fim, _COMECO + ate)
     for modelo in modelos_de_texto(chave):
         if time.monotonic() >= fim:
-            log(f"Aviso: o Gemini não respondeu em {segundos // 60} minutos; parei de tentar nesta etapa.")
+            log("Aviso: o prazo do Gemini nesta etapa acabou; parei de tentar.")
             return
         yield modelo
 
 
 def _modelos_automaticos(chave):
-    if not _lista_de_modelos:
-        _lista_de_modelos.extend(_consultar_modelos(chave))
-    return list(_lista_de_modelos)
+    return list(_lista_de_modelos) or _consultar_modelos(chave)
 
 
 def _consultar_modelos(chave):
@@ -493,6 +499,7 @@ def _consultar_modelos(chave):
     if not selecionados:
         log("Aviso: a lista de modelos não trouxe nenhum Gemini de texto; tentando nomes padrão.")
         return reserva
+    _lista_de_modelos[:] = selecionados
     return selecionados
 
 
@@ -522,7 +529,7 @@ def _chamar_json(modelo, chave, prompt, temperatura):
     resp = _http_json(url, chave, {
         "contents": [{"parts": [{"text": prompt}]}],
         "generationConfig": {"responseMimeType": "application/json", "temperature": temperatura},
-    })
+    }, tentativas=2)
     texto = resp["candidates"][0]["content"]["parts"][0]["text"]
     return _validar_mensagem(_parse_json(texto))
 
@@ -640,6 +647,8 @@ def gerar_mensagem(ja_usados):
             except Exception as e:
                 ultimo = e
                 log(f"  -> falhou: {str(e)[:160]}")
+                if _tempo_esgotado(e):      # modelo travado: o próximo tem mais chance do que ele de novo
+                    break
                 time.sleep(2)
     raise RuntimeError(f"Não consegui gerar a mensagem com a IA: {ultimo}")
 
@@ -1192,7 +1201,7 @@ def escolher_destaque(m):
               f"Título do vídeo: {m['titulo']}\nParágrafos numerados:\n{paragrafos}")
     try:
         chave = _chave_gemini()
-        for modelo in modelos_no_prazo(chave, PRAZO_DE_APOIO):
+        for modelo in modelos_no_prazo(chave, PRAZO_DE_APOIO, APOIO_ATE):
             try:
                 resp = _http_json(
                     f"https://generativelanguage.googleapis.com/v1beta/models/{modelo}:generateContent", chave,
@@ -1248,7 +1257,7 @@ def escolher_curto(m):
               f"Título do vídeo: {m['titulo']}\nFrases numeradas:\n" + "\n".join(f"{i} ({len(t)}): {t}" for i, (_, t) in enumerate(frases)))
     try:
         chave = _chave_gemini()
-        for modelo in modelos_no_prazo(chave, PRAZO_DE_APOIO):
+        for modelo in modelos_no_prazo(chave, PRAZO_DE_APOIO, APOIO_ATE):
             try:
                 resp = _http_json(
                     f"https://generativelanguage.googleapis.com/v1beta/models/{modelo}:generateContent", chave,
