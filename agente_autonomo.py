@@ -1522,7 +1522,13 @@ def gerar_completo(teste):
     if intro:
         partes.append(intro)
     apresentador = avatar_longo.pronto()
-    abertura_falada = avatar_longo.parte_falada("abertura", SAIDA / "avatar_abertura.mp4") if apresentador else None
+    abertura_falada = None
+    if apresentador:
+        fala = avatar_longo.abertura_do_tema(m["titulo"])
+        log(f"Abertura do apresentador: {fala}")
+        abertura_falada = avatar_longo.parte_falada(fala, SAIDA / "avatar_abertura.mp4")
+        if not abertura_falada and fala != "abertura":
+            abertura_falada = avatar_longo.parte_falada("abertura", SAIDA / "avatar_abertura.mp4")
     if abertura_falada:
         partes.append(abertura_falada)
     itens = []
