@@ -444,14 +444,38 @@ def modelos_de_texto(chave):
     return lista
 
 
+PRAZO_DE_APOIO = 10 * 60      # segundos para o Gemini ajudar numa etapa que tem reserva sem ele (cenas e trecho do Short)
+PRAZO_DA_MENSAGEM = 20 * 60   # segundos tentando escrever a mensagem; depois disso a rodada falha com aviso, em vez de ser derrubada calada
+_lista_de_modelos = []        # a lista é consultada uma vez por rodada
+
+
+def modelos_no_prazo(chave, segundos):
+    """Os mesmos modelos, na mesma ordem, mas não começa outro depois do prazo.
+
+    A rodada inteira tem 100 minutos. Com o Gemini aceitando o pedido e não respondendo, cada modelo segurava a etapa por vários
+    minutos, e a soma passava disso: o GitHub derrubaria a publicação no meio."""
+    fim = time.monotonic() + segundos
+    for modelo in modelos_de_texto(chave):
+        if time.monotonic() >= fim:
+            log(f"Aviso: o Gemini não respondeu em {segundos // 60} minutos; parei de tentar nesta etapa.")
+            return
+        yield modelo
+
+
 def _modelos_automaticos(chave):
+    if not _lista_de_modelos:
+        _lista_de_modelos.extend(_consultar_modelos(chave))
+    return list(_lista_de_modelos)
+
+
+def _consultar_modelos(chave):
     """Lista os modelos de texto disponíveis para a chave: os Flash primeiro e os Flash Lite como reserva.
 
     No plano grátis cada Flash atende 20 pedidos por dia, somando vídeo, blog e ensaios, e zera às 5h de Brasília; os Pro não têm
     cota grátis nenhuma, e por isso saíram da lista. Os Lite têm cota própria (conferido em 01/01/2027)."""
     reserva = ["gemini-flash-latest", "gemini-3.6-flash", "gemini-3.5-flash", "gemini-flash-lite-latest"]
     try:
-        dados = _http_json("https://generativelanguage.googleapis.com/v1beta/models?pageSize=200", chave)
+        dados = _http_json("https://generativelanguage.googleapis.com/v1beta/models?pageSize=200", chave, timeout=30, tentativas=2)
     except Exception as e:
         log(f"Aviso: não consegui listar os modelos ({str(e)[:120]}); tentando nomes padrão.")
         return reserva
@@ -600,7 +624,7 @@ def gerar_mensagem(ja_usados):
     foco = FOCO_SALVACAO if temas is TEMAS_SALVACAO else ""
     log(f"Série: {grupo}. Tema {'do calendário editorial' if planejado else 'do rodízio'}: {tema}")
     ultimo = None
-    for modelo in modelos_de_texto(chave):
+    for modelo in modelos_no_prazo(chave, PRAZO_DA_MENSAGEM):
         for tentativa in (1, 2):
             try:
                 log(f"Escrevendo a mensagem com {modelo} (tentativa {tentativa})...")
@@ -1168,12 +1192,12 @@ def escolher_destaque(m):
               f"Título do vídeo: {m['titulo']}\nParágrafos numerados:\n{paragrafos}")
     try:
         chave = _chave_gemini()
-        for modelo in modelos_de_texto(chave):
+        for modelo in modelos_no_prazo(chave, PRAZO_DE_APOIO):
             try:
                 resp = _http_json(
                     f"https://generativelanguage.googleapis.com/v1beta/models/{modelo}:generateContent", chave,
                     {"contents": [{"parts": [{"text": prompt}]}],
-                     "generationConfig": {"responseMimeType": "application/json", "temperature": 0.7}})
+                     "generationConfig": {"responseMimeType": "application/json", "temperature": 0.7}}, tentativas=2)
                 r = _parse_json(resp["candidates"][0]["content"]["parts"][0]["text"])
                 inicio = int(r["inicio"])
                 if 0 <= inicio < len(m["paragrafos"]):
@@ -1224,12 +1248,12 @@ def escolher_curto(m):
               f"Título do vídeo: {m['titulo']}\nFrases numeradas:\n" + "\n".join(f"{i} ({len(t)}): {t}" for i, (_, t) in enumerate(frases)))
     try:
         chave = _chave_gemini()
-        for modelo in modelos_de_texto(chave):
+        for modelo in modelos_no_prazo(chave, PRAZO_DE_APOIO):
             try:
                 resp = _http_json(
                     f"https://generativelanguage.googleapis.com/v1beta/models/{modelo}:generateContent", chave,
                     {"contents": [{"parts": [{"text": prompt}]}],
-                     "generationConfig": {"responseMimeType": "application/json", "temperature": 0.5}})
+                     "generationConfig": {"responseMimeType": "application/json", "temperature": 0.5}}, tentativas=2)
                 r = _parse_json(resp["candidates"][0]["content"]["parts"][0]["text"])
                 i, f = int(r["inicio"]), int(r["fim"])
                 if not 0 <= i <= f < len(frases):

@@ -80,12 +80,12 @@ def planejar(agente, mensagem, trechos):
         f"{len(trechos)} strings.\n\n" + json.dumps(trechos, ensure_ascii=False))
     try:
         chave = agente._chave_gemini()
-        for modelo in agente.modelos_de_texto(chave):
+        for modelo in agente.modelos_no_prazo(chave, agente.PRAZO_DE_APOIO):
             try:
                 r = agente._http_json(
                     f"https://generativelanguage.googleapis.com/v1beta/models/{modelo}:generateContent", chave,
                     {"contents": [{"parts": [{"text": prompt}]}],
-                     "generationConfig": {"responseMimeType": "application/json", "temperature": 0.8}})
+                     "generationConfig": {"responseMimeType": "application/json", "temperature": 0.8}}, tentativas=2)
                 cenas = agente._parse_json(r["candidates"][0]["content"]["parts"][0]["text"])
                 if isinstance(cenas, list) and len(cenas) == len(trechos):
                     _DESCRICOES.update(zip(trechos, (str(c) for c in cenas)))
