@@ -1,7 +1,7 @@
 {
  "versao": 1,
  "canal": "Cena & Level",
- "inscritos": 1,
+ "inscritos": 2,
  "views": 6,
  "videos": [
   {
@@ -10,8 +10,8 @@
    "tipo": "filme",
    "data": "2027-01-01",
    "publicado": "2027-01-01T22:00:20Z",
-   "views": 395,
-   "curtidas": 14
+   "views": 832,
+   "curtidas": 26
   },
   {
    "id": "zRLErtxjUlU",
@@ -19,9 +19,9 @@
    "tipo": "game",
    "data": "2026-12-31",
    "publicado": "2026-12-31T22:00:33Z",
-   "views": 7,
+   "views": 10,
    "curtidas": 1
   }
  ],
- "em": "2027-01-01T22:05-03:00"
+ "em": "2027-01-02T00:41-03:00"
 }
