@@ -1,18 +1,27 @@
 {
  "versao": 1,
  "canal": "Cena & Level",
- "inscritos": 0,
+ "inscritos": 1,
  "views": 6,
  "videos": [
+  {
+   "id": "o6zqw5c86jc",
+   "titulo": "A crítica reprovou Vingadores e o público lotou. Quem está certo?",
+   "tipo": "filme",
+   "data": "2027-01-01",
+   "publicado": "2027-01-01T22:00:20Z",
+   "views": 395,
+   "curtidas": 14
+  },
   {
    "id": "zRLErtxjUlU",
    "titulo": "GTA 6 vale quase R$ 450? Faça a conta antes",
    "tipo": "game",
    "data": "2026-12-31",
    "publicado": "2026-12-31T22:00:33Z",
-   "views": 6,
+   "views": 7,
    "curtidas": 1
   }
  ],
- "em": "2027-01-01T16:47-03:00"
+ "em": "2027-01-01T22:05-03:00"
 }

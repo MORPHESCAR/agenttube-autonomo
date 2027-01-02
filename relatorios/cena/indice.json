@@ -2,6 +2,11 @@
  "versao": 1,
  "relatorios": [
   {
+   "data": "2027-01-01",
+   "arquivo": "2027-01-01.md",
+   "gerado": "22:05"
+  },
+  {
    "data": "2026-12-31",
    "arquivo": "2026-12-31.md",
    "gerado": "01:00"
