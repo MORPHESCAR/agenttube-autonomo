@@ -15,6 +15,15 @@ EM_SILENCIO = ("sereno", "sorriso", "compassivo")
 FALAS = {
     "abertura": [(.25, .44, "Meus"), (.45, 1.37, "amigos!"), (1.57, 1.78, "Hoje"), (1.81, 1.93, "eu"), (1.97, 2.26, "quero"),
                  (2.29, 2.66, "propor"), (2.69, 2.90, "uma"), (2.93, 3.51, "reflexão.")],
+    "ansiedade": [(0.42, 0.67, "Olá,"), (0.69, 1.01, "meus"), (1.03, 1.49, "amigos."), (1.86, 2.32, "Respira"), (2.34, 2.49, "um"),
+                  (2.51, 2.85, "pouco."), (3.33, 3.56, "Tem"), (3.58, 3.8, "uma"), (3.82, 4.3, "palavra"), (4.32, 4.48, "da"),
+                  (4.5, 4.91, "Bíblia"), (4.93, 5.22, "para"), (5.24, 5.35, "o"), (5.37, 5.59, "seu"), (5.61, 6.09, "coração"),
+                  (6.11, 6.58, "agitado.")],
+}
+# Abertura própria de cada tema, escolhida pelo título do vídeo; vale a primeira que combinar. Tema sem clipe usa a "abertura".
+# Para ligar um tema novo: o clipe em avatar/<nome>.mp4, os tempos da fala em FALAS e as palavras do título aqui.
+TEMAS = {
+    "ansiedade": re.compile(r"ansied|ansios|preocupa|acalm|mente (?:agitada|acelerada|inquieta)|coração (?:agitado|inquieto|aflito)", re.I),
 }
 DOR = re.compile(r"\b(dor|dores|medo|luto|culpa|vergonha|chor\w+|lágrimas?|solid\w+|sozinh\w+|ansied\w+|cans\w+|sofr\w+|ferid\w+|angústia|"
                  r"trist\w+|perd\w+|fracass\w+|abandon\w+)\b", re.I)
@@ -27,7 +36,15 @@ def pasta():
 
 
 def pronto():
-    return all((pasta() / f"{n}.mp4").is_file() for n in (*EM_SILENCIO, *FALAS))
+    return all((pasta() / f"{n}.mp4").is_file() for n in (*EM_SILENCIO, "abertura"))
+
+
+def abertura_do_tema(titulo):
+    """Nome do clipe de abertura que combina com o título do vídeo."""
+    for nome, palavras in TEMAS.items():
+        if nome in FALAS and palavras.search(titulo or "") and (pasta() / f"{nome}.mp4").is_file():
+            return nome
+    return "abertura"
 
 
 def expressao(texto):
