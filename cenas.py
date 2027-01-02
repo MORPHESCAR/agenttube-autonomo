@@ -31,7 +31,8 @@ ESTILO_REAL = ("realistic documentary photograph, ordinary people in a real ever
                "natural anatomy, hands out of frame, one clear subject, no surgical masks, no text, no letters, "
                "no watermark")
 
-_COTA = {"acabou": False, "espera": 0, "feitas": 0, "pedidas": 0, "limite": None}    # por execução: para de pedir quando a cota do dia acaba
+_COTA = {"acabou": False, "espera": 0, "feitas": 0, "pedidas": 0, "limite": None, "travadas": 0}    # por execução: para de pedir quando a cota do dia acaba
+TRAVADAS_MAXIMO = 6                       # pedidos sem resposta (40 s cada): depois disso a rodada segue com vídeos reais
 ESPERA_MAXIMA = 60                        # segundos somados de novas tentativas numa execução inteira
 
 _PRONTAS = {}      # trecho -> imagem (o Short reaproveita as do vídeo completo)
@@ -80,12 +81,12 @@ def planejar(agente, mensagem, trechos):
         f"{len(trechos)} strings.\n\n" + json.dumps(trechos, ensure_ascii=False))
     try:
         chave = agente._chave_gemini()
-        for modelo in agente.modelos_de_texto(chave):
+        for modelo in agente.modelos_no_prazo(chave, agente.PRAZO_DE_APOIO, agente.APOIO_ATE):
             try:
                 r = agente._http_json(
                     f"https://generativelanguage.googleapis.com/v1beta/models/{modelo}:generateContent", chave,
                     {"contents": [{"parts": [{"text": prompt}]}],
-                     "generationConfig": {"responseMimeType": "application/json", "temperature": 0.8}})
+                     "generationConfig": {"responseMimeType": "application/json", "temperature": 0.8}}, tentativas=2)
                 cenas = agente._parse_json(r["candidates"][0]["content"]["parts"][0]["text"])
                 if isinstance(cenas, list) and len(cenas) == len(trechos):
                     _DESCRICOES.update(zip(trechos, (str(c) for c in cenas)))
@@ -136,7 +137,7 @@ def criar(descricao, estilo, destino):
 
     Cota do dia esgotada: avisa uma vez e não pede mais nesta execução. Excesso de pedidos ou serviço instável: espera um pouco e
     tenta de novo, com limite de espera somada, para nunca atrasar a publicação."""
-    if not ativo() or _COTA["acabou"]:
+    if not ativo() or _COTA["acabou"] or _COTA["travadas"] >= TRAVADAS_MAXIMO:
         return None
     if _COTA["limite"] is not None and _COTA["pedidas"] >= _COTA["limite"]:
         return None
@@ -167,7 +168,10 @@ def criar(descricao, estilo, destino):
         Image.open(BytesIO(base64.b64decode(imagem))).convert("RGB").save(destino)
         _COTA["feitas"] += 1
     except Exception as e:
-        print(f"Cenas: imagem não criada ({str(e)[:150]})")
+        if isinstance(e, TimeoutError) or isinstance(getattr(e, "reason", None), TimeoutError):
+            _COTA["travadas"] += 1
+        print(f"Cenas: imagem não criada ({str(e)[:150]})"
+              + ("; o serviço não responde, o restante segue com vídeos reais." if _COTA["travadas"] >= TRAVADAS_MAXIMO else ""))
         return None
     return Path(destino)
 
